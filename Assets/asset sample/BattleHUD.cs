@@ -3,115 +3,98 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
+// WHAT THIS FILE IS
+// One BattleHUD is the information panel for ONE unit: its name, level,
+// and HP bar. It can also glow gold ("it's this unit's turn") or green
+// ("you can click me to attack me"). It only displays things. All the
+// battle decisions are made in BattleSystem.
 public class BattleHUD : MonoBehaviour
 {
-	public Text nameText;
-	public Text levelText;
-	public Slider hpSlider;
-	public Text hpText; // shows "25/25" next to the slider
+    // ---------- THINGS TO DRAG IN (Inspector) ----------
+    public Text nameText;
+    public Text levelText;
+    public Slider hpSlider;
+    public Text hpText; // shows "25/25" next to the slider
 
-	// Optional: a parent container where card buttons get spawned for this
-	// unit's hand. Only really needed on the player's HUD, but harmless to
-	// leave here in case you want to show the enemy's remaining hand size too.
-	public Transform handContainer;
-	public GameObject cardButtonPrefab; // a simple Button + Text prefab
+    // ---------- HIGHLIGHT COLORS ----------
+    // Color(red, green, blue) uses numbers from 0 to 1.
+    // Color used while it's this unit's turn to pick a card.
+    public Color activeTurnColor = new Color(1f, 0.85f, 0.4f);
 
-	// Highlight color used while it's this unit's turn to pick a card.
-	// The "off" color is captured automatically from whatever's already
-	// on the panel's Image, so you don't need to manually match it.
-	public Color activeTurnColor = new Color(1f, 0.85f, 0.4f);
+    // Color used while this panel can be clicked as an attack target.
+    public Color targetableColor = new Color(0.6f, 1f, 0.6f);
 
-	// Highlight color used while this HUD is a clickable attack target.
-	public Color targetableColor = new Color(0.6f, 1f, 0.6f);
+    // A Button on this same panel, so clicking the panel counts as a click.
+    // Only enemy HUDs need this (party HUDs are never clicked).
+    public Button selfButton;
 
-	// A Button component on this same HUD panel, used for click-to-target.
-	// Assign it in the Inspector on enemy HUDs (party HUDs don't need it).
-	public Button selfButton;
+    // ---------- PRIVATE (remembered by the script) ----------
+    private Image panelBackground; // the panel's background picture
+    private Color normalColor;     // its original color, so we can restore it
 
-	private Image panelBackground;
-	private Color normalColor;
+    // Awake() runs once when the HUD first loads.
+    void Awake()
+    {
+        // GetComponent finds another component on the SAME object.
+        panelBackground = GetComponent<Image>();
 
-	void Awake()
-	{
-		panelBackground = GetComponent<Image>();
-		if (panelBackground != null)
-			normalColor = panelBackground.color;
-	}
+        // Remember the starting color, so "turn the highlight off"
+        // can put it back exactly how it was.
+        if (panelBackground != null)
+            normalColor = panelBackground.color;
+    }
 
-	// Call with true when it's this member's turn to choose, false otherwise.
-	public void SetActiveTurn(bool isActive)
-	{
-		if (panelBackground == null)
-			return;
+    // Turns the gold "your turn" highlight on or off.
+    public void SetActiveTurn(bool isActive)
+    {
+        if (panelBackground == null)
+            return;
 
-		panelBackground.color = isActive ? activeTurnColor : normalColor;
-	}
+        // "a ? b : c" means "if a then b, else c".
+        panelBackground.color = isActive ? activeTurnColor : normalColor;
+    }
 
-	// Makes this HUD clickable as an attack target while targetable is true.
-	// onSelected fires once when clicked; pass null/false to disable again.
-	public void SetTargetable(bool targetable, System.Action onSelected)
-	{
-		if (panelBackground != null)
-			panelBackground.color = targetable ? targetableColor : normalColor;
+    // Makes the panel clickable as an attack target (and tints it green).
+    //   targetable = true to turn targeting on, false to turn it off
+    //   onSelected = the function to run when the panel is clicked
+    public void SetTargetable(bool targetable, System.Action onSelected)
+    {
+        if (panelBackground != null)
+            panelBackground.color = targetable ? targetableColor : normalColor;
 
-		if (selfButton == null)
-			return;
+        if (selfButton == null)
+            return;
 
-		selfButton.interactable = targetable;
-		selfButton.onClick.RemoveAllListeners();
+        // Only clickable while targeting is on.
+        selfButton.interactable = targetable;
 
-		if (targetable && onSelected != null)
-			selfButton.onClick.AddListener(() => onSelected());
-	}
+        // Remove old click actions first so they don't pile up and fire twice.
+        selfButton.onClick.RemoveAllListeners();
 
-	public void SetHUD(Unit unit)
-	{
-		nameText.text = unit.unitName;
-		levelText.text = "Lvl " + unit.unitLevel;
-		hpSlider.maxValue = unit.maxHP;
-		hpSlider.value = unit.currentHP;
+        // "() => onSelected()" is a tiny unnamed function that runs on click.
+        if (targetable && onSelected != null)
+            selfButton.onClick.AddListener(() => onSelected());
+    }
 
-		if (hpText != null)
-			hpText.text = unit.currentHP + "/" + unit.maxHP;
-	}
+    // Fills in the panel for a unit (called once when the battle starts).
+    public void SetHUD(Unit unit)
+    {
+        nameText.text = unit.unitName;
+        levelText.text = "Lvl " + unit.unitLevel;
+        hpSlider.maxValue = unit.maxHP;
+        hpSlider.value = unit.currentHP;
 
-	public void SetHP(int hp)
-	{
-		hpSlider.value = hp;
+        if (hpText != null)
+            hpText.text = unit.currentHP + "/" + unit.maxHP;
+    }
 
-		if (hpText != null)
-			hpText.text = hp + "/" + (int)hpSlider.maxValue;
-	}
+    // Updates the HP bar and text after a hit (called every time HP changes).
+    public void SetHP(int hp)
+    {
+        hpSlider.value = hp;
 
-	// Spawns one button per card currently in hand. Pass in the callback the
-	// BattleSystem wants fired when a card is picked (see OnCardButton).
-	public void ShowHand(List<int> hand, System.Action<int> onCardChosen)
-	{
-		if (handContainer == null || cardButtonPrefab == null)
-			return; // hand display not wired up in this HUD - safe no-op
-
-		foreach (Transform child in handContainer)
-			Destroy(child.gameObject);
-
-		foreach (int cardValue in hand)
-		{
-			GameObject buttonGO = Instantiate(cardButtonPrefab, handContainer);
-			Text label = buttonGO.GetComponentInChildren<Text>();
-			if (label != null)
-				label.text = cardValue.ToString();
-
-			Button button = buttonGO.GetComponent<Button>();
-			int capturedValue = cardValue; // avoid closure bug in the loop
-			button.onClick.AddListener(() => onCardChosen(capturedValue));
-		}
-	}
-
-	public void ClearHand()
-	{
-		if (handContainer == null)
-			return;
-
-		foreach (Transform child in handContainer)
-			Destroy(child.gameObject);
-	}
+        // (int) turns the slider's decimal max value into a whole number.
+        if (hpText != null)
+            hpText.text = hp + "/" + (int)hpSlider.maxValue;
+    }
 }

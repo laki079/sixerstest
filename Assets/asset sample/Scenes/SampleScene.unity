@@ -1724,8 +1724,6 @@ MonoBehaviour:
   levelText: {fileID: 1172064925}
   hpSlider: {fileID: 1909180108}
   hpText: {fileID: 1172986386}
-  handContainer: {fileID: 0}
-  cardButtonPrefab: {fileID: 0}
   activeTurnColor: {r: 1, g: 0.85, b: 0.4, a: 1}
   targetableColor: {r: 0.6, g: 1, b: 0.6, a: 1}
   selfButton: {fileID: 1397774865}
@@ -2488,8 +2486,6 @@ MonoBehaviour:
   levelText: {fileID: 999247524}
   hpSlider: {fileID: 1536884559}
   hpText: {fileID: 1223304464}
-  handContainer: {fileID: 1692954181}
-  cardButtonPrefab: {fileID: 4785866134986769944, guid: 2d3d24e82f9a85e449cb78cf1e49b88f, type: 3}
   activeTurnColor: {r: 1, g: 0.85, b: 0.4, a: 1}
   targetableColor: {r: 0.6, g: 1, b: 0.6, a: 1}
   selfButton: {fileID: 0}
@@ -3020,8 +3016,6 @@ MonoBehaviour:
   levelText: {fileID: 502833504}
   hpSlider: {fileID: 2100179993}
   hpText: {fileID: 1723480078}
-  handContainer: {fileID: 1692954181}
-  cardButtonPrefab: {fileID: 4785866134986769944, guid: 2d3d24e82f9a85e449cb78cf1e49b88f, type: 3}
   activeTurnColor: {r: 1, g: 0.85, b: 0.4, a: 1}
   targetableColor: {r: 0.6, g: 1, b: 0.6, a: 1}
   selfButton: {fileID: 0}
@@ -4619,8 +4613,6 @@ MonoBehaviour:
   levelText: {fileID: 102492891}
   hpSlider: {fileID: 1589395327}
   hpText: {fileID: 2046618195}
-  handContainer: {fileID: 0}
-  cardButtonPrefab: {fileID: 0}
   activeTurnColor: {r: 1, g: 0.85, b: 0.4, a: 1}
   targetableColor: {r: 0.6, g: 1, b: 0.6, a: 1}
   selfButton: {fileID: 389609032}
@@ -5438,7 +5430,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 146.05, y: 52.63}
+  m_SizeDelta: {x: 233.68, y: 123.57}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1648434818
 MonoBehaviour:
@@ -5544,6 +5536,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1692954181}
   - component: {fileID: 1692954182}
+  - component: {fileID: 1692954183}
   m_Layer: 5
   m_Name: HandContainer
   m_TagString: Untagged
@@ -5568,8 +5561,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -547.00006, y: -52}
-  m_SizeDelta: {x: -1131.09, y: -129.37}
+  m_AnchoredPosition: {x: -563.00006, y: -38.03}
+  m_SizeDelta: {x: -1131.09, y: -77.78}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1692954182
 MonoBehaviour:
@@ -5597,6 +5590,20 @@ MonoBehaviour:
   m_ChildScaleWidth: 0
   m_ChildScaleHeight: 0
   m_ReverseArrangement: 0
+--- !u!114 &1692954183
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1692954180}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb6641a99eb832e4594c63f45dcdae98, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HandDisplay
+  cardButtonPrefab: {fileID: 4785866134986769944, guid: 2d3d24e82f9a85e449cb78cf1e49b88f, type: 3}
+  container: {fileID: 0}
 --- !u!1 &1714929642
 GameObject:
   m_ObjectHideFlags: 0
@@ -5630,26 +5637,25 @@ MonoBehaviour:
   - {fileID: 5674484368629161613, guid: 10021f1ffb851ee42a2f9e2ce33428b7, type: 3}
   - {fileID: 5674484368629161613, guid: a9ca846e336fd124d87fedb520e35d2f, type: 3}
   - {fileID: 5674484368629161613, guid: 9ba74b88cbbc9e244942e2cb3854e23f, type: 3}
-  playerBattleStations:
-  - {fileID: 776899475}
-  - {fileID: 1829221298}
-  - {fileID: 1003119531}
-  playerHUDs:
-  - {fileID: 1727677075}
-  - {fileID: 822368413}
-  - {fileID: 665887660}
+  playerSlots:
+  - station: {fileID: 776899475}
+    hud: {fileID: 1727677075}
+  - station: {fileID: 1829221298}
+    hud: {fileID: 822368413}
+  - station: {fileID: 1003119531}
+    hud: {fileID: 665887660}
   enemyPrefabs:
   - {fileID: 5046871492963100558, guid: 302bdc8dead690247957754e115acde3, type: 3}
   - {fileID: 5046871492963100558, guid: 6f009d0957c55014fbf01ef4a95e2fd0, type: 3}
   - {fileID: 5046871492963100558, guid: f8a5ebef33e152e4a90de2aa0832ce78, type: 3}
-  enemyBattleStations:
-  - {fileID: 1466009198}
-  - {fileID: 885087091}
-  - {fileID: 64182554}
-  enemyHUDs:
-  - {fileID: 1290496122}
-  - {fileID: 2057982163}
-  - {fileID: 494432974}
+  enemySlots:
+  - station: {fileID: 1466009198}
+    hud: {fileID: 1290496122}
+  - station: {fileID: 885087091}
+    hud: {fileID: 2057982163}
+  - station: {fileID: 64182554}
+    hud: {fileID: 494432974}
+  handDisplay: {fileID: 1692954183}
   dialogueText: {fileID: 1584004651}
   battleLogText: {fileID: 594045102}
   state: 0
@@ -5840,8 +5846,6 @@ MonoBehaviour:
   levelText: {fileID: 279674488}
   hpSlider: {fileID: 1142284058}
   hpText: {fileID: 2078952678}
-  handContainer: {fileID: 1692954181}
-  cardButtonPrefab: {fileID: 4785866134986769944, guid: 2d3d24e82f9a85e449cb78cf1e49b88f, type: 3}
   activeTurnColor: {r: 1, g: 0.85, b: 0.4, a: 1}
   targetableColor: {r: 0.6, g: 1, b: 0.6, a: 1}
   selfButton: {fileID: 0}
@@ -5995,7 +5999,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 3.8999996}
+  m_AnchoredPosition: {x: 0, y: 3.8999977}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1758120104
@@ -7101,8 +7105,6 @@ MonoBehaviour:
   levelText: {fileID: 1930591610}
   hpSlider: {fileID: 277862043}
   hpText: {fileID: 216210490}
-  handContainer: {fileID: 0}
-  cardButtonPrefab: {fileID: 0}
   activeTurnColor: {r: 1, g: 0.85, b: 0.4, a: 1}
   targetableColor: {r: 0.6, g: 1, b: 0.6, a: 1}
   selfButton: {fileID: 1556880853}
