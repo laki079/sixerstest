@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1b62a4059ca03bc4a93fa0ef8e1bbd6f, type: 3}
   m_Name: Clasher
   m_EditorClassIdentifier: Assembly-CSharp::EnemyBehavior
-  cardStrategy: 0
+  cardStrategy: 3
   targetStrategy: 0
   lowHPThreshold: 0.5
   canSeePartyCards: 0

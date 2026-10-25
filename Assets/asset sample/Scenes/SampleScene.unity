@@ -973,7 +973,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -723.14, y: -6.75}
+  m_AnchoredPosition: {x: -723.13995, y: -6.75}
   m_SizeDelta: {x: -1466.99, y: -37.75}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &240617455
@@ -1726,6 +1726,8 @@ MonoBehaviour:
   hpText: {fileID: 1172986386}
   activeTurnColor: {r: 1, g: 0.85, b: 0.4, a: 1}
   targetableColor: {r: 0.6, g: 1, b: 0.6, a: 1}
+  hitColor: {r: 1, g: 0.55, b: 0.55, a: 1}
+  defeatedColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   selfButton: {fileID: 1397774865}
 --- !u!114 &494432975
 MonoBehaviour:
@@ -2488,6 +2490,8 @@ MonoBehaviour:
   hpText: {fileID: 1223304464}
   activeTurnColor: {r: 1, g: 0.85, b: 0.4, a: 1}
   targetableColor: {r: 0.6, g: 1, b: 0.6, a: 1}
+  hitColor: {r: 1, g: 0.55, b: 0.55, a: 1}
+  defeatedColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   selfButton: {fileID: 0}
 --- !u!114 &665887661
 MonoBehaviour:
@@ -3018,6 +3022,8 @@ MonoBehaviour:
   hpText: {fileID: 1723480078}
   activeTurnColor: {r: 1, g: 0.85, b: 0.4, a: 1}
   targetableColor: {r: 0.6, g: 1, b: 0.6, a: 1}
+  hitColor: {r: 1, g: 0.55, b: 0.55, a: 1}
+  defeatedColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   selfButton: {fileID: 0}
 --- !u!114 &822368414
 MonoBehaviour:
@@ -4615,6 +4621,8 @@ MonoBehaviour:
   hpText: {fileID: 2046618195}
   activeTurnColor: {r: 1, g: 0.85, b: 0.4, a: 1}
   targetableColor: {r: 0.6, g: 1, b: 0.6, a: 1}
+  hitColor: {r: 1, g: 0.55, b: 0.55, a: 1}
+  defeatedColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   selfButton: {fileID: 389609032}
 --- !u!1 &1397774864
 GameObject:
@@ -5183,7 +5191,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -2.290039, y: 47.002}
+  m_AnchoredPosition: {x: -2.290039, y: 29}
   m_SizeDelta: {x: -73.18, y: -124.8}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1584004651
@@ -5614,6 +5622,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1714929644}
   - component: {fileID: 1714929643}
+  - component: {fileID: 1714929645}
   m_Layer: 0
   m_Name: Battle System
   m_TagString: Untagged
@@ -5657,6 +5666,7 @@ MonoBehaviour:
     hud: {fileID: 494432974}
   handDisplay: {fileID: 1692954183}
   dialogueText: {fileID: 1584004651}
+  battleAnimator: {fileID: 1714929645}
   battleLogText: {fileID: 594045102}
   state: 0
 --- !u!4 &1714929644
@@ -5674,6 +5684,29 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1714929645
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1714929642}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dd28a0f74cdd42144bbdb8cab95688f3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BattleAnimator
+  lungeFraction: 0.4
+  lungeTime: 0.2
+  returnTime: 0.25
+  shakeFraction: 0.15
+  shakeTime: 0.3
+  flashTime: 0.25
+  hitFlashColor: {r: 1, g: 0, b: 0, a: 1}
+  clashFlashColor: {r: 1, g: 1, b: 1, a: 1}
+  deathTime: 0.8
+  tipAngle: 90
+  sinkFraction: 0.25
 --- !u!1 &1715227581
 GameObject:
   m_ObjectHideFlags: 0
@@ -5848,6 +5881,8 @@ MonoBehaviour:
   hpText: {fileID: 2078952678}
   activeTurnColor: {r: 1, g: 0.85, b: 0.4, a: 1}
   targetableColor: {r: 0.6, g: 1, b: 0.6, a: 1}
+  hitColor: {r: 1, g: 0.55, b: 0.55, a: 1}
+  defeatedColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   selfButton: {fileID: 0}
 --- !u!114 &1727677076
 MonoBehaviour:
@@ -7107,6 +7142,8 @@ MonoBehaviour:
   hpText: {fileID: 216210490}
   activeTurnColor: {r: 1, g: 0.85, b: 0.4, a: 1}
   targetableColor: {r: 0.6, g: 1, b: 0.6, a: 1}
+  hitColor: {r: 1, g: 0.55, b: 0.55, a: 1}
+  defeatedColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   selfButton: {fileID: 1556880853}
 --- !u!114 &2057982164
 MonoBehaviour:
