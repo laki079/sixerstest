@@ -24,6 +24,12 @@ public class BattleHUD : MonoBehaviour
     // Color used while this panel can be clicked as an attack target.
     public Color targetableColor = new Color(0.6f, 1f, 0.6f);
 
+    // Color used while this unit is being hit by an attack (a soft red).
+    public Color hitColor = new Color(1f, 0.55f, 0.55f);
+
+    // Color the panel stays once this unit has been knocked out (grey).
+    public Color defeatedColor = new Color(0.5f, 0.5f, 0.5f);
+
     // A Button on this same panel, so clicking the panel counts as a click.
     // Only enemy HUDs need this (party HUDs are never clicked).
     public Button selfButton;
@@ -31,6 +37,7 @@ public class BattleHUD : MonoBehaviour
     // ---------- PRIVATE (remembered by the script) ----------
     private Image panelBackground; // the panel's background picture
     private Color normalColor;     // its original color, so we can restore it
+    private bool defeated;         // true once this unit has been knocked out
 
     // Awake() runs once when the HUD first loads.
     void Awake()
@@ -44,14 +51,35 @@ public class BattleHUD : MonoBehaviour
             normalColor = panelBackground.color;
     }
 
-    // Turns the gold "your turn" highlight on or off.
-    public void SetActiveTurn(bool isActive)
+    // The ONE place the panel's color is set. A defeated unit's panel stays grey
+    // no matter which highlight is asked for, so later highlights (like the
+    // "turn every gold glow off" reset each round) can't undo the grey.
+    void SetPanelColor(Color color)
     {
         if (panelBackground == null)
             return;
 
+        panelBackground.color = defeated ? defeatedColor : color;
+    }
+
+    // Greys the panel out for good once the unit has been knocked out.
+    public void SetDefeated(bool isDefeated)
+    {
+        defeated = isDefeated;
+        SetPanelColor(normalColor);
+    }
+
+    // Turns the gold "your turn" highlight on or off.
+    public void SetActiveTurn(bool isActive)
+    {
         // "a ? b : c" means "if a then b, else c".
-        panelBackground.color = isActive ? activeTurnColor : normalColor;
+        SetPanelColor(isActive ? activeTurnColor : normalColor);
+    }
+
+    // Turns the red "being hit" highlight on or off.
+    public void SetHit(bool isHit)
+    {
+        SetPanelColor(isHit ? hitColor : normalColor);
     }
 
     // Makes the panel clickable as an attack target (and tints it green).
@@ -59,8 +87,7 @@ public class BattleHUD : MonoBehaviour
     //   onSelected = the function to run when the panel is clicked
     public void SetTargetable(bool targetable, System.Action onSelected)
     {
-        if (panelBackground != null)
-            panelBackground.color = targetable ? targetableColor : normalColor;
+        SetPanelColor(targetable ? targetableColor : normalColor);
 
         if (selfButton == null)
             return;

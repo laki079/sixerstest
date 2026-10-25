@@ -63,6 +63,9 @@ public class BattleSystem : MonoBehaviour
     public HandDisplay handDisplay; // shows the card buttons
     public Text dialogueText;       // the main message box
 
+    // Optional: plays the attack and clash animations. Leave empty for no animations.
+    public BattleAnimator battleAnimator;
+
     // Optional running history of what happened. Leave empty to skip logging.
     public Text battleLogText;
 
@@ -124,6 +127,22 @@ public class BattleSystem : MonoBehaviour
     List<Unit> AliveEnemies()
     {
         return enemyParty.Where(u => !u.IsDead()).ToList();
+    }
+
+    // Finds the HUD that belongs to a unit, whichever side it's on.
+    // Returns null if the unit isn't in either party.
+    BattleHUD GetHUDFor(Unit unit)
+    {
+        // IndexOf gives the position in the list, or -1 if it isn't there.
+        int enemyIndex = enemyParty.IndexOf(unit);
+        if (enemyIndex >= 0)
+            return enemyHUDs[enemyIndex];
+
+        int playerIndex = playerParty.IndexOf(unit);
+        if (playerIndex >= 0)
+            return playerHUDs[playerIndex];
+
+        return null;
     }
 
     // ---------- STEP 1: SETUP ----------
@@ -479,6 +498,17 @@ public class BattleSystem : MonoBehaviour
                     foreach (var a in collidingGroup)
                         loggedWhiffGroups.Add(a);
 
+                    // Animate the clash: every unit involved shakes and flashes.
+                    if (battleAnimator != null)
+                    {
+                        List<Unit> clashingUnits = collidingGroup
+                            .Where(x => !x.actor.IsDead())
+                            .Select(x => x.actor)
+                            .ToList();
+
+                        yield return battleAnimator.PlayClash(clashingUnits);
+                    }
+
                     yield return new WaitForSeconds(1.5f);
                 }
                 continue; // no damage for a cancelled attack
@@ -506,32 +536,54 @@ public class BattleSystem : MonoBehaviour
         BeginSelectionPhase();
     }
 
-    // Deals one attack: shows the message, subtracts HP, updates the HP bar.
+    // Deals one attack: shows the message, plays the animation, subtracts HP at
+    // the moment of impact, and updates the HP bar.
     IEnumerator ApplyAttack(Unit attacker, Unit defender, int cardValue)
     {
         dialogueText.text = attacker.unitName + "이(가) " + defender.unitName + "에게 " + cardValue + "의 피해를 입혔습니다!";
         AddLog("(" + attacker.unitName + "이(가) " + defender.unitName +
             "에게 " + cardValue + "의 피해를 입혔습니다)");
 
-        // The damage equals the card number.
-        defender.TakeDamage(cardValue);
-
-        // Find which HUD belongs to the defender and update its HP bar.
-        // IndexOf returns the position in the list, or -1 if it isn't there.
-        int enemyIndex = enemyParty.IndexOf(defender);
-        if (enemyIndex >= 0)
+        // The damage itself, packaged as a small function so the animation can
+        // trigger it at the exact moment the hit lands.
+        System.Action applyDamage = () =>
         {
-            enemyHUDs[enemyIndex].SetHP(defender.currentHP);
+            // The damage equals the card number.
+            defender.TakeDamage(cardValue);
+
+            // Update the defender's HP bar.
+            BattleHUD defenderHUD = GetHUDFor(defender);
+            if (defenderHUD != null)
+                defenderHUD.SetHP(defender.currentHP);
+        };
+
+        if (battleAnimator != null)
+        {
+            // Lunge, hit, react. applyDamage runs at the moment of impact.
+            yield return battleAnimator.PlayAttack(attacker, defender,
+                GetHUDFor(attacker), GetHUDFor(defender), applyDamage);
         }
         else
         {
-            int playerIndex = playerParty.IndexOf(defender);
-            if (playerIndex >= 0)
-                playerHUDs[playerIndex].SetHP(defender.currentHP);
+            // No animator assigned: just apply the damage right away.
+            applyDamage();
         }
 
-        // Pause so the player can read the message.
-        yield return new WaitForSeconds(1.5f);
+        // If that hit knocked the defender out, it falls: it tips over, sinks and
+        // fades away, and its info panel goes grey.
+        if (defender.IsDead())
+        {
+            BattleHUD defeatedHUD = GetHUDFor(defender);
+
+            if (battleAnimator != null)
+                yield return battleAnimator.PlayDeath(defender, defeatedHUD);
+            else if (defeatedHUD != null)
+                defeatedHUD.SetDefeated(true); // no animator: at least grey the panel
+        }
+
+        // Pause so the player can read the message. (Shorter when an animation
+        // already took up some of the time.)
+        yield return new WaitForSeconds(battleAnimator != null ? 1f : 1.5f);
     }
 
     // ---------- STEP 4: THE END ----------
