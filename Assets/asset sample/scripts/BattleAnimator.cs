@@ -15,6 +15,8 @@ using UnityEngine.UI;
 //           attacker steps back. The attacker's HUD glows gold and the
 //           target's HUD glows red until it's over.
 //   Clash   Every unit whose attack was cancelled shakes and flashes white.
+//   Heal    Both panels light up, the HP bar rises, and the healed unit
+//           flashes green. (No lunge, since nobody is being hit.)
 //   Death   A unit that is knocked out tips over, sinks a little and fades
 //           away, and its info panel goes grey.
 //
@@ -44,6 +46,10 @@ public class BattleAnimator : MonoBehaviour
 
     [Header("Clash (cancelled attacks)")]
     public Color clashFlashColor = Color.white;
+
+    [Header("Heal")]
+    public float healWindUp = 0.2f;  // short pause before the heal lands
+    public Color healFlashColor = new Color(0.4f, 1f, 0.4f);
 
     [Header("Death")]
     public float deathTime = 0.8f;   // seconds the whole fall takes
@@ -93,6 +99,34 @@ public class BattleAnimator : MonoBehaviour
         // Turn the panel glows off again.
         if (attackerHUD != null) attackerHUD.SetActiveTurn(false);
         if (defenderHUD != null) defenderHUD.SetHit(false);
+    }
+
+    // ---------- THE HEAL ----------
+
+    // Plays a heal. There's no lunge: the healer's panel and the target's
+    // panel light up, the heal lands (the HP bar rises right then), and the
+    // target flashes green.
+    //   target                    = the unit being healed
+    //   healerHUD / targetHUD     = their info panels (may be null)
+    //   onImpact                  = a function to run at the moment the heal lands
+    public IEnumerator PlayHeal(Unit target, BattleHUD healerHUD,
+        BattleHUD targetHUD, System.Action onImpact)
+    {
+        if (healerHUD != null) healerHUD.SetActiveTurn(true);
+        if (targetHUD != null) targetHUD.SetHealed(true);
+
+        // A short beat so you can see who is healing whom.
+        yield return new WaitForSeconds(healWindUp);
+
+        // The heal lands: restore the HP now.
+        if (onImpact != null)
+            onImpact();
+
+        // Green flash on the healed unit. (This runs the Flash coroutine and waits for it.)
+        yield return Flash(target, healFlashColor, flashTime);
+
+        if (healerHUD != null) healerHUD.SetActiveTurn(false);
+        if (targetHUD != null) targetHUD.SetHealed(false);
     }
 
     // ---------- THE CLASH ----------

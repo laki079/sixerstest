@@ -20,10 +20,12 @@ public class Unit : MonoBehaviour
 
     // ---------- DECK SETTINGS ----------
     // Drag a DeckPreset asset here to give this unit a reusable deck
-    // (for example six 3s). If this is left empty, the list below is used.
+    // (for example six 3s, or a deck with a Heal card). If this is left
+    // empty, the Starting Deck list below is used.
     public DeckPreset deckPreset;
 
-    // Backup deck, typed directly on this unit when no preset is assigned.
+    // Backup deck of plain attack cards, typed directly on this unit when no
+    // preset is assigned. (It can't hold special cards. Use a preset for those.)
     public List<int> startingDeck = new List<int> { 1, 2, 3, 4, 5, 6 };
 
     // ---------- ENEMY PERSONALITY ----------
@@ -36,16 +38,17 @@ public class Unit : MonoBehaviour
     // The cards this unit can still play. "private" means only this script
     // can touch it directly, and it does not show in the Inspector.
     // When a card is played it is removed from here.
-    private List<int> hand = new List<int>();
+    private List<Card> hand = new List<Card>();
 
     // The card picked this round.
     // "{ get; private set; }" means: anyone can READ it, but only this
     // script can CHANGE it. That stops other scripts changing it by accident.
-    public int ChosenCard { get; private set; }
+    public Card ChosenCard { get; private set; }
 
-    // The enemy this unit is attacking this round (only used by party members).
-    // "{ get; set; }" means anyone can read AND change it. BattleSystem sets
-    // this when the player clicks an enemy.
+    // Who this unit's card is aimed at this round: an enemy for an Attack,
+    // an ally for a Heal. (Only used by party members. Enemies pick their
+    // target in BattleSystem.) "{ get; set; }" means anyone can read AND change
+    // it, and BattleSystem sets this when the player clicks a target.
     public Unit ChosenTarget { get; set; }
 
     // Awake() runs automatically when the unit is created (spawned).
@@ -61,48 +64,55 @@ public class Unit : MonoBehaviour
     // automatically whenever the hand runs out (the "instant reshuffle" rule).
     public void ResetHand()
     {
-        // Pick which deck to use: the preset if there is one with cards in it,
-        // otherwise the backup list. "a ? b : c" means "if a then b, else c".
-        List<int> source = (deckPreset != null && deckPreset.cards.Count > 0)
-            ? deckPreset.cards
-            : startingDeck;
+        hand = new List<Card>();
 
-        // Safety: an empty deck would crash the game later, so use one "1" card.
-        if (source.Count == 0)
+        // Use the preset if it has any cards in either of its lists.
+        bool usePreset = deckPreset != null &&
+            (deckPreset.cards.Count > 0 || deckPreset.specialCards.Count > 0);
+
+        if (usePreset)
         {
-            Debug.LogWarning(unitName + " has an empty deck - using a single card of 1.");
-            hand = new List<int> { 1 };
-            return;
+            // Plain numbers become attack cards.
+            foreach (int number in deckPreset.cards)
+                hand.Add(new Card(number));
+
+            // Special cards are COPIED into the hand, so playing one never
+            // changes the preset asset itself.
+            foreach (Card special in deckPreset.specialCards)
+                hand.Add(new Card(special.number, special.effect, special.amount));
+        }
+        else
+        {
+            foreach (int number in startingDeck)
+                hand.Add(new Card(number));
         }
 
-        // "new List<int>(source)" makes a COPY, so playing cards from the hand
-        // never changes the original deck.
-        hand = new List<int>(source);
+        // Safety: an empty deck would crash the game later, so use one "1" card.
+        if (hand.Count == 0)
+        {
+            Debug.LogWarning(unitName + " has an empty deck - using a single card of 1.");
+            hand.Add(new Card(1));
+        }
     }
 
     // Lets other scripts see the current hand (used to draw the buttons).
-    public List<int> GetHand()
+    public List<Card> GetHand()
     {
         return hand;
     }
 
-    // True if this card number is still in the hand.
-    public bool HasCard(int number)
-    {
-        return hand.Contains(number);
-    }
-
     // Plays a card. Returns true if it worked, false if the card isn't in hand.
-    // The card is used up the moment it is chosen, even if the attack later
-    // gets cancelled or interrupted.
-    public bool ChooseCard(int number)
+    // The card is used up the moment it is chosen, even if the attack or heal
+    // later gets cancelled or interrupted.
+    public bool ChooseCard(Card card)
     {
-        if (!hand.Contains(number))
+        if (card == null || !hand.Contains(card))
             return false;
 
-        // Remove() takes out ONE copy, so a deck with three 3s keeps two.
-        hand.Remove(number);
-        ChosenCard = number;
+        // Cards are objects, so this removes exactly THIS card, even if the
+        // hand holds another card with the same number.
+        hand.Remove(card);
+        ChosenCard = card;
 
         // If that was the last card, refill the hand immediately.
         if (hand.Count == 0)
@@ -112,12 +122,11 @@ public class Unit : MonoBehaviour
     }
 
     // Picks a random card from the hand. This is the simple enemy "AI".
-    public int ChooseRandomCard()
+    public Card ChooseRandomCard()
     {
         // Random.Range(0, 5) gives 0 to 4 (the top number is NOT included),
         // which is exactly the valid positions in a list of 5 items.
-        int index = Random.Range(0, hand.Count);
-        int chosen = hand[index];
+        Card chosen = hand[Random.Range(0, hand.Count)];
         ChooseCard(chosen);
         return chosen;
     }
@@ -138,8 +147,7 @@ public class Unit : MonoBehaviour
         return false;
     }
 
-    // Restores HP, but never above the maximum. (Not used right now,
-    // since attacks are the only action, but it is ready for later.)
+    // Restores HP, but never above the maximum. Used by Heal cards.
     public void Heal(int amount)
     {
         currentHP += amount;

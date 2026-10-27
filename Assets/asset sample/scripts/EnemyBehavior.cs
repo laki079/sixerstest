@@ -95,13 +95,15 @@ public class EnemyBehavior : ScriptableObject
         }
     }
 
-    // Picks which card this enemy plays. It returns the card's number.
+    // Picks which card this enemy plays, and returns that card.
     // (The caller is the one that actually spends the card from the hand.)
+    // Behaviors look at a card's NUMBER only, so a Heal card in the hand is
+    // treated like an attack card with the same number.
     //   self       = the enemy that is choosing
-    //   partyCards = the cards the party chose this round
-    public int ChooseCard(Unit self, List<int> partyCards)
+    //   partyCards = the NUMBERS of the cards the party chose this round
+    public Card ChooseCard(Unit self, List<int> partyCards)
     {
-        List<int> hand = self.GetHand();
+        List<Card> hand = self.GetHand();
 
         // Apply the peeking switch: if it's off, the party's cards stay hidden (null).
         List<int> visiblePartyCards = canSeePartyCards ? partyCards : null;
@@ -110,7 +112,7 @@ public class EnemyBehavior : ScriptableObject
         {
             // BERSERKER: always the strongest card left.
             case CardStrategy.Highest:
-                return hand.Max();
+                return HighestCard(hand);
 
             // COWARD: random while healthy, weakest card once hurt.
             case CardStrategy.LowWhenHurt:
@@ -120,7 +122,7 @@ public class EnemyBehavior : ScriptableObject
                     float hpFraction = self.maxHP > 0 ? (float)self.currentHP / self.maxHP : 1f;
 
                     if (hpFraction <= lowHPThreshold)
-                        return hand.Min();
+                        return LowestCard(hand);
 
                     return RandomCard(hand);
                 }
@@ -132,15 +134,15 @@ public class EnemyBehavior : ScriptableObject
                     if (visiblePartyCards == null)
                         return RandomCard(hand);
 
-                    // Which of its cards match a card the party played?
-                    List<int> matches = hand.Where(c => visiblePartyCards.Contains(c)).ToList();
+                    // Which of its cards match a number the party played?
+                    List<Card> matches = hand.Where(c => visiblePartyCards.Contains(c.number)).ToList();
 
                     // No match in its hand? Nothing to copy, so play randomly.
                     if (matches.Count == 0)
                         return RandomCard(hand);
 
-                    // Cancel the most dangerous attack it can: the highest matching card.
-                    return matches.Max();
+                    // Cancel the most dangerous card it can: the highest matching one.
+                    return HighestCard(matches);
                 }
 
             case CardStrategy.Random:
@@ -149,9 +151,23 @@ public class EnemyBehavior : ScriptableObject
         }
     }
 
-    // A small helper used above: one random card from the hand.
-    int RandomCard(List<int> hand)
+    // ---------- small helpers used above ----------
+
+    // One random card from the list.
+    Card RandomCard(List<Card> cards)
     {
-        return hand[Random.Range(0, hand.Count)];
+        return cards[Random.Range(0, cards.Count)];
+    }
+
+    // The card with the biggest number. (If several share it, the first in the hand wins.)
+    Card HighestCard(List<Card> cards)
+    {
+        return cards.OrderByDescending(c => c.number).First();
+    }
+
+    // The card with the smallest number. (If several share it, the first in the hand wins.)
+    Card LowestCard(List<Card> cards)
+    {
+        return cards.OrderBy(c => c.number).First();
     }
 }
