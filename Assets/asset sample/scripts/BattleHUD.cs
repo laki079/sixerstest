@@ -27,6 +27,9 @@ public class BattleHUD : MonoBehaviour
     // Color used while this unit is being hit by an attack (a soft red).
     public Color hitColor = new Color(1f, 0.55f, 0.55f);
 
+    // Color used while this unit is being healed (a soft green).
+    public Color healColor = new Color(0.55f, 0.95f, 0.7f);
+
     // Color the panel stays once this unit has been knocked out (grey).
     public Color defeatedColor = new Color(0.5f, 0.5f, 0.5f);
 
@@ -80,6 +83,12 @@ public class BattleHUD : MonoBehaviour
     public void SetHit(bool isHit)
     {
         SetPanelColor(isHit ? hitColor : normalColor);
+    }
+
+    // Turns the green "being healed" highlight on or off.
+    public void SetHealed(bool isHealed)
+    {
+        SetPanelColor(isHealed ? healColor : normalColor);
     }
 
     // Makes the panel clickable as an attack target (and tints it green).

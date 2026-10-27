@@ -49,7 +49,7 @@ MonoBehaviour:
   unitLevel: 999
   maxHP: 18
   currentHP: 18
-  deckPreset: {fileID: 0}
+  deckPreset: {fileID: 11400000, guid: 42af8c75ce8b892428461429a9635bf7, type: 2}
   startingDeck: 01000000020000000300000004000000050000000c000000i
   enemyBehavior: {fileID: 0}
 --- !u!1 &6450721039946225802

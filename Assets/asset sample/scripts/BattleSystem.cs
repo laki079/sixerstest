@@ -8,8 +8,9 @@ using UnityEngine.UI;
 // THE BIG PICTURE: how one battle works
 //
 //   1. SETUP      Spawn every unit into its slot and fill in the HUDs.
-//   2. SELECTION  Each party member, one after another, picks a target
-//                 (click an enemy) and then a card. Nothing attacks yet.
+//   2. SELECTION  Each party member, one after another, picks a card and
+//                 then a target (click an enemy for an Attack, an ally for
+//                 a Heal). Nothing happens yet.
 //   3. RESOLVE    Every unit's card is collected (the enemies pick random
 //                 cards). Attacks are played out from the lowest card
 //                 number to the highest.
@@ -18,10 +19,12 @@ using UnityEngine.UI;
 //
 // RULES BUILT IN
 //   - Lower card number = faster = attacks first.
-//   - Damage = the card number.
-//   - If two or more units play the SAME number, all of those attacks
-//     are cancelled ("whiffed"), even if they are on the same team.
-//   - If a unit is knocked out before its turn, its attack never happens.
+//   - An Attack card deals damage equal to its number. A Heal card restores
+//     its own Amount instead (set per card in the Deck Preset).
+//   - If two or more units play the SAME number, all of those cards are
+//     cancelled ("whiffed"), attacks AND heals, even on the same team.
+//   - If a unit is knocked out before its turn, its card never takes effect.
+//     A heal aimed at a unit that is already knocked out fizzles.
 // =====================================================================
 
 // The battle can only be in one of these stages at a time.
@@ -92,14 +95,19 @@ public class BattleSystem : MonoBehaviour
     // During SELECTION, which party member is choosing (0 = first member).
     private int selectionIndex = 0;
 
-    // ONE planned attack this round. We build a list of these, sort it, and
+    // The card the current party member has clicked but not locked in yet.
+    // It only becomes their real choice once they click a target.
+    private Card pendingCard;
+
+    // ONE planned card play this round. We build a list of these, sort it, and
     // then play them out one by one.
     // (A "private class" inside a class is a helper only this script uses.)
     private class BattleAction
     {
-        public Unit actor;      // who is attacking
-        public Unit target;     // who is being attacked
-        public int cardValue;   // the card they played (= speed AND damage)
+        public Unit actor;      // who is playing the card
+        public Unit target;     // who it is aimed at (an enemy for an Attack, an ally for a Heal)
+        public Card card;       // the card itself (its effect and amount)
+        public int cardValue;   // the card's number (= how fast it is)
         public bool whiffed;    // true if cancelled by a same-number clash
     }
 
@@ -285,7 +293,7 @@ public class BattleSystem : MonoBehaviour
 
     // Moves on to the next party member who needs to choose. When everyone
     // has chosen, it starts the resolve step. Each member does two things:
-    // pick a target, then pick a card. Nobody attacks yet.
+    // pick a card, then pick a target. Nothing happens yet.
     void PromptNextPartyMemberSelection()
     {
         // Skip party members who are already defeated.
@@ -306,77 +314,117 @@ public class BattleSystem : MonoBehaviour
         Unit currentMember = playerParty[selectionIndex];
         playerHUDs[selectionIndex].SetActiveTurn(true);
 
-        PromptTargetSelection(currentMember);
+        PromptCardSelection(currentMember);
     }
 
-    // Part 1 of a member's turn: make the living enemies clickable.
-    void PromptTargetSelection(Unit member)
+    // Part 1 of a member's turn: show their cards as buttons.
+    void PromptCardSelection(Unit member)
     {
-        dialogueText.text = member.unitName + ", 대상을 선택하세요:";
+        pendingCard = null;
+        dialogueText.text = member.unitName + ", 카드를 선택하세요:";
 
-        for (int i = 0; i < enemyParty.Count; i++)
+        // When a card button is clicked, OnCardClicked runs with that card.
+        handDisplay.Show(member.GetHand(), (card) => OnCardClicked(member, card));
+    }
+
+    // Runs when the player clicks a card button. The card isn't spent yet:
+    // it is only a PICK until a target is chosen, so the player can still click
+    // a different card to change their mind.
+    void OnCardClicked(Unit member, Card card)
+    {
+        if (state != BattleState.SELECTION)
+            return;
+
+        pendingCard = card;
+        ShowTargetsFor(member, card);
+    }
+
+    // Part 2 of a member's turn: light up the panels the picked card is allowed
+    // to target. An Attack can hit any living enemy. A Heal can go to any living
+    // ally, including the user.
+    void ShowTargetsFor(Unit member, Card card)
+    {
+        // Start from a clean slate, in case a different card was picked before.
+        ClearTargeting();
+
+        if (card.effect == CardEffect.Heal)
         {
-            Unit enemy = enemyParty[i];
+            dialogueText.text = member.unitName + ", 치료할 대상을 선택하세요:";
 
-            // Only living enemies can be targeted.
-            if (!enemy.IsDead())
-                // "() => ..." = a tiny function that runs LATER, when this
-                // enemy's panel is clicked.
-                enemyHUDs[i].SetTargetable(true, () => OnEnemyTargetChosen(member, enemy));
-            else
-                enemyHUDs[i].SetTargetable(false, null);
+            for (int i = 0; i < playerParty.Count; i++)
+            {
+                Unit ally = playerParty[i];
+
+                // Only living allies can be healed.
+                if (!ally.IsDead())
+                    // "() => ..." = a tiny function that runs LATER, when this
+                    // panel is clicked.
+                    playerHUDs[i].SetTargetable(true, () => OnTargetChosen(member, ally));
+            }
+        }
+        else
+        {
+            dialogueText.text = member.unitName + ", 공격할 대상을 선택하세요:";
+
+            for (int i = 0; i < enemyParty.Count; i++)
+            {
+                Unit enemy = enemyParty[i];
+
+                // Only living enemies can be attacked.
+                if (!enemy.IsDead())
+                    enemyHUDs[i].SetTargetable(true, () => OnTargetChosen(member, enemy));
+            }
         }
     }
 
-    // Runs when the player clicks an enemy's panel.
-    void OnEnemyTargetChosen(Unit member, Unit target)
+    // Turns targeting off on every panel on both sides.
+    void ClearTargeting()
     {
-        // Ignore clicks if we're not in the selection stage.
-        if (state != BattleState.SELECTION)
-            return;
+        foreach (BattleHUD hud in playerHUDs)
+            hud.SetTargetable(false, null);
 
-        member.ChosenTarget = target;
-
-        // Turn targeting off on every enemy now that a choice was made.
         foreach (BattleHUD hud in enemyHUDs)
             hud.SetTargetable(false, null);
 
-        PromptCardSelection(member);
+        // Turning targeting off also reset the panel colors, so bring back the
+        // gold glow on whoever's turn it is.
+        if (selectionIndex < playerHUDs.Count)
+            playerHUDs[selectionIndex].SetActiveTurn(true);
     }
 
-    // Part 2 of a member's turn: show their cards as buttons.
-    void PromptCardSelection(Unit member)
+    // Runs when the player clicks a highlighted target. This LOCKS IN the
+    // pending card (spending it) together with that target.
+    void OnTargetChosen(Unit member, Unit target)
     {
-        dialogueText.text = member.unitName + "이(가) " + member.ChosenTarget.unitName +
-            "을(를) 공격합니다 - 공격을 선택하세요:";
-
-        // When a card button is clicked, OnCardChosen runs with that card's number.
-        handDisplay.Show(member.GetHand(), (cardNumber) => OnCardChosen(member, cardNumber));
-    }
-
-    // Runs when the player clicks a card button.
-    void OnCardChosen(Unit member, int cardNumber)
-    {
-        if (state != BattleState.SELECTION)
+        // Ignore clicks if we're not in the selection stage, or no card is picked.
+        if (state != BattleState.SELECTION || pendingCard == null)
             return;
 
-        // Play the card. If it isn't in the hand, ignore the click.
-        if (!member.ChooseCard(cardNumber))
+        // Spend the card. If it isn't in the hand, ignore the click.
+        if (!member.ChooseCard(pendingCard))
             return;
 
-        handDisplay.Clear(); // remove the buttons
+        member.ChosenTarget = target;
+        pendingCard = null;
+
+        handDisplay.Clear(); // remove the card buttons
+        ClearTargeting();    // turn the target highlights off
 
         // Move on to the next party member.
         selectionIndex++;
         PromptNextPartyMemberSelection();
     }
 
-    // How an enemy picks who to attack. If the enemy has an Enemy Behavior
-    // assigned, that behavior decides (for example the Bully goes for the party
-    // member with the lowest HP). With no behavior, it picks randomly.
-    Unit ChooseTargetFor(Unit enemy)
+    // How an enemy picks its target. The CARD decides who is allowed: an Attack
+    // goes to a living party member, a Heal goes to a living enemy (its own
+    // side). If the enemy has an Enemy Behavior assigned, that behavior picks
+    // among them (for example the Bully picks the one with the lowest HP).
+    // With no behavior, it picks randomly.
+    Unit ChooseTargetFor(Unit enemy, Card card)
     {
-        List<Unit> candidates = AlivePartyMembers();
+        List<Unit> candidates = (card.effect == CardEffect.Heal)
+            ? AliveEnemies()
+            : AlivePartyMembers();
 
         if (enemy.enemyBehavior != null)
             return enemy.enemyBehavior.ChooseTarget(enemy, candidates);
@@ -385,13 +433,13 @@ public class BattleSystem : MonoBehaviour
     }
 
     // How an enemy picks which card to play, and then plays it.
-    // partyCards is the list of cards the party chose this round. The behavior
-    // only gets to use it if its "Can See Party Cards" switch is turned on.
-    int ChooseCardFor(Unit enemy, List<int> partyCards)
+    // partyCards is the list of card NUMBERS the party chose this round. The
+    // behavior only gets to use it if its "Can See Party Cards" switch is on.
+    Card ChooseCardFor(Unit enemy, List<int> partyCards)
     {
         if (enemy.enemyBehavior != null)
         {
-            int card = enemy.enemyBehavior.ChooseCard(enemy, partyCards);
+            Card card = enemy.enemyBehavior.ChooseCard(enemy, partyCards);
 
             // ChooseCard spends the card from the hand. It returns false if the
             // card wasn't in the hand, and then we fall back to a random one below.
@@ -413,7 +461,7 @@ public class BattleSystem : MonoBehaviour
         // This list will hold every attack planned for this round.
         List<BattleAction> actions = new List<BattleAction>();
 
-        // A) Each living party member attacks the enemy they clicked.
+        // A) Each living party member plays the card they picked on the target they clicked.
         foreach (Unit member in playerParty)
         {
             if (member.IsDead())
@@ -423,32 +471,35 @@ public class BattleSystem : MonoBehaviour
             {
                 actor = member,
                 target = member.ChosenTarget,
-                cardValue = member.ChosenCard
+                card = member.ChosenCard,
+                cardValue = member.ChosenCard.number
             });
         }
 
-        // The cards the party chose this round. Enemies are only allowed to look
-        // at this if their behavior has "Can See Party Cards" turned on.
+        // The NUMBERS of the cards the party chose this round. Enemies are only
+        // allowed to look at this if their behavior has "Can See Party Cards" on.
         List<int> partyCards = playerParty
-            .Where(u => !u.IsDead())
-            .Select(u => u.ChosenCard)
+            .Where(u => !u.IsDead() && u.ChosenCard != null)
+            .Select(u => u.ChosenCard.number)
             .ToList();
 
-        // B) Each living enemy picks its own target and card, using its
-        // personality (Enemy Behavior) if it has one, or random if not.
+        // B) Each living enemy picks its card first, then a target that fits it
+        // (an enemy Attack goes at the party, an enemy Heal goes to its own side).
+        // It uses its personality (Enemy Behavior) if it has one, or random if not.
         foreach (Unit enemy in enemyParty)
         {
             if (enemy.IsDead())
                 continue;
 
-            Unit target = ChooseTargetFor(enemy);
-            int card = ChooseCardFor(enemy, partyCards);
+            Card card = ChooseCardFor(enemy, partyCards);
+            Unit target = ChooseTargetFor(enemy, card);
 
             actions.Add(new BattleAction
             {
                 actor = enemy,
                 target = target,
-                cardValue = card
+                card = card,
+                cardValue = card.number
             });
         }
 
@@ -485,8 +536,16 @@ public class BattleSystem : MonoBehaviour
             // nothing left to hit.
             if (action.target.IsDead())
             {
-                dialogueText.text = action.actor.unitName + "의 공격이 대상을 찾지 못했습니다!";
-                AddLog("(" + action.actor.unitName + "의 공격이 빗나갔습니다 - 대상이 이미 쓰러짐)");
+                if (action.card.effect == CardEffect.Heal)
+                {
+                    dialogueText.text = action.actor.unitName + "의 치료 대상이 이미 쓰러졌습니다!";
+                    AddLog("(" + action.actor.unitName + "의 치료가 실패했습니다 - 대상이 이미 쓰러짐)");
+                }
+                else
+                {
+                    dialogueText.text = action.actor.unitName + "의 공격이 대상을 찾지 못했습니다!";
+                    AddLog("(" + action.actor.unitName + "의 공격이 빗나갔습니다 - 대상이 이미 쓰러짐)");
+                }
                 yield return new WaitForSeconds(1f);
                 continue; // skip to the next attack
             }
@@ -500,8 +559,8 @@ public class BattleSystem : MonoBehaviour
                     // Find everyone who clashed on this same number.
                     var collidingGroup = orderedActions.Where(a => a.cardValue == action.cardValue && a.whiffed);
                     string names = string.Join(", ", collidingGroup.Select(a => a.actor.unitName));
-                    dialogueText.text = "공격이 서로 충돌하여 무효화되었습니다!";
-                    AddLog("(" + names + "이(가) 모두 " + action.cardValue + "번을 선택하여 공격이 취소되었습니다)");
+                    dialogueText.text = "카드가 서로 충돌하여 무효화되었습니다!";
+                    AddLog("(" + names + "이(가) 모두 " + action.cardValue + "번을 선택하여 카드가 취소되었습니다)");
 
                     // Mark all of them as already announced.
                     foreach (var a in collidingGroup)
@@ -523,9 +582,12 @@ public class BattleSystem : MonoBehaviour
                 continue; // no damage for a cancelled attack
             }
 
-            // A normal attack: deal the damage and wait for it to finish.
+            // Carry out the card: a Heal restores HP, an Attack deals damage.
             // "yield return" on another coroutine waits until that one is done.
-            yield return ApplyAttack(action.actor, action.target, action.cardValue);
+            if (action.card.effect == CardEffect.Heal)
+                yield return ApplyHeal(action.actor, action.target, action.card.amount);
+            else
+                yield return ApplyAttack(action.actor, action.target, action.cardValue);
 
             // After every hit, check whether the battle just ended.
             if (AliveEnemies().Count == 0)
@@ -592,6 +654,41 @@ public class BattleSystem : MonoBehaviour
 
         // Pause so the player can read the message. (Shorter when an animation
         // already took up some of the time.)
+        yield return new WaitForSeconds(battleAnimator != null ? 1f : 1.5f);
+    }
+
+    // Plays one Heal card: shows the message, plays the animation, restores HP at
+    // the moment of impact, and updates the HP bar.
+    IEnumerator ApplyHeal(Unit healer, Unit target, int amount)
+    {
+        dialogueText.text = healer.unitName + "이(가) " + target.unitName + "을(를) " + amount + "만큼 치료했습니다!";
+        AddLog("(" + healer.unitName + "이(가) " + target.unitName +
+            "을(를) " + amount + "만큼 치료했습니다)");
+
+        // The heal itself, packaged as a small function so the animation can
+        // trigger it at the exact moment the heal lands.
+        System.Action applyHeal = () =>
+        {
+            // Unit.Heal never goes above max HP.
+            target.Heal(amount);
+
+            BattleHUD targetHUD = GetHUDFor(target);
+            if (targetHUD != null)
+                targetHUD.SetHP(target.currentHP);
+        };
+
+        if (battleAnimator != null)
+        {
+            yield return battleAnimator.PlayHeal(target, GetHUDFor(healer),
+                GetHUDFor(target), applyHeal);
+        }
+        else
+        {
+            // No animator assigned: just apply the heal right away.
+            applyHeal();
+        }
+
+        // Pause so the player can read the message.
         yield return new WaitForSeconds(battleAnimator != null ? 1f : 1.5f);
     }
 
