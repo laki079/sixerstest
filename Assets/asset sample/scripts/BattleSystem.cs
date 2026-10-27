@@ -13,7 +13,8 @@ using UnityEngine.UI;
 //   3. RESOLVE    Every unit's card is collected (the enemies pick random
 //                 cards). Attacks are played out from the lowest card
 //                 number to the highest.
-//   4. Go back to step 2, until one whole side is defeated.
+//   4. Go back to step 2, until one whole side is defeated. Then the end
+//                 screen appears, where the player can retry.
 //
 // RULES BUILT IN
 //   - Lower card number = faster = attacks first.
@@ -65,6 +66,10 @@ public class BattleSystem : MonoBehaviour
 
     // Optional: plays the attack and clash animations. Leave empty for no animations.
     public BattleAnimator battleAnimator;
+
+    // Optional: the panel shown when the battle ends, with a Retry button.
+    // Leave empty to skip it.
+    public EndScreen endScreen;
 
     // Optional running history of what happened. Leave empty to skip logging.
     public Text battleLogText;
@@ -150,6 +155,10 @@ public class BattleSystem : MonoBehaviour
     // Start() runs once, automatically, right before the first frame.
     void Start()
     {
+        // Make sure the end-of-battle panel is hidden when the battle begins.
+        if (endScreen != null)
+            endScreen.Hide();
+
         // Without a hand display the game can't show cards, so stop early
         // with a clear message instead of crashing later.
         if (handDisplay == null)
@@ -603,5 +612,18 @@ public class BattleSystem : MonoBehaviour
             dialogueText.text = "파티가 전멸했습니다.";
             AddLog("(파티가 전멸했습니다 - 패배)");
         }
+
+        // Show the end screen after a short pause (see ShowEndScreen below).
+        StartCoroutine(ShowEndScreen(playerWon));
+    }
+
+    // Waits a moment so the player can see the last animation and message,
+    // then brings up the end screen.
+    IEnumerator ShowEndScreen(bool playerWon)
+    {
+        yield return new WaitForSeconds(1.5f);
+
+        if (endScreen != null)
+            endScreen.Show(playerWon);
     }
 }
