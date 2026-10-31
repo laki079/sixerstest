@@ -41,6 +41,8 @@ public class BattleHUD : MonoBehaviour
     private Image panelBackground; // the panel's background picture
     private Color normalColor;     // its original color, so we can restore it
     private bool defeated;         // true once this unit has been knocked out
+    private bool isTargetable;     // true while this panel can be picked as a target
+    private System.Action onTargetSelected; // what to do when it is picked
 
     // Awake() runs once when the HUD first loads.
     void Awake()
@@ -98,6 +100,12 @@ public class BattleHUD : MonoBehaviour
     {
         SetPanelColor(targetable ? targetableColor : normalColor);
 
+        // Remember the state, so a dragged card can be dropped on this panel too
+        // (see ContainsScreenPoint and SelectAsTarget below). This works even
+        // when the panel has no Button.
+        isTargetable = targetable;
+        onTargetSelected = targetable ? onSelected : null;
+
         if (selfButton == null)
             return;
 
@@ -110,6 +118,33 @@ public class BattleHUD : MonoBehaviour
         // "() => onSelected()" is a tiny unnamed function that runs on click.
         if (targetable && onSelected != null)
             selfButton.onClick.AddListener(() => onSelected());
+    }
+
+    // True while this panel is glowing as a valid target.
+    public bool IsTargetable
+    {
+        get { return isTargetable; }
+    }
+
+    // True if a point on the screen (in pixels) is inside this panel. Used to
+    // find out which panel a dragged card was dropped on.
+    public bool ContainsScreenPoint(Vector2 screenPoint)
+    {
+        Canvas canvas = GetComponentInParent<Canvas>();
+
+        // "Screen Space - Overlay" canvases need no camera. Others use their own.
+        Camera cam = null;
+        if (canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay)
+            cam = canvas.worldCamera;
+
+        return RectTransformUtility.RectangleContainsScreenPoint((RectTransform)transform, screenPoint, cam);
+    }
+
+    // Does exactly what clicking this panel does (when it is a valid target).
+    public void SelectAsTarget()
+    {
+        if (isTargetable && onTargetSelected != null)
+            onTargetSelected();
     }
 
     // Fills in the panel for a unit (called once when the battle starts).

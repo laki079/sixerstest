@@ -7,7 +7,8 @@ using UnityEngine.UI;
 // =====================================================================
 // THE BIG PICTURE: how one battle works
 //
-//   1. SETUP      Spawn every unit into its slot and fill in the HUDs.
+//   1. SETUP      Spawn every unit into its slot and fill in the HUDs. Then the
+//                 loadout screen lets the player choose what goes in each frame.
 //   2. SELECTION  Each party member, one after another, picks a card and
 //                 then a target (click an enemy for an Attack, an ally for
 //                 a Heal). Nothing happens yet.
@@ -19,8 +20,9 @@ using UnityEngine.UI;
 //
 // RULES BUILT IN
 //   - Lower card number = faster = attacks first.
-//   - An Attack card deals damage equal to its number. A Heal card restores
-//     its own Amount instead (set per card in the Deck Preset).
+//   - A card is a FRAME: its number is both its speed and its strength. An
+//     empty frame (Attack) deals damage equal to its number. A Heal frame
+//     restores that much HP instead.
 //   - If two or more units play the SAME number, all of those cards are
 //     cancelled ("whiffed"), attacks AND heals, even on the same team.
 //   - If a unit is knocked out before its turn, its card never takes effect.
@@ -74,6 +76,10 @@ public class BattleSystem : MonoBehaviour
     // Leave empty to skip it.
     public EndScreen endScreen;
 
+    // Optional: the screen where the player chooses what goes inside each card
+    // frame before the fight. Leave empty to skip it.
+    public LoadoutScreen loadoutScreen;
+
     // Optional running history of what happened. Leave empty to skip logging.
     public Text battleLogText;
 
@@ -106,7 +112,7 @@ public class BattleSystem : MonoBehaviour
     {
         public Unit actor;      // who is playing the card
         public Unit target;     // who it is aimed at (an enemy for an Attack, an ally for a Heal)
-        public Card card;       // the card itself (its effect and amount)
+        public Card card;       // the card itself (its number and effect)
         public int cardValue;   // the card's number (= how fast it is)
         public bool whiffed;    // true if cancelled by a same-number clash
     }
@@ -174,6 +180,15 @@ public class BattleSystem : MonoBehaviour
             Debug.LogError("BattleSystem: Hand Display is not assigned.");
             return;
         }
+
+        // Connect the hand's events to this script. The hand tells us when a card
+        // is picked or cancelled, and asks "is there a valid target here?" and
+        // "play the card on whatever is here". (A method name with no brackets,
+        // like OnCardSelected, hands over the method itself to be called later.)
+        handDisplay.onCardSelected = OnCardSelected;
+        handDisplay.onSelectionCancelled = OnSelectionCancelled;
+        handDisplay.isValidTargetAt = IsValidTargetAt;
+        handDisplay.tryPlayAt = TryPlayAt;
 
         state = BattleState.START;
 
@@ -263,6 +278,19 @@ public class BattleSystem : MonoBehaviour
             yield break; // stop this coroutine
         }
 
+        // Before the fight, let the player choose what goes inside each card frame.
+        // Their choices from last time (for example after a Retry) are put back first.
+        if (loadoutScreen != null)
+        {
+            LoadoutMemory.ApplyTo(playerParty);
+
+            bool loadoutDone = false;
+            loadoutScreen.Open(playerParty, dialogueText, () => loadoutDone = true);
+
+            // Wait here until the player presses the start button.
+            yield return new WaitUntil(() => loadoutDone);
+        }
+
         // Collect every enemy's name into a list of strings.
         // ".Select(...)" is LINQ: it picks one value out of each item.
         List<string> enemyNames = enemyParty.Select(u => u.unitName).ToList();
@@ -317,26 +345,92 @@ public class BattleSystem : MonoBehaviour
         PromptCardSelection(currentMember);
     }
 
-    // Part 1 of a member's turn: show their cards as buttons.
+    // Part 1 of a member's turn: deal their hand out as cards. The hand display
+    // handles hovering, clicking and dragging, and tells us (through the events
+    // connected in Start) when a card is picked, cancelled or played.
     void PromptCardSelection(Unit member)
     {
         pendingCard = null;
         dialogueText.text = member.unitName + ", 카드를 선택하세요:";
 
-        // When a card button is clicked, OnCardClicked runs with that card.
-        handDisplay.Show(member.GetHand(), (card) => OnCardClicked(member, card));
+        handDisplay.Show(member.GetHand());
     }
 
-    // Runs when the player clicks a card button. The card isn't spent yet:
-    // it is only a PICK until a target is chosen, so the player can still click
-    // a different card to change their mind.
-    void OnCardClicked(Unit member, Card card)
+    // Called by the hand when the player picks a card (a click, or the start of
+    // a drag). The card isn't spent yet: it is only a PICK until a target is
+    // chosen, so the player can still cancel or pick a different card.
+    void OnCardSelected(Card card)
     {
         if (state != BattleState.SELECTION)
             return;
 
+        Unit member = CurrentMember();
+        if (member == null)
+            return;
+
         pendingCard = card;
         ShowTargetsFor(member, card);
+    }
+
+    // Called by the hand when the pick is cancelled (right-click, clicking
+    // empty space, or dropping the card on nothing).
+    void OnSelectionCancelled()
+    {
+        if (state != BattleState.SELECTION)
+            return;
+
+        pendingCard = null;
+        ClearTargeting();
+
+        Unit member = CurrentMember();
+        if (member != null)
+            dialogueText.text = member.unitName + ", 카드를 선택하세요:";
+    }
+
+    // The party member whose turn it is to choose, or null if everyone is done.
+    Unit CurrentMember()
+    {
+        if (selectionIndex < playerParty.Count)
+            return playerParty[selectionIndex];
+
+        return null;
+    }
+
+    // Finds the glowing (targetable) panel under a point on the screen, or null.
+    BattleHUD TargetableHUDAt(Vector2 screenPoint)
+    {
+        foreach (BattleHUD hud in playerHUDs)
+        {
+            if (hud.IsTargetable && hud.ContainsScreenPoint(screenPoint))
+                return hud;
+        }
+
+        foreach (BattleHUD hud in enemyHUDs)
+        {
+            if (hud.IsTargetable && hud.ContainsScreenPoint(screenPoint))
+                return hud;
+        }
+
+        return null;
+    }
+
+    // The hand asks this every frame while a card is picked, to color the arrow.
+    bool IsValidTargetAt(Vector2 screenPoint)
+    {
+        return TargetableHUDAt(screenPoint) != null;
+    }
+
+    // The hand calls this when a dragged card is released at a point. If a valid
+    // target is there, play the card on it (the same as clicking that target).
+    bool TryPlayAt(Vector2 screenPoint)
+    {
+        BattleHUD hud = TargetableHUDAt(screenPoint);
+
+        if (hud == null)
+            return false;
+
+        hud.SelectAsTarget();
+        return true;
     }
 
     // Part 2 of a member's turn: light up the panels the picked card is allowed
@@ -585,7 +679,7 @@ public class BattleSystem : MonoBehaviour
             // Carry out the card: a Heal restores HP, an Attack deals damage.
             // "yield return" on another coroutine waits until that one is done.
             if (action.card.effect == CardEffect.Heal)
-                yield return ApplyHeal(action.actor, action.target, action.card.amount);
+                yield return ApplyHeal(action.actor, action.target, action.card.number);
             else
                 yield return ApplyAttack(action.actor, action.target, action.cardValue);
 
