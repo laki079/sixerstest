@@ -7,7 +7,8 @@ using UnityEngine.UI;
 // =====================================================================
 // THE BIG PICTURE: how one battle works
 //
-//   1. SETUP      Spawn every unit into its slot and fill in the HUDs.
+//   1. SETUP      Spawn every unit into its slot and fill in the HUDs. Then the
+//                 loadout screen lets the player choose what goes in each frame.
 //   2. SELECTION  Each party member, one after another, picks a card and
 //                 then a target (click an enemy for an Attack, an ally for
 //                 a Heal). Nothing happens yet.
@@ -19,8 +20,9 @@ using UnityEngine.UI;
 //
 // RULES BUILT IN
 //   - Lower card number = faster = attacks first.
-//   - An Attack card deals damage equal to its number. A Heal card restores
-//     its own Amount instead (set per card in the Deck Preset).
+//   - A card is a FRAME: its number is both its speed and its strength. An
+//     empty frame (Attack) deals damage equal to its number. A Heal frame
+//     restores that much HP instead.
 //   - If two or more units play the SAME number, all of those cards are
 //     cancelled ("whiffed"), attacks AND heals, even on the same team.
 //   - If a unit is knocked out before its turn, its card never takes effect.
@@ -74,6 +76,10 @@ public class BattleSystem : MonoBehaviour
     // Leave empty to skip it.
     public EndScreen endScreen;
 
+    // Optional: the screen where the player chooses what goes inside each card
+    // frame before the fight. Leave empty to skip it.
+    public LoadoutScreen loadoutScreen;
+
     // Optional running history of what happened. Leave empty to skip logging.
     public Text battleLogText;
 
@@ -106,7 +112,7 @@ public class BattleSystem : MonoBehaviour
     {
         public Unit actor;      // who is playing the card
         public Unit target;     // who it is aimed at (an enemy for an Attack, an ally for a Heal)
-        public Card card;       // the card itself (its effect and amount)
+        public Card card;       // the card itself (its number and effect)
         public int cardValue;   // the card's number (= how fast it is)
         public bool whiffed;    // true if cancelled by a same-number clash
     }
@@ -270,6 +276,19 @@ public class BattleSystem : MonoBehaviour
         {
             Debug.LogError("BattleSystem: need at least one player and one enemy to start.");
             yield break; // stop this coroutine
+        }
+
+        // Before the fight, let the player choose what goes inside each card frame.
+        // Their choices from last time (for example after a Retry) are put back first.
+        if (loadoutScreen != null)
+        {
+            LoadoutMemory.ApplyTo(playerParty);
+
+            bool loadoutDone = false;
+            loadoutScreen.Open(playerParty, dialogueText, () => loadoutDone = true);
+
+            // Wait here until the player presses the start button.
+            yield return new WaitUntil(() => loadoutDone);
         }
 
         // Collect every enemy's name into a list of strings.
@@ -660,7 +679,7 @@ public class BattleSystem : MonoBehaviour
             // Carry out the card: a Heal restores HP, an Attack deals damage.
             // "yield return" on another coroutine waits until that one is done.
             if (action.card.effect == CardEffect.Heal)
-                yield return ApplyHeal(action.actor, action.target, action.card.amount);
+                yield return ApplyHeal(action.actor, action.target, action.card.number);
             else
                 yield return ApplyAttack(action.actor, action.target, action.cardValue);
 

@@ -40,6 +40,10 @@ public class Unit : MonoBehaviour
     // When a card is played it is removed from here.
     private List<Card> hand = new List<Card>();
 
+    // The effect the player chose for each frame on the loadout screen (frame 0,
+    // frame 1, and so on, in deck order). Empty until the player has chosen.
+    private List<CardEffect> loadout;
+
     // The card picked this round.
     // "{ get; private set; }" means: anyone can READ it, but only this
     // script can CHANGE it. That stops other scripts changing it by accident.
@@ -60,32 +64,58 @@ public class Unit : MonoBehaviour
 
     // ---------- DECK / HAND ----------
 
-    // Refills the hand with the full deck. Used at the start, and again
-    // automatically whenever the hand runs out (the "instant reshuffle" rule).
-    public void ResetHand()
+    // The deck's FRAMES: fresh Card objects, one per frame, in deck order, with the
+    // player's loadout applied. A frame's number is its speed AND its strength;
+    // its effect decides what that strength does (an empty frame, effect Attack,
+    // deals damage).
+    public List<Card> BuildFrames()
     {
-        hand = new List<Card>();
+        List<Card> frames = new List<Card>();
 
-        // Use the preset if it has any cards in either of its lists.
+        // Use the preset if it has any frames in either of its lists.
         bool usePreset = deckPreset != null &&
             (deckPreset.cards.Count > 0 || deckPreset.specialCards.Count > 0);
 
         if (usePreset)
         {
-            // Plain numbers become attack cards.
+            // Plain numbers become empty frames.
             foreach (int number in deckPreset.cards)
-                hand.Add(new Card(number));
+                frames.Add(new Card(number));
 
-            // Special cards are COPIED into the hand, so playing one never
-            // changes the preset asset itself.
+            // Special cards are frames that START with an effect. They are COPIED,
+            // so changing one never changes the preset asset itself.
             foreach (Card special in deckPreset.specialCards)
-                hand.Add(new Card(special.number, special.effect, special.amount));
+                frames.Add(new Card(special.number, special.effect));
         }
         else
         {
             foreach (int number in startingDeck)
-                hand.Add(new Card(number));
+                frames.Add(new Card(number));
         }
+
+        // Apply the player's choices: frame number i gets the i-th chosen effect.
+        if (loadout != null)
+        {
+            for (int i = 0; i < frames.Count && i < loadout.Count; i++)
+                frames[i].effect = loadout[i];
+        }
+
+        return frames;
+    }
+
+    // Stores the player's loadout (one effect per frame) and refills the hand
+    // so the new effects take effect straight away.
+    public void SetLoadout(List<CardEffect> effects)
+    {
+        loadout = new List<CardEffect>(effects);
+        ResetHand();
+    }
+
+    // Refills the hand with the full deck. Used at the start, and again
+    // automatically whenever the hand runs out (the "instant reshuffle" rule).
+    public void ResetHand()
+    {
+        hand = BuildFrames();
 
         // Safety: an empty deck would crash the game later, so use one "1" card.
         if (hand.Count == 0)

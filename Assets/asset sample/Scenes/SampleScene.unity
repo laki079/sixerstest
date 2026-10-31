@@ -3872,7 +3872,7 @@ Canvas:
   m_AdditionalShaderChannelsFlag: 25
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 10
   m_TargetDisplay: 0
 --- !u!224 &864106693
 RectTransform:
@@ -6492,10 +6492,10 @@ MonoBehaviour:
   healCaption: HEAL
   attackCardColor: {r: 1, g: 0.96, b: 0.82, a: 1}
   healCardColor: {r: 0.6, g: 1, b: 0.7, a: 1}
-  fanRadiusRatio: 7.4
+  fanRadiusRatio: 6
   anglePerCard: 5
   maxFanAngle: 30
-  restHeightRatio: 0.32
+  restHeightRatio: 0.5
   hoverRiseRatio: 0.35
   hoverScale: 1.3
   hoverSpreadRatio: 0.45
@@ -6519,6 +6519,7 @@ GameObject:
   - component: {fileID: 1714929644}
   - component: {fileID: 1714929643}
   - component: {fileID: 1714929645}
+  - component: {fileID: 1714929646}
   m_Layer: 0
   m_Name: Battle System
   m_TagString: Untagged
@@ -6564,6 +6565,7 @@ MonoBehaviour:
   dialogueText: {fileID: 1584004651}
   battleAnimator: {fileID: 1714929645}
   endScreen: {fileID: 738130885}
+  loadoutScreen: {fileID: 1714929646}
   battleLogText: {fileID: 594045102}
   state: 0
 --- !u!4 &1714929644
@@ -6606,6 +6608,25 @@ MonoBehaviour:
   deathTime: 0.8
   tipAngle: 90
   sinkFraction: 0.25
+--- !u!114 &1714929646
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1714929642}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d257d86d5a03b14fa55093e7acc7844, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LoadoutScreen
+  layer: {fileID: 0}
+  titleText: "\uCE74\uB4DC \uD6A8\uACFC \uC124\uC815"
+  hintText: "\uCE74\uB4DC \uD2C0\uC744 \uD074\uB9AD\uD558\uBA74 \uD6A8\uACFC\uAC00 \uBC14\uB01D\uB2C8\uB2E4 (\uBE48 \uD2C0\uC740 \uACF5\uACA9)"
+  startText: "\uC804\uD22C \uC2DC\uC791"
+  frameSize: {x: 240, y: 60}
+  fontSize: 30
+  panelColor: {r: 0.08, g: 0.08, b: 0.12, a: 0.94}
 --- !u!1 &1715227581
 GameObject:
   m_ObjectHideFlags: 0

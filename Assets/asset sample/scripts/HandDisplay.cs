@@ -51,7 +51,8 @@ public class HandDisplay : MonoBehaviour
     // Raise it to make the cards bigger, lower it to make them smaller.
     public float handScale = 1.5f;
 
-    // The small text under the number. Heal cards add their amount: "HEAL +5".
+    // The small text under the number, showing what is inside the frame.
+    // (A frame's strength is its number, so there is no separate amount to show.)
     public string attackCaption = "ATK";
     public string healCaption = "HEAL";
 
@@ -266,7 +267,7 @@ public class HandDisplay : MonoBehaviour
             : BuildDefaultCard();
 
         bool isHeal = card.effect == CardEffect.Heal;
-        string caption = isHeal ? healCaption + " +" + card.amount : attackCaption;
+        string caption = isHeal ? healCaption : attackCaption;
         Color tint = isHeal ? healCardColor : attackCardColor;
         view.Setup(card, this, caption, tint);
 

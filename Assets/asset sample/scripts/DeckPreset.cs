@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // WHAT THIS FILE IS
-// A "deck" is a list of cards. This script lets you save a deck as its own
+// A "deck" is a list of card FRAMES. This script lets you save a deck as its own
 // file (an "asset") in your Project window, so you can reuse it on many units
 // instead of retyping it.
 //
@@ -11,13 +11,19 @@ using UnityEngine;
 // fill in the lists, then drag the asset onto a unit's "Deck Preset" field.
 //
 // THE TWO LISTS
-//   Cards          Plain attack cards, just numbers.  {6,6,6,5,5,4} = glass cannon
-//   Special Cards  Cards with an effect: a number, an Effect (Attack or Heal)
-//                  and, for a Heal, how much it restores (Amount).
+//   Cards          Empty frames, just numbers. {6,6,6,5,5,4} = glass cannon.
+//                  An empty frame attacks for damage equal to its number.
+//   Special Cards  Frames that START with an effect inside: a number and an
+//                  Effect (Attack or Heal). Its strength is its number.
 // A unit's deck is both lists together. The deck can be any length.
 //
-// Example: Cards {1,2,3,4,5}  +  Special Cards [ number 4, Heal, amount 6 ]
-//          = six cards, five attacks and one "4" that heals 6.
+// FOR PARTY MEMBERS, the loadout screen lets the player change the effect of
+// ANY frame before the fight, so these are just the starting choices. For
+// ENEMIES there is no loadout, so this is where you decide what is inside
+// their frames.
+//
+// Example: Cards {1,2,3,4,5}  +  Special Cards [ number 4, Heal ]
+//          = six frames: five empty ones, and a "4" that heals 4.
 
 // This line adds the "Battle > Deck Preset" entry to Unity's Create menu.
 [CreateAssetMenu(fileName = "NewDeck", menuName = "Battle/Deck Preset")]
@@ -26,11 +32,11 @@ using UnityEngine;
 // Unlike a MonoBehaviour, it is NOT attached to a GameObject in a scene.
 public class DeckPreset : ScriptableObject
 {
-    // Plain attack cards. A List<int> is a resizable list of whole numbers.
+    // Empty frames. A List<int> is a resizable list of whole numbers.
     // "public" makes it show up in the Inspector so you can edit it there.
     public List<int> cards = new List<int> { 1, 2, 3, 4, 5, 6 };
 
-    // Cards with effects. Starts empty, so existing presets behave exactly as before.
-    // Set each entry's Effect to Heal (or Attack) and its Amount in the Inspector.
+    // Frames that start with an effect. Starts empty.
+    // Set each entry's Number and Effect in the Inspector.
     public List<Card> specialCards = new List<Card>();
 }

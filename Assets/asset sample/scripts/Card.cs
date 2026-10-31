@@ -1,71 +1,85 @@
 using UnityEngine;
 
 // WHAT THIS FILE IS
-// A "card" is now a real object instead of a plain number. It still has a
-// number (which decides how FAST it is), but it also has an effect, so a deck
-// can hold cards that do more than damage.
+// A "card" is a FRAME with a number, plus an optional effect inside it.
 //
-// THE CARD TYPES
-//   Attack  Deals damage equal to the card's number. (This is every normal card.)
-//   Heal    Restores "amount" HP to a living ally INSTEAD of dealing damage.
-//           Its number still decides when it happens: a low-number heal
-//           lands before the enemy's attacks, a high-number heal after them.
+//   THE NUMBER  sets two things at once: how FAST the card is (lower goes
+//               first) and how STRONG it is.
+//   THE EFFECT  decides what that strength does:
+//                 Attack  = the frame is EMPTY. It deals damage equal to its number.
+//                 Heal    = it restores HP equal to its number to a living ally.
 //
-// To add another effect later (like Shield), add a name to CardEffect and
-// handle it in BattleSystem.
+// So a frame "4" is always speed 4. Empty it hits for 4; with Heal inside it
+// heals 4. The speed never changes, only what the strength is used for.
+//
+// To add another effect later (like Shield), add a name to CardEffect, a
+// display name and color in CardEffectInfo below, and handle it in BattleSystem.
 
 public enum CardEffect
 {
-	Attack,   // deals damage equal to the number
-	Heal      // restores "amount" HP to the target instead
+    Attack,   // an EMPTY frame: deals damage equal to its number
+    Heal      // restores HP equal to its number to a living ally
 }
 
 // [System.Serializable] lets Unity show a Card in the Inspector, so you can
-// fill in special cards by hand inside a Deck Preset.
+// fill in frames that start with an effect inside a Deck Preset.
 [System.Serializable]
 public class Card
 {
-	// The number on the card. Lower = faster. Also the damage of an Attack.
-	public int number;
+    // The number on the frame. Lower = faster. Also its strength.
+    public int number;
 
-	// What the card does.
-	public CardEffect effect = CardEffect.Heal;
+    // What's inside the frame.
+    public CardEffect effect = CardEffect.Heal;
 
-	// How much a Heal restores. Ignored for Attack cards.
-	public int amount = 3;
+    // Unity needs a constructor with no inputs to create cards from the Inspector.
+    // (A NEW entry in a Deck Preset's "Special Cards" list starts as a Heal.)
+    public Card() { }
 
-	// Unity needs a constructor with no inputs to create cards from the Inspector.
-	// Note: these two defaults (Heal, 3) are what a NEW entry in a Deck Preset's
-	// "Special Cards" list starts with. Change them there as you like.
-	public Card() { }
+    // An empty frame: it just attacks.
+    public Card(int number)
+    {
+        this.number = number;
+        this.effect = CardEffect.Attack;
+    }
 
-	// A normal attack card, like the ones in a plain 1-6 deck.
-	public Card(int number)
-	{
-		this.number = number;
-		this.effect = CardEffect.Attack;
-		this.amount = 0;
-	}
+    // A frame with a specific effect inside.
+    public Card(int number, CardEffect effect)
+    {
+        this.number = number;
+        this.effect = effect;
+    }
+}
 
-	// A card with a specific effect.
-	public Card(int number, CardEffect effect, int amount)
-	{
-		this.number = number;
-		this.effect = effect;
-		this.amount = amount;
-	}
+// Names and colors for each effect, used by the loadout screen.
+// "static" means this is just a toolbox of functions: there is no object to create.
+public static class CardEffectInfo
+{
+    // The name shown to the player.
+    public static string DisplayName(CardEffect effect)
+    {
+        switch (effect)
+        {
+            case CardEffect.Heal:
+                return "치료";
 
-	// The text shown on the card's button.
-	// An attack just shows its number ("3"); a heal shows "3 +5" (number, then
-	// how much it heals). Edit this one property to change how every card looks.
-	public string Label
-	{
-		get
-		{
-			if (effect == CardEffect.Heal)
-				return number + " +" + amount;
+            case CardEffect.Attack:
+            default:
+                return "공격";
+        }
+    }
 
-			return number.ToString();
-		}
-	}
+    // The color a frame is tinted with.
+    public static Color Tint(CardEffect effect)
+    {
+        switch (effect)
+        {
+            case CardEffect.Heal:
+                return new Color(0.6f, 1f, 0.7f);
+
+            case CardEffect.Attack:
+            default:
+                return new Color(1f, 0.96f, 0.82f);
+        }
+    }
 }
