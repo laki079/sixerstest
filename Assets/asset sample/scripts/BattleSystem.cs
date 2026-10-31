@@ -175,6 +175,15 @@ public class BattleSystem : MonoBehaviour
             return;
         }
 
+        // Connect the hand's events to this script. The hand tells us when a card
+        // is picked or cancelled, and asks "is there a valid target here?" and
+        // "play the card on whatever is here". (A method name with no brackets,
+        // like OnCardSelected, hands over the method itself to be called later.)
+        handDisplay.onCardSelected = OnCardSelected;
+        handDisplay.onSelectionCancelled = OnSelectionCancelled;
+        handDisplay.isValidTargetAt = IsValidTargetAt;
+        handDisplay.tryPlayAt = TryPlayAt;
+
         state = BattleState.START;
 
         // StartCoroutine runs a function that is allowed to pause (see SetupBattle).
@@ -317,26 +326,92 @@ public class BattleSystem : MonoBehaviour
         PromptCardSelection(currentMember);
     }
 
-    // Part 1 of a member's turn: show their cards as buttons.
+    // Part 1 of a member's turn: deal their hand out as cards. The hand display
+    // handles hovering, clicking and dragging, and tells us (through the events
+    // connected in Start) when a card is picked, cancelled or played.
     void PromptCardSelection(Unit member)
     {
         pendingCard = null;
         dialogueText.text = member.unitName + ", 카드를 선택하세요:";
 
-        // When a card button is clicked, OnCardClicked runs with that card.
-        handDisplay.Show(member.GetHand(), (card) => OnCardClicked(member, card));
+        handDisplay.Show(member.GetHand());
     }
 
-    // Runs when the player clicks a card button. The card isn't spent yet:
-    // it is only a PICK until a target is chosen, so the player can still click
-    // a different card to change their mind.
-    void OnCardClicked(Unit member, Card card)
+    // Called by the hand when the player picks a card (a click, or the start of
+    // a drag). The card isn't spent yet: it is only a PICK until a target is
+    // chosen, so the player can still cancel or pick a different card.
+    void OnCardSelected(Card card)
     {
         if (state != BattleState.SELECTION)
             return;
 
+        Unit member = CurrentMember();
+        if (member == null)
+            return;
+
         pendingCard = card;
         ShowTargetsFor(member, card);
+    }
+
+    // Called by the hand when the pick is cancelled (right-click, clicking
+    // empty space, or dropping the card on nothing).
+    void OnSelectionCancelled()
+    {
+        if (state != BattleState.SELECTION)
+            return;
+
+        pendingCard = null;
+        ClearTargeting();
+
+        Unit member = CurrentMember();
+        if (member != null)
+            dialogueText.text = member.unitName + ", 카드를 선택하세요:";
+    }
+
+    // The party member whose turn it is to choose, or null if everyone is done.
+    Unit CurrentMember()
+    {
+        if (selectionIndex < playerParty.Count)
+            return playerParty[selectionIndex];
+
+        return null;
+    }
+
+    // Finds the glowing (targetable) panel under a point on the screen, or null.
+    BattleHUD TargetableHUDAt(Vector2 screenPoint)
+    {
+        foreach (BattleHUD hud in playerHUDs)
+        {
+            if (hud.IsTargetable && hud.ContainsScreenPoint(screenPoint))
+                return hud;
+        }
+
+        foreach (BattleHUD hud in enemyHUDs)
+        {
+            if (hud.IsTargetable && hud.ContainsScreenPoint(screenPoint))
+                return hud;
+        }
+
+        return null;
+    }
+
+    // The hand asks this every frame while a card is picked, to color the arrow.
+    bool IsValidTargetAt(Vector2 screenPoint)
+    {
+        return TargetableHUDAt(screenPoint) != null;
+    }
+
+    // The hand calls this when a dragged card is released at a point. If a valid
+    // target is there, play the card on it (the same as clicking that target).
+    bool TryPlayAt(Vector2 screenPoint)
+    {
+        BattleHUD hud = TargetableHUDAt(screenPoint);
+
+        if (hud == null)
+            return false;
+
+        hud.SelectAsTarget();
+        return true;
     }
 
     // Part 2 of a member's turn: light up the panels the picked card is allowed
