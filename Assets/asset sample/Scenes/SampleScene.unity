@@ -6469,7 +6469,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0}
   m_AnchorMax: {x: 0.5, y: 0}
-  m_AnchoredPosition: {x: -337.57, y: 48.18904}
+  m_AnchoredPosition: {x: -337.57, y: 48.189026}
   m_SizeDelta: {x: 244.91003, y: 148.22}
   m_Pivot: {x: 0.5, y: 0}
 --- !u!114 &1692954183
@@ -6486,26 +6486,28 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::HandDisplay
   cardPrefab: {fileID: 0}
   cardFont: {fileID: 0}
-  cardSize: {x: 70, y: 100}
-  handScale: 1.5
+  cardSize: {x: 130, y: 190}
+  handScale: 1
   attackCaption: ATK
   healCaption: HEAL
   attackCardColor: {r: 1, g: 0.96, b: 0.82, a: 1}
   healCardColor: {r: 0.6, g: 1, b: 0.7, a: 1}
-  fanRadius: 1400
+  fanRadiusRatio: 7.4
   anglePerCard: 5
   maxFanAngle: 30
-  restHeight: 60
-  hoverRise: 130
+  restHeightRatio: 0.32
+  hoverRiseRatio: 0.35
   hoverScale: 1.3
-  hoverSpread: 70
-  selectedHeight: 330
+  hoverSpreadRatio: 0.45
+  selectedHeightRatio: 1.7
   selectedScale: 1.2
   clickLikeDragDistance: 40
   arrowLayer: {fileID: 0}
   container: {fileID: 0}
   centerOnScreen: 1
   bottomOffset: 0
+  alignWith: {fileID: 0}
+  horizontalOffset: 0
 --- !u!1 &1714929642
 GameObject:
   m_ObjectHideFlags: 0

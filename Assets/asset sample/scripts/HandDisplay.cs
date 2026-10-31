@@ -59,22 +59,34 @@ public class HandDisplay : MonoBehaviour
     public Color healCardColor = new Color(0.6f, 1f, 0.7f);
 
     // ---------- THE FAN ----------
+    // The distances below are measured in CARD SIZES, not pixels, so the layout
+    // stays right whatever Card Size and Hand Scale you choose.
     [Header("Hand layout")]
-    // The radius of the imaginary circle the cards sit on. Bigger = flatter fan.
-    public float fanRadius = 1400f;
+    // The radius of the imaginary circle the cards sit on, in card heights.
+    // Bigger = a flatter fan.
+    public float fanRadiusRatio = 7.4f;
     public float anglePerCard = 5f;   // degrees between neighbouring cards
     public float maxFanAngle = 30f;   // the whole fan never spreads wider than this
-    public float restHeight = 60f;    // how high the cards sit above the hand's origin
+
+    // How high a resting card's middle sits above the hand's origin, as a
+    // fraction of the card's height. Smaller = more of the card hides below the
+    // bottom edge of the screen.
+    public float restHeightRatio = 0.32f;
 
     // ---------- HOVER ----------
     [Header("Hover")]
-    public float hoverRise = 130f;    // how far a hovered card lifts
+    // How far a hovered card lifts, as a fraction of its height. The lift is
+    // automatically limited so the card always stays under the mouse.
+    public float hoverRiseRatio = 0.35f;
     public float hoverScale = 1.3f;   // how much bigger it grows
-    public float hoverSpread = 70f;   // how far the neighbours slide away
+
+    // How far the neighbours slide away, as a fraction of a card's width.
+    public float hoverSpreadRatio = 0.45f;
 
     // ---------- THE PICKED CARD ----------
     [Header("Picked card")]
-    public float selectedHeight = 330f;  // where the picked card waits (above the origin)
+    // Where the picked card waits, in card heights above the hand's origin.
+    public float selectedHeightRatio = 1.7f;
     public float selectedScale = 1.2f;
 
     // If you press a card and let go within this many pixels of where you
@@ -97,8 +109,18 @@ public class HandDisplay : MonoBehaviour
     public bool centerOnScreen = true;
 
     // How far above the very bottom edge of the screen the fan grows from,
-    // in UI pixels. 0 = right at the edge.
+    // in UI pixels. 0 = right at the edge. Raise it to lift the whole hand up.
     public float bottomOffset = 0f;
+
+    // Optional: centre the hand sideways on THIS panel instead of the middle of
+    // the whole screen. Drag your dialogue panel (or any panel) in here to line
+    // the hand up with the middle of the battle area. Leave it empty to use the
+    // middle of the screen.
+    public RectTransform alignWith;
+
+    // A manual sideways nudge, in UI pixels, applied on top of everything else.
+    // Negative = left, positive = right.
+    public float horizontalOffset = 0f;
 
     // ---------- EVENTS (connected by BattleSystem) ----------
     // A card was picked (by a click, or when a drag started).
@@ -176,7 +198,30 @@ public class HandDisplay : MonoBehaviour
         rt.anchorMax = new Vector2(0.5f, 0f);
         rt.pivot = new Vector2(0.5f, 0f);
         rt.sizeDelta = new Vector2(100f, 100f);
-        rt.anchoredPosition = new Vector2(0f, bottomOffset);
+        // How far sideways from the screen's middle the fan should sit.
+        float x = horizontalOffset;
+
+        if (alignWith != null)
+        {
+            // Make sure every panel's size is up to date before we measure it.
+            Canvas.ForceUpdateCanvases();
+
+            RectTransform root = (RectTransform)rootCanvas.transform;
+
+            // The panel's centre point, first in the world and then in the Canvas's
+            // own space, so the two can be compared.
+            Vector3 worldCenter = alignWith.TransformPoint(alignWith.rect.center);
+            Vector2 localCenter = root.InverseTransformPoint(worldCenter);
+
+            // The hand is anchored to the screen's horizontal middle. Find that
+            // middle in the same space (Mathf.Lerp(a, b, 0.5) = halfway between a and b).
+            float screenMiddle = Mathf.Lerp(root.rect.xMin, root.rect.xMax, 0.5f);
+
+            // The difference is how far we must shift to land on the panel's centre.
+            x += localCenter.x - screenMiddle;
+        }
+
+        rt.anchoredPosition = new Vector2(x, bottomOffset);
         rt.localScale = Vector3.one;
     }
 
@@ -360,6 +405,15 @@ public class HandDisplay : MonoBehaviour
     {
         int count = views.Count;
 
+        // Every distance is measured from the cards' real size, so the layout
+        // always matches how big the cards actually are.
+        RectTransform sizeRect = (RectTransform)views[0].transform;
+        float cardHeight = sizeRect.rect.height;
+        float cardWidth = sizeRect.rect.width;
+
+        float radius = fanRadiusRatio * cardHeight;
+        float restHeight = restHeightRatio * cardHeight;
+
         // The angle between neighbouring cards. With lots of cards it shrinks,
         // so the whole fan never gets wider than maxFanAngle.
         float step = count > 1 ? Mathf.Min(anglePerCard, maxFanAngle / (count - 1)) : 0f;
@@ -368,22 +422,29 @@ public class HandDisplay : MonoBehaviour
         // While a card is picked, nothing else reacts to the mouse.
         int hoveredIndex = (selected == null && hovered != null) ? views.IndexOf(hovered) : -1;
 
+        // Where the mouse is (only needed while hovering).
+        float pointerY = (hoveredIndex >= 0) ? PointerLocalY() : 0f;
+
         for (int i = 0; i < count; i++)
         {
             CardView view = views[i];
 
+            // The picked card ignores the mouse, so a target hiding behind it
+            // can still be clicked. Every other card catches it as normal.
+            view.SetBlocksRaycasts(view != selected);
+
             // The picked card waits in a fixed spot, above the hand.
             if (view == selected)
             {
-                view.SetTarget(new Vector2(0f, selectedHeight * handScale), 0f, selectedScale);
+                view.SetTarget(new Vector2(0f, selectedHeightRatio * cardHeight), 0f, selectedScale);
                 continue;
             }
 
-            // Place the card on an arc: a circle of radius fanRadius.
+            // Place the card on an arc: a circle of the radius worked out above.
             float angle = (i - middle) * step;           // negative = left of centre
             float radians = angle * Mathf.Deg2Rad;
-            float x = Mathf.Sin(radians) * fanRadius * handScale;
-            float y = (Mathf.Cos(radians) - 1f) * fanRadius * handScale + restHeight * handScale;
+            float x = Mathf.Sin(radians) * radius;
+            float y = (Mathf.Cos(radians) - 1f) * radius + restHeight;
             float rotation = -angle;                     // tilt outward, like a held fan
             float scale = 1f;
 
@@ -391,8 +452,17 @@ public class HandDisplay : MonoBehaviour
             {
                 if (i == hoveredIndex)
                 {
-                    // The hovered card lifts, straightens up and grows.
-                    y += hoverRise * handScale;
+                    // The lift we would like...
+                    float wantedY = y + hoverRiseRatio * cardHeight;
+
+                    // ...but the card must never rise so far that the mouse is left
+                    // below it. This is the highest it can go while the mouse is
+                    // still on the card (with a small margin so it isn't right on the edge).
+                    float halfHeight = cardHeight * hoverScale / 2f;
+                    float highestY = pointerY + halfHeight - cardHeight * 0.08f;
+
+                    // It never sinks below its resting spot.
+                    y = Mathf.Max(y, Mathf.Min(wantedY, highestY));
                     rotation = 0f;
                     scale = hoverScale;
                 }
@@ -401,13 +471,27 @@ public class HandDisplay : MonoBehaviour
                     // The others slide away. The further from the hovered
                     // card, the less they move (it falls off with distance).
                     int distance = Mathf.Abs(i - hoveredIndex);
-                    float push = hoverSpread * handScale / distance;
+                    float push = hoverSpreadRatio * cardWidth / distance;
                     x += (i < hoveredIndex) ? -push : push;
                 }
             }
 
             view.SetTarget(new Vector2(x, y), rotation, scale);
         }
+    }
+
+    // The mouse's height, measured from the hand's origin. That is the same
+    // space the cards are placed in, so the two can be compared directly.
+    float PointerLocalY()
+    {
+        RectTransform rt = container as RectTransform;
+
+        if (rt == null)
+            return 0f;
+
+        Vector2 local;
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(rt, PointerInput.Position, PointerCamera(), out local);
+        return local.y;
     }
 
     // Draws the arrow from the picked card to the mouse.
