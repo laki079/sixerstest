@@ -6,8 +6,8 @@ using UnityEngine.UI;
 // WHAT THIS FILE IS
 // The screen shown BEFORE each fight where the player decides what goes inside
 // each card frame. Every party member gets a column listing their frames
-// (1, 2, 3...). Clicking a frame cycles its effect: empty (attack), then heal,
-// then back to empty. Press the start button when you're happy.
+// (1, 2, 3...). Clicking a frame cycles its effect: empty (attack), heal,
+// shield, then back to empty. Press the start button when you're happy.
 //
 // A frame's number (its speed and strength) never changes here. Only the
 // effect inside it does.
