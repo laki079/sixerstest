@@ -59,6 +59,10 @@ public class HandDisplay : MonoBehaviour
     public Color attackCardColor = new Color(1f, 0.96f, 0.82f);
     public Color healCardColor = new Color(0.6f, 1f, 0.7f);
 
+    // Shield cards get their own caption and color.
+    public string shieldCaption = "SHIELD";
+    public Color shieldCardColor = new Color(0.65f, 0.82f, 1f);
+
     // ---------- THE FAN ----------
     // The distances below are measured in CARD SIZES, not pixels, so the layout
     // stays right whatever Card Size and Hand Scale you choose.
@@ -266,9 +270,20 @@ public class HandDisplay : MonoBehaviour
             ? Instantiate(cardPrefab, container)
             : BuildDefaultCard();
 
-        bool isHeal = card.effect == CardEffect.Heal;
-        string caption = isHeal ? healCaption : attackCaption;
-        Color tint = isHeal ? healCardColor : attackCardColor;
+        // Pick the caption and color that match what is inside the frame.
+        string caption = attackCaption;
+        Color tint = attackCardColor;
+
+        if (card.effect == CardEffect.Heal)
+        {
+            caption = healCaption;
+            tint = healCardColor;
+        }
+        else if (card.effect == CardEffect.Shield)
+        {
+            caption = shieldCaption;
+            tint = shieldCardColor;
+        }
         view.Setup(card, this, caption, tint);
 
         // Cards are positioned from their middle, measured from the hand's origin.

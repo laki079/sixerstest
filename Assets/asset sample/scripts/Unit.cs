@@ -163,9 +163,33 @@ public class Unit : MonoBehaviour
 
     // ---------- HEALTH ----------
 
-    // Subtracts HP. Returns true if this unit died. Damage equals the card number.
+    // ---------- SHIELD ----------
+    // Damage this unit will soak up before losing any HP. Shield cards add to it,
+    // and BattleSystem clears it at the end of every round.
+    // ("{ get; private set; }" = anyone can read it, only this script changes it.)
+    public int Shield { get; private set; }
+
+    // Adds to the shield. Shields STACK, so a second shield adds on top of the first.
+    public void AddShield(int amount)
+    {
+        Shield += amount;
+    }
+
+    // Removes the shield completely.
+    public void ClearShield()
+    {
+        Shield = 0;
+    }
+
+    // Subtracts HP. The shield soaks up damage first, and only what is left over
+    // reaches HP. Returns true if this unit died. Damage equals the card number.
     public bool TakeDamage(int dmg)
     {
+        // The shield absorbs as much as it can, and is used up by that much.
+        int absorbed = Mathf.Min(Shield, dmg);
+        Shield -= absorbed;
+        dmg -= absorbed;
+
         currentHP -= dmg;
 
         if (currentHP <= 0)

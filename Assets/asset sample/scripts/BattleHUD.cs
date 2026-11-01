@@ -30,6 +30,12 @@ public class BattleHUD : MonoBehaviour
     // Color used while this unit is being healed (a soft green).
     public Color healColor = new Color(0.55f, 0.95f, 0.7f);
 
+    // Color used while this unit is being given a shield (a soft blue).
+    public Color shieldColor = new Color(0.6f, 0.8f, 1f);
+
+    // Color of the HP text while this unit has a shield.
+    public Color shieldTextColor = new Color(0.2f, 0.45f, 1f);
+
     // Color the panel stays once this unit has been knocked out (grey).
     public Color defeatedColor = new Color(0.5f, 0.5f, 0.5f);
 
@@ -44,6 +50,13 @@ public class BattleHUD : MonoBehaviour
     private bool isTargetable;     // true while this panel can be picked as a target
     private System.Action onTargetSelected; // what to do when it is picked
 
+    // What the HP text shows. Kept here so the HP and the shield can each
+    // update on their own and the text is always rebuilt correctly.
+    private int shownHP;
+    private int shownMax;
+    private int shownShield;
+    private Color hpTextNormalColor;
+
     // Awake() runs once when the HUD first loads.
     void Awake()
     {
@@ -54,6 +67,10 @@ public class BattleHUD : MonoBehaviour
         // can put it back exactly how it was.
         if (panelBackground != null)
             normalColor = panelBackground.color;
+
+        // Remember the HP text's color too, so it can return from blue.
+        if (hpText != null)
+            hpTextNormalColor = hpText.color;
     }
 
     // The ONE place the panel's color is set. A defeated unit's panel stays grey
@@ -91,6 +108,12 @@ public class BattleHUD : MonoBehaviour
     public void SetHealed(bool isHealed)
     {
         SetPanelColor(isHealed ? healColor : normalColor);
+    }
+
+    // Turns the blue "being given a shield" highlight on or off.
+    public void SetShielded(bool isShielded)
+    {
+        SetPanelColor(isShielded ? shieldColor : normalColor);
     }
 
     // Makes the panel clickable as an attack target (and tints it green).
@@ -155,17 +178,43 @@ public class BattleHUD : MonoBehaviour
         hpSlider.maxValue = unit.maxHP;
         hpSlider.value = unit.currentHP;
 
-        if (hpText != null)
-            hpText.text = unit.currentHP + "/" + unit.maxHP;
+        shownHP = unit.currentHP;
+        shownMax = unit.maxHP;
+        shownShield = unit.Shield;
+        RefreshHPText();
     }
 
-    // Updates the HP bar and text after a hit (called every time HP changes).
+    // Updates the HP bar and text after a hit or a heal (called every time HP changes).
     public void SetHP(int hp)
     {
         hpSlider.value = hp;
 
-        // (int) turns the slider's decimal max value into a whole number.
-        if (hpText != null)
-            hpText.text = hp + "/" + (int)hpSlider.maxValue;
+        shownHP = hp;
+        RefreshHPText();
+    }
+
+    // Updates the shield shown next to the HP. 0 means no shield.
+    public void SetShield(int shield)
+    {
+        shownShield = shield;
+        RefreshHPText();
+    }
+
+    // Rebuilds the HP text. With a shield it reads like "12/12 +4" in blue,
+    // where the +4 is the shield. Change the format here if you like.
+    void RefreshHPText()
+    {
+        if (hpText == null)
+            return;
+
+        string text = shownHP + "/" + shownMax;
+
+        if (shownShield > 0)
+            text += " +" + shownShield;
+
+        hpText.text = text;
+
+        // Blue while shielded, normal otherwise.
+        hpText.color = (shownShield > 0) ? shieldTextColor : hpTextNormalColor;
     }
 }

@@ -14,7 +14,7 @@ using UnityEngine;
 //   Cards          Empty frames, just numbers. {6,6,6,5,5,4} = glass cannon.
 //                  An empty frame attacks for damage equal to its number.
 //   Special Cards  Frames that START with an effect inside: a number and an
-//                  Effect (Attack or Heal). Its strength is its number.
+//                  Effect (Attack, Heal or Shield). Its strength is its number.
 // A unit's deck is both lists together. The deck can be any length.
 //
 // FOR PARTY MEMBERS, the loadout screen lets the player change the effect of

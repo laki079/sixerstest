@@ -8,17 +8,23 @@ using UnityEngine;
 //   THE EFFECT  decides what that strength does:
 //                 Attack  = the frame is EMPTY. It deals damage equal to its number.
 //                 Heal    = it restores HP equal to its number to a living ally.
+//                 Shield  = it gives a living ally a shield equal to its number.
+//                           The shield soaks up damage before HP is touched,
+//                           stacks with other shields, and disappears at the end
+//                           of the round.
 //
 // So a frame "4" is always speed 4. Empty it hits for 4; with Heal inside it
-// heals 4. The speed never changes, only what the strength is used for.
+// heals 4; with Shield inside it shields 4. The speed never changes, only what
+// the strength is used for.
 //
-// To add another effect later (like Shield), add a name to CardEffect, a
-// display name and color in CardEffectInfo below, and handle it in BattleSystem.
+// To add another effect later, add a name to CardEffect, a display name and
+// color in CardEffectInfo below, and handle it in BattleSystem.
 
 public enum CardEffect
 {
     Attack,   // an EMPTY frame: deals damage equal to its number
-    Heal      // restores HP equal to its number to a living ally
+    Heal,     // restores HP equal to its number to a living ally
+    Shield    // gives a living ally a shield equal to its number, for this round
 }
 
 // [System.Serializable] lets Unity show a Card in the Inspector, so you can
@@ -49,6 +55,14 @@ public class Card
         this.number = number;
         this.effect = effect;
     }
+
+    // True if this card is aimed at ALLIES (Heal and Shield) instead of enemies
+    // (Attack). BattleSystem uses this to decide which panels to light up.
+    // (A "property": it looks like a variable but runs a tiny check each time.)
+    public bool TargetsAllies
+    {
+        get { return effect == CardEffect.Heal || effect == CardEffect.Shield; }
+    }
 }
 
 // Names and colors for each effect, used by the loadout screen.
@@ -63,6 +77,9 @@ public static class CardEffectInfo
             case CardEffect.Heal:
                 return "치료";
 
+            case CardEffect.Shield:
+                return "방어";
+
             case CardEffect.Attack:
             default:
                 return "공격";
@@ -76,6 +93,9 @@ public static class CardEffectInfo
         {
             case CardEffect.Heal:
                 return new Color(0.6f, 1f, 0.7f);
+
+            case CardEffect.Shield:
+                return new Color(0.65f, 0.82f, 1f);
 
             case CardEffect.Attack:
             default:

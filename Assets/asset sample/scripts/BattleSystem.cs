@@ -22,7 +22,8 @@ using UnityEngine.UI;
 //   - Lower card number = faster = attacks first.
 //   - A card is a FRAME: its number is both its speed and its strength. An
 //     empty frame (Attack) deals damage equal to its number. A Heal frame
-//     restores that much HP instead.
+//     restores that much HP instead. A Shield frame gives that much shield,
+//     which soaks up damage first and disappears at the end of the round.
 //   - If two or more units play the SAME number, all of those cards are
 //     cancelled ("whiffed"), attacks AND heals, even on the same team.
 //   - If a unit is knocked out before its turn, its card never takes effect.
@@ -441,9 +442,12 @@ public class BattleSystem : MonoBehaviour
         // Start from a clean slate, in case a different card was picked before.
         ClearTargeting();
 
-        if (card.effect == CardEffect.Heal)
+        // Heal and Shield go to allies; Attack goes to enemies.
+        if (card.TargetsAllies)
         {
-            dialogueText.text = member.unitName + ", 치료할 대상을 선택하세요:";
+            dialogueText.text = (card.effect == CardEffect.Shield)
+                ? member.unitName + ", 방어막을 씌울 대상을 선택하세요:"
+                : member.unitName + ", 치료할 대상을 선택하세요:";
 
             for (int i = 0; i < playerParty.Count; i++)
             {
@@ -510,13 +514,13 @@ public class BattleSystem : MonoBehaviour
     }
 
     // How an enemy picks its target. The CARD decides who is allowed: an Attack
-    // goes to a living party member, a Heal goes to a living enemy (its own
-    // side). If the enemy has an Enemy Behavior assigned, that behavior picks
+    // goes to a living party member, a Heal or Shield goes to a living enemy
+    // (its own side). If the enemy has an Enemy Behavior assigned, that behavior picks
     // among them (for example the Bully picks the one with the lowest HP).
     // With no behavior, it picks randomly.
     Unit ChooseTargetFor(Unit enemy, Card card)
     {
-        List<Unit> candidates = (card.effect == CardEffect.Heal)
+        List<Unit> candidates = card.TargetsAllies
             ? AliveEnemies()
             : AlivePartyMembers();
 
@@ -635,6 +639,11 @@ public class BattleSystem : MonoBehaviour
                     dialogueText.text = action.actor.unitName + "의 치료 대상이 이미 쓰러졌습니다!";
                     AddLog("(" + action.actor.unitName + "의 치료가 실패했습니다 - 대상이 이미 쓰러짐)");
                 }
+                else if (action.card.effect == CardEffect.Shield)
+                {
+                    dialogueText.text = action.actor.unitName + "의 방어막 대상이 이미 쓰러졌습니다!";
+                    AddLog("(" + action.actor.unitName + "의 방어막이 실패했습니다 - 대상이 이미 쓰러짐)");
+                }
                 else
                 {
                     dialogueText.text = action.actor.unitName + "의 공격이 대상을 찾지 못했습니다!";
@@ -676,10 +685,13 @@ public class BattleSystem : MonoBehaviour
                 continue; // no damage for a cancelled attack
             }
 
-            // Carry out the card: a Heal restores HP, an Attack deals damage.
+            // Carry out the card: a Heal restores HP, a Shield gives a shield, and
+            // an Attack deals damage. The card's number is its strength in each case.
             // "yield return" on another coroutine waits until that one is done.
             if (action.card.effect == CardEffect.Heal)
                 yield return ApplyHeal(action.actor, action.target, action.card.number);
+            else if (action.card.effect == CardEffect.Shield)
+                yield return ApplyShield(action.actor, action.target, action.card.number);
             else
                 yield return ApplyAttack(action.actor, action.target, action.cardValue);
 
@@ -697,7 +709,11 @@ public class BattleSystem : MonoBehaviour
             }
         }
 
-        // Everyone has acted and nobody has won yet. Start the next round.
+        // Everyone has acted and nobody has won yet. Shields only last one round,
+        // so remove them all before the next round starts.
+        ClearAllShields();
+
+        // Start the next round.
         BeginSelectionPhase();
     }
 
@@ -705,28 +721,50 @@ public class BattleSystem : MonoBehaviour
     // the moment of impact, and updates the HP bar.
     IEnumerator ApplyAttack(Unit attacker, Unit defender, int cardValue)
     {
-        dialogueText.text = attacker.unitName + "이(가) " + defender.unitName + "에게 " + cardValue + "의 피해를 입혔습니다!";
-        AddLog("(" + attacker.unitName + "이(가) " + defender.unitName +
-            "에게 " + cardValue + "의 피해를 입혔습니다)");
+        // The defender's shield soaks up damage first. Work out how much it will
+        // block and how much gets through.
+        int blocked = Mathf.Min(defender.Shield, cardValue);
+        int dealt = cardValue - blocked;
+        bool fullyBlocked = (dealt == 0);
+
+        if (fullyBlocked)
+        {
+            dialogueText.text = defender.unitName + "의 방어막이 " + attacker.unitName + "의 공격을 모두 막았습니다!";
+            AddLog("(" + defender.unitName + "의 방어막이 " + attacker.unitName +
+                "의 공격(" + cardValue + ")을 모두 막았습니다)");
+        }
+        else
+        {
+            // If the shield blocked part of it, say how much.
+            string blockedNote = (blocked > 0) ? " (방어막이 " + blocked + " 막음)" : "";
+
+            dialogueText.text = attacker.unitName + "이(가) " + defender.unitName + "에게 " + dealt + "의 피해를 입혔습니다!" + blockedNote;
+            AddLog("(" + attacker.unitName + "이(가) " + defender.unitName +
+                "에게 " + dealt + "의 피해를 입혔습니다" + blockedNote + ")");
+        }
 
         // The damage itself, packaged as a small function so the animation can
         // trigger it at the exact moment the hit lands.
         System.Action applyDamage = () =>
         {
-            // The damage equals the card number.
+            // The damage equals the card number. A shield soaks up part or all of it
+            // (that happens inside Unit.TakeDamage).
             defender.TakeDamage(cardValue);
 
-            // Update the defender's HP bar.
+            // Update the defender's HP bar and shield.
             BattleHUD defenderHUD = GetHUDFor(defender);
             if (defenderHUD != null)
+            {
                 defenderHUD.SetHP(defender.currentHP);
+                defenderHUD.SetShield(defender.Shield);
+            }
         };
 
         if (battleAnimator != null)
         {
             // Lunge, hit, react. applyDamage runs at the moment of impact.
             yield return battleAnimator.PlayAttack(attacker, defender,
-                GetHUDFor(attacker), GetHUDFor(defender), applyDamage);
+                GetHUDFor(attacker), GetHUDFor(defender), applyDamage, fullyBlocked);
         }
         else
         {
@@ -784,6 +822,58 @@ public class BattleSystem : MonoBehaviour
 
         // Pause so the player can read the message.
         yield return new WaitForSeconds(battleAnimator != null ? 1f : 1.5f);
+    }
+
+    // Plays one Shield card: shows the message, plays the animation, and puts
+    // the shield on the target at the moment of impact.
+    IEnumerator ApplyShield(Unit giver, Unit target, int amount)
+    {
+        dialogueText.text = giver.unitName + "이(가) " + target.unitName + "에게 " + amount + "의 방어막을 씌웠습니다!";
+        AddLog("(" + giver.unitName + "이(가) " + target.unitName +
+            "에게 " + amount + "의 방어막을 씌웠습니다)");
+
+        // The shield itself, packaged as a small function so the animation can
+        // trigger it at the exact moment the shield lands.
+        System.Action applyShield = () =>
+        {
+            // Shields stack: this adds to any shield the target already has.
+            target.AddShield(amount);
+
+            BattleHUD targetHUD = GetHUDFor(target);
+            if (targetHUD != null)
+                targetHUD.SetShield(target.Shield);
+        };
+
+        if (battleAnimator != null)
+        {
+            yield return battleAnimator.PlayShield(target, GetHUDFor(giver),
+                GetHUDFor(target), applyShield);
+        }
+        else
+        {
+            // No animator assigned: just apply the shield right away.
+            applyShield();
+        }
+
+        // Pause so the player can read the message.
+        yield return new WaitForSeconds(battleAnimator != null ? 1f : 1.5f);
+    }
+
+    // Removes every shield on both sides and refreshes the HUDs. Shields only
+    // last one round, so this runs at the end of each round.
+    void ClearAllShields()
+    {
+        List<Unit> everyone = new List<Unit>(playerParty);
+        everyone.AddRange(enemyParty);
+
+        foreach (Unit unit in everyone)
+        {
+            unit.ClearShield();
+
+            BattleHUD hud = GetHUDFor(unit);
+            if (hud != null)
+                hud.SetShield(0);
+        }
     }
 
     // ---------- STEP 4: THE END ----------

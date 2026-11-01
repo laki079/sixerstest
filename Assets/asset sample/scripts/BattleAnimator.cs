@@ -15,6 +15,9 @@ using UnityEngine.UI;
 //           attacker steps back. The attacker's HUD glows gold and the
 //           target's HUD glows red until it's over.
 //   Clash   Every unit whose attack was cancelled shakes and flashes white.
+//   Shield  Like a heal: both panels light up, the shield appears next to the
+//           HP, and the unit flashes blue. An attack a shield fully blocks makes
+//           the target flash blue instead of red.
 //   Heal    Both panels light up, the HP bar rises, and the healed unit
 //           flashes green. (No lunge, since nobody is being hit.)
 //   Death   A unit that is knocked out tips over, sinks a little and fades
@@ -51,6 +54,10 @@ public class BattleAnimator : MonoBehaviour
     public float healWindUp = 0.2f;  // short pause before the heal lands
     public Color healFlashColor = new Color(0.4f, 1f, 0.4f);
 
+    [Header("Shield")]
+    // The flash for a shield being given, and for an attack a shield fully blocked.
+    public Color shieldFlashColor = new Color(0.45f, 0.7f, 1f);
+
     [Header("Death")]
     public float deathTime = 0.8f;   // seconds the whole fall takes
     public float tipAngle = 90f;     // how far it tips over, in degrees (0 = doesn't tip)
@@ -65,11 +72,19 @@ public class BattleAnimator : MonoBehaviour
     //   onImpact                  = a function to run at the exact moment the hit
     //                               lands, so the damage and HP bar change then
     public IEnumerator PlayAttack(Unit attacker, Unit defender,
-        BattleHUD attackerHUD, BattleHUD defenderHUD, System.Action onImpact)
+        BattleHUD attackerHUD, BattleHUD defenderHUD, System.Action onImpact,
+        bool fullyBlocked = false)
     {
         // Light up both panels so it's clear who is involved.
         if (attackerHUD != null) attackerHUD.SetActiveTurn(true);
-        if (defenderHUD != null) defenderHUD.SetHit(true);
+        // A fully blocked attack glows blue (the shield held) instead of red.
+        if (defenderHUD != null)
+        {
+            if (fullyBlocked)
+                defenderHUD.SetShielded(true);
+            else
+                defenderHUD.SetHit(true);
+        }
 
         Transform body = attacker.transform;
         Vector3 start = body.position;
@@ -87,7 +102,9 @@ public class BattleAnimator : MonoBehaviour
         // Start the target's reaction. Starting a coroutine lets two animations
         // run at the same time (the shake, the flash, and the attacker stepping back).
         Coroutine shake = StartCoroutine(Shake(defender.transform, GetWidth(defender) * shakeFraction, shakeTime));
-        Coroutine flash = StartCoroutine(Flash(defender, hitFlashColor, flashTime));
+        // Red for a hit, blue when the shield took all of it.
+        Color reactionColor = fullyBlocked ? shieldFlashColor : hitFlashColor;
+        Coroutine flash = StartCoroutine(Flash(defender, reactionColor, flashTime));
 
         // 3) The attacker steps back while the target reacts.
         yield return MoveTo(body, impactPoint, start, returnTime);
@@ -98,7 +115,11 @@ public class BattleAnimator : MonoBehaviour
 
         // Turn the panel glows off again.
         if (attackerHUD != null) attackerHUD.SetActiveTurn(false);
-        if (defenderHUD != null) defenderHUD.SetHit(false);
+        if (defenderHUD != null)
+        {
+            defenderHUD.SetHit(false);
+            defenderHUD.SetShielded(false);
+        }
     }
 
     // ---------- THE HEAL ----------
@@ -127,6 +148,33 @@ public class BattleAnimator : MonoBehaviour
 
         if (healerHUD != null) healerHUD.SetActiveTurn(false);
         if (targetHUD != null) targetHUD.SetHealed(false);
+    }
+
+    // ---------- THE SHIELD ----------
+
+    // Plays a shield being given. Like a heal there is no lunge: both panels
+    // light up (blue for the one receiving), the shield lands (the number next to
+    // the HP appears right then), and the target flashes blue.
+    //   target                    = the unit receiving the shield
+    //   giverHUD / targetHUD      = their info panels (may be null)
+    //   onImpact                  = a function to run at the moment the shield lands
+    public IEnumerator PlayShield(Unit target, BattleHUD giverHUD,
+        BattleHUD targetHUD, System.Action onImpact)
+    {
+        if (giverHUD != null) giverHUD.SetActiveTurn(true);
+        if (targetHUD != null) targetHUD.SetShielded(true);
+
+        // A short beat so you can see who is shielding whom.
+        yield return new WaitForSeconds(healWindUp);
+
+        // The shield lands now.
+        if (onImpact != null)
+            onImpact();
+
+        yield return Flash(target, shieldFlashColor, flashTime);
+
+        if (giverHUD != null) giverHUD.SetActiveTurn(false);
+        if (targetHUD != null) targetHUD.SetShielded(false);
     }
 
     // ---------- THE CLASH ----------
