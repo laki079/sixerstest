@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc9d4be48b678b04ebc0043e0d9d2cb1, type: 3}
+  m_Name: MyParty
+  m_EditorClassIdentifier: Assembly-CSharp::PartyData
+  memberPrefabs:
+  - {fileID: 5674484368629161613, guid: 10021f1ffb851ee42a2f9e2ce33428b7, type: 3}
+  - {fileID: 5674484368629161613, guid: a9ca846e336fd124d87fedb520e35d2f, type: 3}
+  - {fileID: 5674484368629161613, guid: 9ba74b88cbbc9e244942e2cb3854e23f, type: 3}

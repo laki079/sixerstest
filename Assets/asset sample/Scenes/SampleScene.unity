@@ -231,7 +231,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0.25}
   m_AnchorMax: {x: 1, y: 0.75}
-  m_AnchoredPosition: {x: 46.184998, y: -27.270004}
+  m_AnchoredPosition: {x: 61.4, y: -27.270004}
   m_SizeDelta: {x: -150.88, y: -35.535004}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &21915411
@@ -1928,6 +1928,8 @@ MonoBehaviour:
   targetableColor: {r: 0.6, g: 1, b: 0.6, a: 1}
   hitColor: {r: 1, g: 0.55, b: 0.55, a: 1}
   healColor: {r: 0.55, g: 0.95, b: 0.7, a: 1}
+  shieldColor: {r: 0.6, g: 0.8, b: 1, a: 1}
+  shieldTextColor: {r: 0.2, g: 0.45, b: 1, a: 1}
   defeatedColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   selfButton: {fileID: 1397774865}
 --- !u!114 &494432975
@@ -2186,7 +2188,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0.25}
   m_AnchorMax: {x: 1, y: 0.75}
-  m_AnchoredPosition: {x: 46.184998, y: -27.270004}
+  m_AnchoredPosition: {x: 64.9, y: -27.270004}
   m_SizeDelta: {x: -150.88, y: -35.535004}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &518775830
@@ -2601,7 +2603,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0.25}
   m_AnchorMax: {x: 1, y: 0.75}
-  m_AnchoredPosition: {x: 46.184998, y: -27.270004}
+  m_AnchoredPosition: {x: 65.3, y: -27.270004}
   m_SizeDelta: {x: -150.88, y: -35.535004}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &595648986
@@ -2970,6 +2972,8 @@ MonoBehaviour:
   targetableColor: {r: 0.6, g: 1, b: 0.6, a: 1}
   hitColor: {r: 1, g: 0.55, b: 0.55, a: 1}
   healColor: {r: 0.55, g: 0.95, b: 0.7, a: 1}
+  shieldColor: {r: 0.6, g: 0.8, b: 1, a: 1}
+  shieldTextColor: {r: 0.2, g: 0.45, b: 1, a: 1}
   defeatedColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   selfButton: {fileID: 1474368508}
 --- !u!114 &665887661
@@ -3119,7 +3123,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -92.859985, y: 0}
+  m_AnchoredPosition: {x: -98.1, y: 0}
   m_SizeDelta: {x: 42.17, y: 39.22}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &726728778
@@ -3218,6 +3222,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EndScreen
   titleText: {fileID: 656782778}
   retryButton: {fileID: 561775139}
+  loadoutButton: {fileID: 0}
+  loadoutSceneName: LoadoutScene
   victoryText: "\uC2B9\uB9AC!"
   defeatText: "\uD328\uBC30..."
 --- !u!114 &738130886
@@ -3598,6 +3604,8 @@ MonoBehaviour:
   targetableColor: {r: 0.6, g: 1, b: 0.6, a: 1}
   hitColor: {r: 1, g: 0.55, b: 0.55, a: 1}
   healColor: {r: 0.55, g: 0.95, b: 0.7, a: 1}
+  shieldColor: {r: 0.6, g: 0.8, b: 1, a: 1}
+  shieldTextColor: {r: 0.2, g: 0.45, b: 1, a: 1}
   defeatedColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   selfButton: {fileID: 25765794}
 --- !u!114 &822368414
@@ -4511,7 +4519,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 13.959988, y: 0}
+  m_AnchoredPosition: {x: 12.4, y: 0}
   m_SizeDelta: {x: 160, y: 17.19}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1142284058
@@ -4986,7 +4994,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -129, y: 4}
+  m_AnchoredPosition: {x: -149.50003, y: 4}
   m_SizeDelta: {x: 160, y: 30}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1223304464
@@ -5399,6 +5407,8 @@ MonoBehaviour:
   targetableColor: {r: 0.6, g: 1, b: 0.6, a: 1}
   hitColor: {r: 1, g: 0.55, b: 0.55, a: 1}
   healColor: {r: 0.55, g: 0.95, b: 0.7, a: 1}
+  shieldColor: {r: 0.6, g: 0.8, b: 1, a: 1}
+  shieldTextColor: {r: 0.2, g: 0.45, b: 1, a: 1}
   defeatedColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   selfButton: {fileID: 389609032}
 --- !u!1 &1374119438
@@ -6492,6 +6502,8 @@ MonoBehaviour:
   healCaption: HEAL
   attackCardColor: {r: 1, g: 0.96, b: 0.82, a: 1}
   healCardColor: {r: 0.6, g: 1, b: 0.7, a: 1}
+  shieldCaption: SHIELD
+  shieldCardColor: {r: 0.65, g: 0.82, b: 1, a: 1}
   fanRadiusRatio: 6
   anglePerCard: 5
   maxFanAngle: 30
@@ -6565,7 +6577,7 @@ MonoBehaviour:
   dialogueText: {fileID: 1584004651}
   battleAnimator: {fileID: 1714929645}
   endScreen: {fileID: 738130885}
-  loadoutScreen: {fileID: 1714929646}
+  partyData: {fileID: 11400000, guid: c7654dd963ac06f4c8f6c3a8865f16db, type: 2}
   battleLogText: {fileID: 594045102}
   state: 0
 --- !u!4 &1714929644
@@ -6605,6 +6617,7 @@ MonoBehaviour:
   clashFlashColor: {r: 1, g: 1, b: 1, a: 1}
   healWindUp: 0.2
   healFlashColor: {r: 0.4, g: 1, b: 0.4, a: 1}
+  shieldFlashColor: {r: 0.45, g: 0.7, b: 1, a: 1}
   deathTime: 0.8
   tipAngle: 90
   sinkFraction: 0.25
@@ -6626,7 +6639,11 @@ MonoBehaviour:
   startText: "\uC804\uD22C \uC2DC\uC791"
   frameSize: {x: 240, y: 60}
   fontSize: 30
-  panelColor: {r: 0.08, g: 0.08, b: 0.12, a: 0.94}
+  panelColor:
+    r: 0.08
+    g: 0.08
+    b: 0.12
+    a: 0.94
 --- !u!1 &1715227581
 GameObject:
   m_ObjectHideFlags: 0
@@ -6697,7 +6714,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -127, y: -1}
+  m_AnchoredPosition: {x: -150.3, y: -1}
   m_SizeDelta: {x: 160, y: 30}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1723480078
@@ -6804,6 +6821,8 @@ MonoBehaviour:
   targetableColor: {r: 0.6, g: 1, b: 0.6, a: 1}
   hitColor: {r: 1, g: 0.55, b: 0.55, a: 1}
   healColor: {r: 0.55, g: 0.95, b: 0.7, a: 1}
+  shieldColor: {r: 0.6, g: 0.8, b: 1, a: 1}
+  shieldTextColor: {r: 0.2, g: 0.45, b: 1, a: 1}
   defeatedColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   selfButton: {fileID: 1274359968}
 --- !u!114 &1727677076
@@ -8066,6 +8085,8 @@ MonoBehaviour:
   targetableColor: {r: 0.6, g: 1, b: 0.6, a: 1}
   hitColor: {r: 1, g: 0.55, b: 0.55, a: 1}
   healColor: {r: 0.55, g: 0.95, b: 0.7, a: 1}
+  shieldColor: {r: 0.6, g: 0.8, b: 1, a: 1}
+  shieldTextColor: {r: 0.2, g: 0.45, b: 1, a: 1}
   defeatedColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   selfButton: {fileID: 1556880853}
 --- !u!114 &2057982164
@@ -8241,7 +8262,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -116, y: 2}
+  m_AnchoredPosition: {x: -143.8, y: 2}
   m_SizeDelta: {x: 160, y: 30}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &2082214394

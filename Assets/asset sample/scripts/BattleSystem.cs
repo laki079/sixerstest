@@ -7,8 +7,8 @@ using UnityEngine.UI;
 // =====================================================================
 // THE BIG PICTURE: how one battle works
 //
-//   1. SETUP      Spawn every unit into its slot and fill in the HUDs. Then the
-//                 loadout screen lets the player choose what goes in each frame.
+//   1. SETUP      Spawn every unit into its slot and fill in the HUDs. Then put
+//                 on the card effects the player chose on the Loadout scene.
 //   2. SELECTION  Each party member, one after another, picks a card and
 //                 then a target (click an enemy for an Attack, an ally for
 //                 a Heal). Nothing happens yet.
@@ -77,9 +77,10 @@ public class BattleSystem : MonoBehaviour
     // Leave empty to skip it.
     public EndScreen endScreen;
 
-    // Optional: the screen where the player chooses what goes inside each card
-    // frame before the fight. Leave empty to skip it.
-    public LoadoutScreen loadoutScreen;
+    // Optional: the party shared with the Loadout scene (see PartyData). If you
+    // assign one, its members are used INSTEAD of the Player Prefabs list above.
+    // Using one asset in both scenes keeps the two scenes' parties in step.
+    public PartyData partyData;
 
     // Optional running history of what happened. Leave empty to skip logging.
     public Text battleLogText;
@@ -269,7 +270,10 @@ public class BattleSystem : MonoBehaviour
     // "yield return ..." is a point where it can wait.
     IEnumerator SetupBattle()
     {
-        SpawnSide(playerPrefabs, playerSlots, playerParty, playerHUDs, "Player");
+        // Use the shared party if there is one, otherwise the list on this object.
+        List<GameObject> partyPrefabs = (partyData != null) ? partyData.memberPrefabs : playerPrefabs;
+
+        SpawnSide(partyPrefabs, playerSlots, playerParty, playerHUDs, "Player");
         SpawnSide(enemyPrefabs, enemySlots, enemyParty, enemyHUDs, "Enemy");
 
         // A battle needs at least one fighter on each side.
@@ -279,18 +283,10 @@ public class BattleSystem : MonoBehaviour
             yield break; // stop this coroutine
         }
 
-        // Before the fight, let the player choose what goes inside each card frame.
-        // Their choices from last time (for example after a Retry) are put back first.
-        if (loadoutScreen != null)
-        {
-            LoadoutMemory.ApplyTo(playerParty);
-
-            bool loadoutDone = false;
-            loadoutScreen.Open(playerParty, dialogueText, () => loadoutDone = true);
-
-            // Wait here until the player presses the start button.
-            yield return new WaitUntil(() => loadoutDone);
-        }
+        // Put on the card effects the player chose on the Loadout scene (they are
+        // kept between scenes, and through a Retry). If nothing was chosen, every
+        // unit simply keeps the effects from its Deck Preset.
+        LoadoutMemory.ApplyTo(playerParty);
 
         // Collect every enemy's name into a list of strings.
         // ".Select(...)" is LINQ: it picks one value out of each item.
