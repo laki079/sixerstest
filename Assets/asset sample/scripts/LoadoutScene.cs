@@ -188,7 +188,10 @@ public class LoadoutScene : MonoBehaviour
 		row.spacing = 50f;
 		row.childAlignment = TextAnchor.UpperCenter;
 		row.childControlWidth = true;
-		row.childControlHeight = false;
+		// The row also sets each column's height, using how tall the column WANTS
+		// to be (its "preferred height"). Because the row places the column with
+		// its real height, the column's top stays just below the title.
+		row.childControlHeight = true;
 		row.childForceExpandWidth = false;
 		row.childForceExpandHeight = false;
 
@@ -253,10 +256,13 @@ public class LoadoutScene : MonoBehaviour
 	}
 
 	// One column: a vertical stack that is exactly as tall as what is inside it.
+	// (The row above sets its height. Do not add a ContentSizeFitter here: a child
+	// of a layout group that also resizes itself grows from its centre and pokes
+	// up over the title.)
 	Transform CreateColumn(Transform parent)
 	{
 		GameObject go = new GameObject("Column", typeof(RectTransform),
-			typeof(VerticalLayoutGroup), typeof(ContentSizeFitter), typeof(LayoutElement));
+			typeof(VerticalLayoutGroup), typeof(LayoutElement));
 		go.transform.SetParent(parent, false);
 
 		go.GetComponent<LayoutElement>().preferredWidth = frameSize.x;
@@ -268,9 +274,6 @@ public class LoadoutScene : MonoBehaviour
 		stack.childControlHeight = true;
 		stack.childForceExpandWidth = true;
 		stack.childForceExpandHeight = false;
-
-		// Makes the column's height follow its contents.
-		go.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
 		return go.transform;
 	}

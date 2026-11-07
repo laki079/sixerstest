@@ -772,6 +772,10 @@ public class BattleSystem : MonoBehaviour
         // fades away, and its info panel goes grey.
         if (defender.IsDead())
         {
+            // Tell the player who fell, both in the main message box and the log.
+            dialogueText.text = defender.unitName + "이(가) 쓰러졌습니다!";
+            AddLog("(" + defender.unitName + "이(가) 쓰러졌습니다)");
+
             BattleHUD defeatedHUD = GetHUDFor(defender);
 
             if (battleAnimator != null)
