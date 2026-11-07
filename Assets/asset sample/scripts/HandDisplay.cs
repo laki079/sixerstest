@@ -63,6 +63,12 @@ public class HandDisplay : MonoBehaviour
     public string shieldCaption = "SHIELD";
     public Color shieldCardColor = new Color(0.65f, 0.82f, 1f);
 
+    // Damage Up and Damage Down cards too.
+    public string damageUpCaption = "강화";
+    public Color damageUpCardColor = new Color(1f, 0.75f, 0.5f);
+    public string damageDownCaption = "약화";
+    public Color damageDownCardColor = new Color(0.8f, 0.68f, 1f);
+
     // ---------- THE FAN ----------
     // The distances below are measured in CARD SIZES, not pixels, so the layout
     // stays right whatever Card Size and Hand Scale you choose.
@@ -283,6 +289,16 @@ public class HandDisplay : MonoBehaviour
         {
             caption = shieldCaption;
             tint = shieldCardColor;
+        }
+        else if (card.effect == CardEffect.DamageUp)
+        {
+            caption = damageUpCaption;
+            tint = damageUpCardColor;
+        }
+        else if (card.effect == CardEffect.DamageDown)
+        {
+            caption = damageDownCaption;
+            tint = damageDownCardColor;
         }
         view.Setup(card, this, caption, tint);
 

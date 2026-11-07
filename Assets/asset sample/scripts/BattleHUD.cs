@@ -36,6 +36,15 @@ public class BattleHUD : MonoBehaviour
     // Color of the HP text while this unit has a shield.
     public Color shieldTextColor = new Color(0.2f, 0.45f, 1f);
 
+    // Color used while this unit is receiving Damage Up / Damage Down.
+    public Color damageUpColor = new Color(1f, 0.75f, 0.45f);
+    public Color damageDownColor = new Color(0.8f, 0.65f, 1f);
+
+    // Colors of the "강화2" / "약화1" tags shown after the unit's name, written
+    // as hex codes (#RRGGBB) because they go inside rich-text tags.
+    public string damageUpTagColor = "#FF9933";
+    public string damageDownTagColor = "#B27FFF";
+
     // Color the panel stays once this unit has been knocked out (grey).
     public Color defeatedColor = new Color(0.5f, 0.5f, 0.5f);
 
@@ -56,6 +65,10 @@ public class BattleHUD : MonoBehaviour
     private int shownMax;
     private int shownShield;
     private Color hpTextNormalColor;
+
+    // The unit's plain name, so the Damage Up / Down tags can be added and
+    // removed without losing it.
+    private string baseName;
 
     // Awake() runs once when the HUD first loads.
     void Awake()
@@ -116,6 +129,32 @@ public class BattleHUD : MonoBehaviour
         SetPanelColor(isShielded ? shieldColor : normalColor);
     }
 
+    // Turns the orange (Damage Up) or purple (Damage Down) highlight on or off.
+    public void SetDamageEffectGlow(bool isOn, bool isUp)
+    {
+        SetPanelColor(isOn ? (isUp ? damageUpColor : damageDownColor) : normalColor);
+    }
+
+    // Shows how many rounds of Damage Up / Down are left, after the unit's name,
+    // like "대충돌 강화2". 0 = not shown.
+    // The <color=...> tags are "rich text": legacy Text can color part of a
+    // line this way, as long as Rich Text is ticked on the Text (it is by default).
+    public void SetDamageEffects(int upRounds, int downRounds)
+    {
+        if (nameText == null)
+            return;
+
+        string text = baseName;
+
+        if (upRounds > 0)
+            text += " <color=" + damageUpTagColor + ">강화" + upRounds + "</color>";
+
+        if (downRounds > 0)
+            text += " <color=" + damageDownTagColor + ">약화" + downRounds + "</color>";
+
+        nameText.text = text;
+    }
+
     // Makes the panel clickable as an attack target (and tints it green).
     //   targetable = true to turn targeting on, false to turn it off
     //   onSelected = the function to run when the panel is clicked
@@ -173,6 +212,7 @@ public class BattleHUD : MonoBehaviour
     // Fills in the panel for a unit (called once when the battle starts).
     public void SetHUD(Unit unit)
     {
+        baseName = unit.unitName;
         nameText.text = unit.unitName;
         levelText.text = "Lvl " + unit.unitLevel;
         hpSlider.maxValue = unit.maxHP;

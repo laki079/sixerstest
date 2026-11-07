@@ -58,6 +58,10 @@ public class BattleAnimator : MonoBehaviour
     // The flash for a shield being given, and for an attack a shield fully blocked.
     public Color shieldFlashColor = new Color(0.45f, 0.7f, 1f);
 
+    [Header("Damage Up / Down")]
+    public Color damageUpFlashColor = new Color(1f, 0.6f, 0.2f);   // orange
+    public Color damageDownFlashColor = new Color(0.7f, 0.4f, 1f); // purple
+
     [Header("Death")]
     public float deathTime = 0.8f;   // seconds the whole fall takes
     public float tipAngle = 90f;     // how far it tips over, in degrees (0 = doesn't tip)
@@ -175,6 +179,33 @@ public class BattleAnimator : MonoBehaviour
 
         if (giverHUD != null) giverHUD.SetActiveTurn(false);
         if (targetHUD != null) targetHUD.SetShielded(false);
+    }
+
+    // ---------- DAMAGE UP / DOWN ----------
+
+    // Plays a Damage Up or Damage Down being given. It works like the shield:
+    // both panels light up, the effect lands, and the target flashes orange
+    // (up) or purple (down).
+    //   target               = the unit receiving the effect
+    //   giverHUD / targetHUD = their info panels (may be null)
+    //   isUp                 = true for Damage Up, false for Damage Down
+    //   onImpact             = a function to run at the moment the effect lands
+    public IEnumerator PlayDamageEffect(Unit target, BattleHUD giverHUD,
+        BattleHUD targetHUD, bool isUp, System.Action onImpact)
+    {
+        if (giverHUD != null) giverHUD.SetActiveTurn(true);
+        if (targetHUD != null) targetHUD.SetDamageEffectGlow(true, isUp);
+
+        // A short beat so you can see who is affecting whom.
+        yield return new WaitForSeconds(healWindUp);
+
+        if (onImpact != null)
+            onImpact();
+
+        yield return Flash(target, isUp ? damageUpFlashColor : damageDownFlashColor, flashTime);
+
+        if (giverHUD != null) giverHUD.SetActiveTurn(false);
+        if (targetHUD != null) targetHUD.SetDamageEffectGlow(false, isUp);
     }
 
     // ---------- THE CLASH ----------

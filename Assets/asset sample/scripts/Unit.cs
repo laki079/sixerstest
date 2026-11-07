@@ -44,6 +44,10 @@ public class Unit : MonoBehaviour
     // frame 1, and so on, in deck order). Empty until the player has chosen.
     private List<CardEffect> loadout;
 
+    // A copy of the hand from just BEFORE the last card was chosen, so the
+    // choice can be undone. null when there is nothing to undo.
+    private List<Card> handBeforeChoice;
+
     // The card picked this round.
     // "{ get; private set; }" means: anyone can READ it, but only this
     // script can CHANGE it. That stops other scripts changing it by accident.
@@ -139,6 +143,12 @@ public class Unit : MonoBehaviour
         if (card == null || !hand.Contains(card))
             return false;
 
+        // Remember the hand as it is now, in case the player undoes this choice.
+        // "new List<Card>(hand)" makes a separate COPY of the list. Without
+        // "new", both names would point at the same list, and removing the card
+        // below would remove it from the "backup" too.
+        handBeforeChoice = new List<Card>(hand);
+
         // Cards are objects, so this removes exactly THIS card, even if the
         // hand holds another card with the same number.
         hand.Remove(card);
@@ -148,6 +158,21 @@ public class Unit : MonoBehaviour
         if (hand.Count == 0)
             ResetHand();
 
+        return true;
+    }
+
+    // Takes back the last chosen card: the hand goes back to exactly how it was
+    // before that choice (even if choosing it had refilled the hand), and the
+    // card and target are forgotten. Returns false if there is nothing to undo.
+    public bool UndoChoice()
+    {
+        if (handBeforeChoice == null)
+            return false;
+
+        hand = handBeforeChoice;
+        handBeforeChoice = null; // only one step of undo per unit
+        ChosenCard = null;
+        ChosenTarget = null;
         return true;
     }
 
@@ -179,6 +204,34 @@ public class Unit : MonoBehaviour
     public void ClearShield()
     {
         Shield = 0;
+    }
+
+    // ---------- DAMAGE UP / DOWN ----------
+    // How many more rounds this unit's attacks are boosted (DamageUp) or
+    // weakened (DamageDown). 0 = not active. BattleSystem decides HOW MUCH they
+    // change the damage; the unit only remembers how long they last.
+    public int DamageUpRounds { get; private set; }
+    public int DamageDownRounds { get; private set; }
+
+    // Starts (or extends) a boost. Playing it again does NOT add the rounds
+    // together: the longer of the two durations is kept.
+    // Mathf.Max(a, b) gives whichever number is bigger.
+    public void AddDamageUp(int rounds)
+    {
+        DamageUpRounds = Mathf.Max(DamageUpRounds, rounds);
+    }
+
+    public void AddDamageDown(int rounds)
+    {
+        DamageDownRounds = Mathf.Max(DamageDownRounds, rounds);
+    }
+
+    // Counts one round off each effect. BattleSystem calls this at the end of
+    // every round, so the round the card was played in counts as one.
+    public void TickDamageEffects()
+    {
+        if (DamageUpRounds > 0) DamageUpRounds--;
+        if (DamageDownRounds > 0) DamageDownRounds--;
     }
 
     // Subtracts HP. The shield soaks up damage first, and only what is left over

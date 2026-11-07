@@ -12,6 +12,9 @@ using UnityEngine;
 //                           The shield soaks up damage before HP is touched,
 //                           stacks with other shields, and disappears at the end
 //                           of the round.
+//                 DamageUp   = an ally's attacks deal 150% damage for as many
+//                              rounds as its number (this round counts as one).
+//                 DamageDown = an enemy's attacks deal 50% damage, the same way.
 //
 // So a frame "4" is always speed 4. Empty it hits for 4; with Heal inside it
 // heals 4; with Shield inside it shields 4. The speed never changes, only what
@@ -24,7 +27,12 @@ public enum CardEffect
 {
     Attack,   // an EMPTY frame: deals damage equal to its number
     Heal,     // restores HP equal to its number to a living ally
-    Shield    // gives a living ally a shield equal to its number, for this round
+    Shield,   // gives a living ally a shield equal to its number, for this round
+    // NEW effects always go at the END of this list. Unity saves an enum as its
+    // position (Attack = 0, Heal = 1, ...), so inserting one in the middle would
+    // quietly change the effects already saved in your Deck Presets.
+    DamageUp,   // an ally's attacks deal more damage for "number" rounds
+    DamageDown  // an enemy's attacks deal less damage for "number" rounds
 }
 
 // [System.Serializable] lets Unity show a Card in the Inspector, so you can
@@ -56,12 +64,18 @@ public class Card
         this.effect = effect;
     }
 
-    // True if this card is aimed at ALLIES (Heal and Shield) instead of enemies
-    // (Attack). BattleSystem uses this to decide which panels to light up.
+    // True if this card is aimed at ALLIES (Heal, Shield, DamageUp) instead of
+    // enemies (Attack, DamageDown). BattleSystem uses this to decide which panels
+    // to light up.
     // (A "property": it looks like a variable but runs a tiny check each time.)
     public bool TargetsAllies
     {
-        get { return effect == CardEffect.Heal || effect == CardEffect.Shield; }
+        get
+        {
+            return effect == CardEffect.Heal
+                || effect == CardEffect.Shield
+                || effect == CardEffect.DamageUp;
+        }
     }
 }
 
@@ -80,6 +94,12 @@ public static class CardEffectInfo
             case CardEffect.Shield:
                 return "방어";
 
+            case CardEffect.DamageUp:
+                return "강화";
+
+            case CardEffect.DamageDown:
+                return "약화";
+
             case CardEffect.Attack:
             default:
                 return "공격";
@@ -96,6 +116,12 @@ public static class CardEffectInfo
 
             case CardEffect.Shield:
                 return new Color(0.65f, 0.82f, 1f);
+
+            case CardEffect.DamageUp:
+                return new Color(1f, 0.75f, 0.5f);   // orange
+
+            case CardEffect.DamageDown:
+                return new Color(0.8f, 0.68f, 1f);   // purple
 
             case CardEffect.Attack:
             default:
