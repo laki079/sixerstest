@@ -29,7 +29,11 @@ The developer is learning Unity and C# while building it, so this file also reco
 - A card is a FRAME with a number 1-6 (decks can use other numbers). The number is both its SPEED
   (lower resolves first) and its STRENGTH.
 - The frame's effect decides what the strength does: `Attack` (empty frame) deals damage = number;
-  `Heal` restores HP = number to a living ally; `Shield` gives a shield = number to a living ally.
+  `Heal` restores HP = number to a living ally; `Shield` gives a shield = number to a living ally;
+  `DamageUp` (강화) makes an ally's attacks deal x1.5 and `DamageDown` (약화) makes an enemy's attacks
+  deal x0.5, each for `number` rounds (the round it is played counts). Both on one unit = x0.75.
+  Damage rounds half up. Replaying keeps the longer duration (no adding). Multipliers live on `BattleSystem`.
+  New `CardEffect` values must go at the END of the enum (Unity saves enums by position).
 - Shields soak up damage before HP, stack with each other, and ALL expire at the end of every round.
 - Same number: if two or more cards (either team, even teammates) share a number, ALL of them whiff
   (do nothing) but are still spent.

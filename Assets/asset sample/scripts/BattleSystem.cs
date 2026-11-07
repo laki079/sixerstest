@@ -85,6 +85,17 @@ public class BattleSystem : MonoBehaviour
     // Optional running history of what happened. Leave empty to skip logging.
     public Text battleLogText;
 
+    // Optional: a button that takes back the last party member's card during
+    // selection. Leave empty to play without undo.
+    public Button undoButton;
+
+    // ---------- DAMAGE UP / DOWN ----------
+    // How much a boosted or weakened unit's attacks are multiplied by.
+    // 1.5 = 150% damage, 0.5 = 50% damage.
+    [Header("Damage Up / Down")]
+    public float damageUpMultiplier = 1.5f;
+    public float damageDownMultiplier = 0.5f;
+
     // ---------- LISTS BUILT DURING SETUP (private) ----------
     // Only the units and HUDs actually in use, in matching order.
     // So playerParty[0] always goes with playerHUDs[0], and so on.
@@ -106,6 +117,10 @@ public class BattleSystem : MonoBehaviour
     // The card the current party member has clicked but not locked in yet.
     // It only becomes their real choice once they click a target.
     private Card pendingCard;
+
+    // The party members (by position) who have locked in a card THIS round, in
+    // the order they did it. Undo takes the last one off the end.
+    private List<int> chosenThisRound = new List<int>();
 
     // ONE planned card play this round. We build a list of these, sort it, and
     // then play them out one by one.
@@ -191,6 +206,14 @@ public class BattleSystem : MonoBehaviour
         handDisplay.onSelectionCancelled = OnSelectionCancelled;
         handDisplay.isValidTargetAt = IsValidTargetAt;
         handDisplay.tryPlayAt = TryPlayAt;
+
+        // Connect the Undo button, if there is one. AddListener tells the button
+        // "when you are clicked, call OnUndoClicked". It starts greyed out.
+        if (undoButton != null)
+        {
+            undoButton.onClick.AddListener(OnUndoClicked);
+            undoButton.interactable = false;
+        }
 
         state = BattleState.START;
 
@@ -313,6 +336,7 @@ public class BattleSystem : MonoBehaviour
     {
         state = BattleState.SELECTION;
         selectionIndex = 0;
+        chosenThisRound.Clear(); // a new round: nothing to undo yet
         PromptNextPartyMemberSelection();
     }
 
@@ -333,6 +357,7 @@ public class BattleSystem : MonoBehaviour
         if (selectionIndex >= playerParty.Count)
         {
             StartCoroutine(ResolveRound());
+            RefreshUndoButton(); // the round has started, so undo is no longer allowed
             return;
         }
 
@@ -340,6 +365,38 @@ public class BattleSystem : MonoBehaviour
         playerHUDs[selectionIndex].SetActiveTurn(true);
 
         PromptCardSelection(currentMember);
+        RefreshUndoButton();
+    }
+
+    // Undo is only clickable while choosing, and only once someone has locked in a card.
+    void RefreshUndoButton()
+    {
+        if (undoButton != null)
+            undoButton.interactable = (state == BattleState.SELECTION && chosenThisRound.Count > 0);
+    }
+
+    // Runs when the Undo button is clicked: the most recent party member gets
+    // their card back and it becomes their turn again.
+    void OnUndoClicked()
+    {
+        if (state != BattleState.SELECTION || chosenThisRound.Count == 0)
+            return;
+
+        // Take the last entry off the end of the list.
+        int lastIndex = chosenThisRound[chosenThisRound.Count - 1];
+        chosenThisRound.RemoveAt(chosenThisRound.Count - 1);
+
+        playerParty[lastIndex].UndoChoice();
+
+        // Drop whatever the current member had picked but not played yet.
+        pendingCard = null;
+        handDisplay.Clear();
+        ClearTargeting();
+
+        // Go back to that member's turn. This shows their hand again (with the
+        // card returned) and updates the gold highlight and the Undo button.
+        selectionIndex = lastIndex;
+        PromptNextPartyMemberSelection();
     }
 
     // Part 1 of a member's turn: deal their hand out as cards. The hand display
@@ -441,9 +498,12 @@ public class BattleSystem : MonoBehaviour
         // Heal and Shield go to allies; Attack goes to enemies.
         if (card.TargetsAllies)
         {
-            dialogueText.text = (card.effect == CardEffect.Shield)
-                ? member.unitName + ", 방어막을 씌울 대상을 선택하세요:"
-                : member.unitName + ", 치료할 대상을 선택하세요:";
+            if (card.effect == CardEffect.Shield)
+                dialogueText.text = member.unitName + ", 방어막을 씌울 대상을 선택하세요:";
+            else if (card.effect == CardEffect.DamageUp)
+                dialogueText.text = member.unitName + ", 강화할 대상을 선택하세요:";
+            else
+                dialogueText.text = member.unitName + ", 치료할 대상을 선택하세요:";
 
             for (int i = 0; i < playerParty.Count; i++)
             {
@@ -458,7 +518,9 @@ public class BattleSystem : MonoBehaviour
         }
         else
         {
-            dialogueText.text = member.unitName + ", 공격할 대상을 선택하세요:";
+            dialogueText.text = (card.effect == CardEffect.DamageDown)
+                ? member.unitName + ", 약화시킬 대상을 선택하세요:"
+                : member.unitName + ", 공격할 대상을 선택하세요:";
 
             for (int i = 0; i < enemyParty.Count; i++)
             {
@@ -500,6 +562,7 @@ public class BattleSystem : MonoBehaviour
 
         member.ChosenTarget = target;
         pendingCard = null;
+        chosenThisRound.Add(selectionIndex); // remember it, so it can be undone
 
         handDisplay.Clear(); // remove the card buttons
         ClearTargeting();    // turn the target highlights off
@@ -640,6 +703,12 @@ public class BattleSystem : MonoBehaviour
                     dialogueText.text = action.actor.unitName + "의 방어막 대상이 이미 쓰러졌습니다!";
                     AddLog("(" + action.actor.unitName + "의 방어막이 실패했습니다 - 대상이 이미 쓰러짐)");
                 }
+                else if (action.card.effect == CardEffect.DamageUp || action.card.effect == CardEffect.DamageDown)
+                {
+                    string effectName = CardEffectInfo.DisplayName(action.card.effect);
+                    dialogueText.text = action.actor.unitName + "의 " + effectName + " 대상이 이미 쓰러졌습니다!";
+                    AddLog("(" + action.actor.unitName + "의 " + effectName + "이(가) 실패했습니다 - 대상이 이미 쓰러짐)");
+                }
                 else
                 {
                     dialogueText.text = action.actor.unitName + "의 공격이 대상을 찾지 못했습니다!";
@@ -688,6 +757,8 @@ public class BattleSystem : MonoBehaviour
                 yield return ApplyHeal(action.actor, action.target, action.card.number);
             else if (action.card.effect == CardEffect.Shield)
                 yield return ApplyShield(action.actor, action.target, action.card.number);
+            else if (action.card.effect == CardEffect.DamageUp || action.card.effect == CardEffect.DamageDown)
+                yield return ApplyDamageEffect(action.actor, action.target, action.card.effect, action.card.number);
             else
                 yield return ApplyAttack(action.actor, action.target, action.cardValue);
 
@@ -709,6 +780,9 @@ public class BattleSystem : MonoBehaviour
         // so remove them all before the next round starts.
         ClearAllShields();
 
+        // Damage Up / Down count down by one round.
+        TickDamageEffects();
+
         // Start the next round.
         BeginSelectionPhase();
     }
@@ -717,17 +791,23 @@ public class BattleSystem : MonoBehaviour
     // the moment of impact, and updates the HP bar.
     IEnumerator ApplyAttack(Unit attacker, Unit defender, int cardValue)
     {
+        // The card number, changed by the attacker's Damage Up / Down (if any).
+        int damage = ModifiedDamage(attacker, cardValue);
+
+        // A short note for the log when the damage was changed, like " [강화]".
+        string effectNote = DamageEffectNote(attacker);
+
         // The defender's shield soaks up damage first. Work out how much it will
         // block and how much gets through.
-        int blocked = Mathf.Min(defender.Shield, cardValue);
-        int dealt = cardValue - blocked;
+        int blocked = Mathf.Min(defender.Shield, damage);
+        int dealt = damage - blocked;
         bool fullyBlocked = (dealt == 0);
 
         if (fullyBlocked)
         {
             dialogueText.text = defender.unitName + "의 방어막이 " + attacker.unitName + "의 공격을 모두 막았습니다!";
             AddLog("(" + defender.unitName + "의 방어막이 " + attacker.unitName +
-                "의 공격(" + cardValue + ")을 모두 막았습니다)");
+                "의 공격(" + damage + ")을 모두 막았습니다" + effectNote + ")");
         }
         else
         {
@@ -736,16 +816,16 @@ public class BattleSystem : MonoBehaviour
 
             dialogueText.text = attacker.unitName + "이(가) " + defender.unitName + "에게 " + dealt + "의 피해를 입혔습니다!" + blockedNote;
             AddLog("(" + attacker.unitName + "이(가) " + defender.unitName +
-                "에게 " + dealt + "의 피해를 입혔습니다" + blockedNote + ")");
+                "에게 " + dealt + "의 피해를 입혔습니다" + blockedNote + effectNote + ")");
         }
 
         // The damage itself, packaged as a small function so the animation can
         // trigger it at the exact moment the hit lands.
         System.Action applyDamage = () =>
         {
-            // The damage equals the card number. A shield soaks up part or all of it
-            // (that happens inside Unit.TakeDamage).
-            defender.TakeDamage(cardValue);
+            // The damage (the card number, after Damage Up / Down). A shield soaks
+            // up part or all of it (that happens inside Unit.TakeDamage).
+            defender.TakeDamage(damage);
 
             // Update the defender's HP bar and shield.
             BattleHUD defenderHUD = GetHUDFor(defender);
@@ -857,6 +937,100 @@ public class BattleSystem : MonoBehaviour
 
         // Pause so the player can read the message.
         yield return new WaitForSeconds(battleAnimator != null ? 1f : 1.5f);
+    }
+
+    // Plays one Damage Up or Damage Down card: shows the message, plays the
+    // animation, and starts the effect on the target. The card's number is how
+    // many rounds it lasts (this round included).
+    IEnumerator ApplyDamageEffect(Unit giver, Unit target, CardEffect effect, int rounds)
+    {
+        bool isUp = (effect == CardEffect.DamageUp);
+
+        // Shown as a percentage: 1.5 becomes "150%". Mathf.RoundToInt turns a
+        // decimal number into a whole number.
+        int percent = Mathf.RoundToInt((isUp ? damageUpMultiplier : damageDownMultiplier) * 100f);
+        string message = giver.unitName + "이(가) " + target.unitName + "의 공격력을 " + rounds +
+            "라운드 동안 " + percent + "%로 " + (isUp ? "높였습니다" : "낮췄습니다");
+
+        dialogueText.text = message + "!";
+        AddLog("(" + message + ")");
+
+        // The effect itself, packaged as a small function so the animation can
+        // trigger it at the exact moment it lands.
+        System.Action applyEffect = () =>
+        {
+            if (isUp)
+                target.AddDamageUp(rounds);
+            else
+                target.AddDamageDown(rounds);
+
+            RefreshDamageEffectHUD(target);
+        };
+
+        if (battleAnimator != null)
+        {
+            yield return battleAnimator.PlayDamageEffect(target, GetHUDFor(giver),
+                GetHUDFor(target), isUp, applyEffect);
+        }
+        else
+        {
+            // No animator assigned: just apply the effect right away.
+            applyEffect();
+        }
+
+        // Pause so the player can read the message.
+        yield return new WaitForSeconds(battleAnimator != null ? 1f : 1.5f);
+    }
+
+    // The damage an attack really deals: the card number times the attacker's
+    // Damage Up and/or Damage Down. Halves round UP (1.5 becomes 2, 4.5 becomes 5).
+    // ("+ 0.5f" then rounding down is a simple way to round half up. Unity's
+    // Mathf.RoundToInt rounds 2.5 to 2, which would feel random to the player.)
+    int ModifiedDamage(Unit attacker, int baseDamage)
+    {
+        float damage = baseDamage;
+
+        if (attacker.DamageUpRounds > 0)
+            damage *= damageUpMultiplier;
+
+        if (attacker.DamageDownRounds > 0)
+            damage *= damageDownMultiplier;
+
+        return Mathf.FloorToInt(damage + 0.5f);
+    }
+
+    // A note for the battle log saying which effects changed an attack.
+    string DamageEffectNote(Unit attacker)
+    {
+        bool up = attacker.DamageUpRounds > 0;
+        bool down = attacker.DamageDownRounds > 0;
+
+        if (up && down) return " [강화, 약화]";
+        if (up) return " [강화]";
+        if (down) return " [약화]";
+        return "";
+    }
+
+    // Counts one round off every unit's Damage Up / Down and updates the HUDs.
+    // Runs at the end of each round.
+    void TickDamageEffects()
+    {
+        List<Unit> everyone = new List<Unit>(playerParty);
+        everyone.AddRange(enemyParty);
+
+        foreach (Unit unit in everyone)
+        {
+            unit.TickDamageEffects();
+            RefreshDamageEffectHUD(unit);
+        }
+    }
+
+    // Shows a unit's current Damage Up / Down rounds on its panel.
+    void RefreshDamageEffectHUD(Unit unit)
+    {
+        BattleHUD hud = GetHUDFor(unit);
+        if (hud != null)
+            hud.SetDamageEffects(unit.DamageUpRounds, unit.DamageDownRounds);
     }
 
     // Removes every shield on both sides and refreshes the HUDs. Shields only
