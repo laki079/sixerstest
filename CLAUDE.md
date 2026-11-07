@@ -1,0 +1,84 @@
+# Turn-based card battle game (Unity)
+
+A turn-based battle game: a party of 3 vs up to 3 enemies. Every unit plays one numbered card per
+round, all cards are revealed together, and they resolve from the lowest number to the highest.
+The developer is learning Unity and C# while building it, so this file also records HOW to work.
+
+## How to work with me (read first)
+- Go in small steps and explain what you change and why, in plain language. Ask before large refactors.
+- I write in English. All text the PLAYER sees (dialogue, battle log, UI labels) is in Korean.
+- You cannot run Unity or see the Editor. After any code change, list the Editor steps I must do
+  (components to add, Inspector fields to fill, scene objects) and ask for Console errors or screenshots.
+- Never change the Unity version, `Packages/`, `ProjectSettings/` or `Library/`. Do not run `git commit`
+  or `git push` unless I ask (I use GitHub Desktop).
+- Match the existing code style: tab indentation, Inspector-friendly `public` fields, and learner-friendly
+  English comments (a "WHAT THIS FILE IS" header, and a short explanation the first time a Unity/C#
+  idea appears). Keep comments in English only. A Korean-commented copy of the scripts was made once
+  and is OUT OF DATE. Do not maintain it. It will be regenerated at the very end of the project.
+
+## Project facts
+- Unity 6000.6.0f1 (see `ProjectSettings/ProjectVersion.txt`). 2D, Universal 2D template, legacy `UnityEngine.UI`
+  (`Text`, `Image`, `Button`). NOT TextMeshPro.
+- Moving to the 6000.3 LTS line was discussed and postponed. Unity does not support downgrading in place.
+- Scripts live in `Assets/asset sample/scripts/`. Battle scene is `SampleScene`; the loadout scene is
+  `LoadoutScene`. Both must be in File > Build Profiles > Scene List (Loadout first).
+- Game resolution is locked to 16:9 (reference 1920x1080). Fullscreen letterboxing is postponed.
+- `Deck.cs` is a leftover from an early attempt. Check it before relying on it.
+
+## Game rules (the source of truth)
+- A card is a FRAME with a number 1-6 (decks can use other numbers). The number is both its SPEED
+  (lower resolves first) and its STRENGTH.
+- The frame's effect decides what the strength does: `Attack` (empty frame) deals damage = number;
+  `Heal` restores HP = number to a living ally; `Shield` gives a shield = number to a living ally.
+- Shields soak up damage before HP, stack with each other, and ALL expire at the end of every round.
+- Same number: if two or more cards (either team, even teammates) share a number, ALL of them whiff
+  (do nothing) but are still spent.
+- A card is spent the moment it is chosen. A hand is the whole deck; when it empties it refills instantly.
+- Resolution: sort every chosen card by number ascending. A unit knocked out earlier in the round does not
+  act. An action aimed at a unit already down fizzles.
+- Party members pick CARD FIRST, then a target (click or drag): enemies for Attack, allies (including
+  self) for Heal/Shield. Enemies choose after the party has committed: card first, then a target.
+- Before a fight the player sets each frame's effect on the Loadout scene. Choices persist through
+  scene changes and Retry via `LoadoutMemory` (in memory only, forgotten when the game stops).
+- Enemies have no loadout. Their frames come from their Deck Preset.
+
+## Scripts
+- `BattleSystem` - the battle state machine (START/SELECTION/RESOLVE/WON/LOST), spawning into slots,
+  selection flow, `ResolveRound`, Apply* methods, `ClearAllShields`, `EndBattle`.
+- `Unit` - stats, deck/hand (`BuildFrames`, `SetLoadout`, `ChooseCard`), shield, `TakeDamage`, `Heal`.
+- `Card` - `CardEffect` enum (Attack, Heal, Shield), the `Card` class, `CardEffectInfo` (names and colors).
+  To add an effect: extend the enum and `CardEffectInfo`, handle it in `BattleSystem`, add a hand
+  caption/color in `HandDisplay`, and add animation/HUD pieces if it needs them.
+- `DeckPreset` (ScriptableObject) - `cards` (empty frames) and `specialCards` (frames starting with an effect).
+- `PartyData` (ScriptableObject) - the party's prefabs, shared by the Battle and Loadout scenes.
+- `LoadoutScene` / `LoadoutMemory` - the Loadout scene UI (built by code) and the cross-scene memory.
+- `EnemyBehavior` (ScriptableObject) - enemy personalities: card strategy (Random, Highest, LowWhenHurt,
+  MatchPartyCard) and target strategy (Random, LowestHP), plus a `canSeePartyCards` switch.
+- `BattleHUD` - per-unit panel (name, level, HP, shield text, highlight colors, target picking).
+- `HandDisplay`, `CardView`, `TargetArrow`, `PointerInput` - the fanned hand, hover/click/drag play,
+  and the curved target arrow.
+- `BattleAnimator` - code-made animations: attack lunge, heal, shield, clash, death.
+- `EndScreen` - victory/defeat panel with Retry and an optional "change loadout" button.
+
+## Gotchas learned the hard way
+- Read the mouse ONLY through `PointerInput`. It works with the old Input Manager and the new Input
+  System. Calling `UnityEngine.Input` directly can throw errors.
+- Use current Unity 6 APIs (for example `FindAnyObjectByType`, not `FindObjectOfType` or
+  `FindFirstObjectByType`). The built-in font is `Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")`
+  and it has NO Korean glyphs, so pass in the project's Korean font.
+- The main Canvas is probably Screen Space - Camera, so sprites can draw OVER UI unless the Canvas's
+  Order in Layer is higher than the sprites'.
+- `HandDisplay` moves its container to the bottom-centre of the root Canvas at runtime and disables
+  any Layout Group on it. Hover and lift distances are RATIOS of the card size, scaled by `handScale`.
+- Components already in a scene keep their saved Inspector values. A changed code default does not
+  update them. Tell me which numbers to type.
+- Party order matters: `LoadoutMemory` saves by position (member 1, 2, 3), matching `PartyData` order.
+- `LoadScene` by name only works for scenes in the Build Profiles list.
+
+## Ideas not built yet (ask me before starting any)
+- Card reveal before attacks play out (style not chosen: all at once, each before its attack, or all with order shown).
+- Show enemy intent. Make enemy behaviors understand effects (heal when hurt, shield the weakest).
+- Floating damage numbers; a "was defeated" log line.
+- Locked special frames the player can't change in the loadout; limits on how many effects per deck.
+- Keyboard shortcuts for the hand; fullscreen letterboxing.
+- Regenerate the Korean-commented scripts at the end of the project.
