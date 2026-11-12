@@ -4,7 +4,8 @@ using UnityEngine.UI;
 
 // WHAT THIS FILE IS
 // The panel that appears when a battle ends. It shows a "Victory" or "Defeat"
-// title and a Retry button that starts the battle over.
+// title and a Retry button that starts the battle over. With stages, a win can
+// also show a Next button that goes on to the next stage.
 //
 // HOW TO USE IT
 // Build a panel in your Canvas (a title Text and a Button inside it), add this
@@ -24,12 +25,17 @@ public class EndScreen : MonoBehaviour
     // before trying again. Leave it empty if you don't want one.
     public Button loadoutButton;
 
+    // Optional: a "다음 전투" button that goes on to the next stage. It only
+    // appears after a WIN when Battle System has another stage left.
+    public Button nextButton;
+
     // The name of the Loadout scene. It must be in File > Build Profiles > Scene List.
     public string loadoutSceneName = "LoadoutScene";
 
     // What the title says. Change these in the Inspector.
     public string victoryText = "승리!";
     public string defeatText = "패배...";
+    public string allClearText = "모든 스테이지 클리어!";
 
     // Awake() runs once, the first time this object becomes active.
     void Awake()
@@ -41,16 +47,33 @@ public class EndScreen : MonoBehaviour
         // Run OpenLoadout() whenever the loadout button is clicked (if there is one).
         if (loadoutButton != null)
             loadoutButton.onClick.AddListener(OpenLoadout);
+
+        // Run NextStage() whenever the Next button is clicked (if there is one).
+        if (nextButton != null)
+            nextButton.onClick.AddListener(NextStage);
     }
 
     // Shows the panel with the right title.
-    public void Show(bool playerWon)
+    //   playerWon    = true for a win, false for a loss
+    //   hasNextStage = true if there is another stage to go on to
+    //   allCleared   = true if the LAST stage was just won
+    // (The "= false" parts are default values: callers may leave them out.)
+    public void Show(bool playerWon, bool hasNextStage = false, bool allCleared = false)
     {
         gameObject.SetActive(true);
 
         // "a ? b : c" means "if a then b, else c".
         if (titleText != null)
-            titleText.text = playerWon ? victoryText : defeatText;
+        {
+            if (allCleared)
+                titleText.text = allClearText;
+            else
+                titleText.text = playerWon ? victoryText : defeatText;
+        }
+
+        // The Next button only shows after a win with a stage still to go.
+        if (nextButton != null)
+            nextButton.gameObject.SetActive(playerWon && hasNextStage);
     }
 
     // Hides the panel.
@@ -63,6 +86,14 @@ public class EndScreen : MonoBehaviour
     void OpenLoadout()
     {
         SceneManager.LoadScene(loadoutSceneName);
+    }
+
+    // Moves on to the next stage and loads the battle again. Battle System reads
+    // the new stage number from StageMemory when the scene starts.
+    void NextStage()
+    {
+        StageMemory.Advance();
+        Restart();
     }
 
     // Restarts the battle by loading the current scene again.

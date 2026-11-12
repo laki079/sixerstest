@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using UnityEngine;
 
 // WHAT THIS FILE IS
 // A tiny memory that is shared between scenes. The Loadout scene saves what the
@@ -12,6 +13,16 @@ public static class LoadoutMemory
 	// Party slot number -> the effect chosen for each of that member's frames.
 	// saved[1][3] = the effect of the second party member's 4th frame.
 	private static Dictionary<int, List<CardEffect>> saved = new Dictionary<int, List<CardEffect>>();
+
+	// Empties the memory every time the game starts (each press of Play).
+	// Needed because this project has domain reload turned off in Enter Play
+	// Mode Options, so static values would otherwise survive into the next Play.
+	// (See StageMemory.ResetOnPlay for a longer explanation.)
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	static void ResetOnPlay()
+	{
+		saved.Clear();
+	}
 
 	// Remembers everyone's choices. "allChoices" has one list per party member.
 	public static void Save(List<List<CardEffect>> allChoices)

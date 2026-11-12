@@ -12,8 +12,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 089aa2be01f2dbf48a1fc6585c3f66f1, type: 3}
   m_Name: Healer
   m_EditorClassIdentifier: Assembly-CSharp::DeckPreset
-  cards: 0100000002000000040000000500000006000000i
+  cards: 
   specialCards:
   - number: 3
     effect: 1
-    amount: 3
+  - number: 3
+    effect: 1
+  - number: 3
+    effect: 1
+  - number: 3
+    effect: 1
+  - number: 3
+    effect: 1
+  - number: 3
+    effect: 1

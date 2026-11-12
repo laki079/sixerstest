@@ -65,6 +65,11 @@ public class BattleSystem : MonoBehaviour
     public List<GameObject> enemyPrefabs = new List<GameObject>();
     public List<BattleSlot> enemySlots = new List<BattleSlot>();
 
+    // Optional: the stages, in order. Each is an Enemy Setup asset (see
+    // EnemySetup.cs). If this list has any setups, they are used INSTEAD of the
+    // Enemy Prefabs list above: stage 1 first, then the next one after each win.
+    public List<EnemySetup> stages = new List<EnemySetup>();
+
     // ---------- SHARED UI ----------
     [Header("Shared UI")]
     public HandDisplay handDisplay; // shows the card buttons
@@ -228,16 +233,22 @@ public class BattleSystem : MonoBehaviour
     //   party    = the list we fill with the spawned units
     //   huds     = the list we fill with the matching HUDs
     //   sideName = "Player" or "Enemy", only used in warning messages
+    //   onSpawned = OPTIONAL: a function to run on each new unit, BEFORE its HUD is
+    //               filled in. It is given the prefab's position in the list.
+    //               ("= null" makes this input optional: callers can leave it out.)
     void SpawnSide(List<GameObject> prefabs, List<BattleSlot> slots,
-        List<Unit> party, List<BattleHUD> huds, string sideName)
+        List<Unit> party, List<BattleHUD> huds, string sideName,
+        System.Action<int, Unit> onSpawned = null)
     {
         party.Clear();
         huds.Clear();
 
         int slotIndex = 0; // which slot we are about to fill
 
-        foreach (GameObject prefab in prefabs)
+        for (int prefabIndex = 0; prefabIndex < prefabs.Count; prefabIndex++)
         {
+            GameObject prefab = prefabs[prefabIndex];
+
             // Skip empty entries in the list.
             if (prefab == null)
                 continue;
@@ -271,6 +282,11 @@ public class BattleSystem : MonoBehaviour
                 continue;
             }
 
+            // Let the caller change the unit first (for example give it a
+            // different deck), so the HUD shows the final values.
+            if (onSpawned != null)
+                onSpawned(prefabIndex, unit);
+
             // Make sure the HUD is visible (it may have been hidden), then fill it.
             slot.hud.gameObject.SetActive(true);
             slot.hud.SetHUD(unit);
@@ -297,7 +313,24 @@ public class BattleSystem : MonoBehaviour
         List<GameObject> partyPrefabs = (partyData != null) ? partyData.memberPrefabs : playerPrefabs;
 
         SpawnSide(partyPrefabs, playerSlots, playerParty, playerHUDs, "Player");
-        SpawnSide(enemyPrefabs, enemySlots, enemyParty, enemyHUDs, "Enemy");
+
+        // Enemies: from the current stage's Enemy Setup if there are stages,
+        // otherwise from the Enemy Prefabs list.
+        EnemySetup setup = CurrentSetup();
+
+        if (setup != null)
+        {
+            // Pull the prefabs out of the setup's entries, in order.
+            List<GameObject> setupPrefabs = setup.enemies.Select(e => e.prefab).ToList();
+
+            // After each enemy spawns, apply that entry's optional deck and behavior.
+            SpawnSide(setupPrefabs, enemySlots, enemyParty, enemyHUDs, "Enemy",
+                (index, unit) => ApplySetupEntry(setup.enemies[index], unit));
+        }
+        else
+        {
+            SpawnSide(enemyPrefabs, enemySlots, enemyParty, enemyHUDs, "Enemy");
+        }
 
         // A battle needs at least one fighter on each side.
         if (playerParty.Count == 0 || enemyParty.Count == 0)
@@ -319,6 +352,10 @@ public class BattleSystem : MonoBehaviour
         string introText = enemyNames.Count == 1
             ? "야생의 " + enemyNames[0] + "이(가) 나타났다..."
             : "적들이 나타났다: " + string.Join(", ", enemyNames) + "!";
+
+        // With stages, say which stage this is first, like "스테이지 2 / 3: 숲의 입구".
+        if (setup != null)
+            AddLog("(스테이지 " + (CurrentStageIndex() + 1) + " / " + stages.Count + ": " + setup.setupName + ")");
 
         dialogueText.text = introText;
         AddLog(introText);
@@ -1079,6 +1116,50 @@ public class BattleSystem : MonoBehaviour
         yield return new WaitForSeconds(1.5f);
 
         if (endScreen != null)
-            endScreen.Show(playerWon);
+        {
+            // Is there another stage after this one? (Never true without stages.)
+            bool hasNextStage = stages.Count > 0 && CurrentStageIndex() < stages.Count - 1;
+
+            // Won the LAST stage = every stage is cleared.
+            bool allCleared = playerWon && stages.Count > 0 && !hasNextStage;
+
+            endScreen.Show(playerWon, hasNextStage, allCleared);
+        }
+    }
+
+    // ---------- STAGES ----------
+
+    // Which stage we are on, kept inside the Stages list. (Mathf.Clamp keeps a
+    // number between a minimum and a maximum, in case the list got shorter.)
+    int CurrentStageIndex()
+    {
+        return Mathf.Clamp(StageMemory.CurrentStage, 0, Mathf.Max(0, stages.Count - 1));
+    }
+
+    // The Enemy Setup for the current stage, or null if there are no stages
+    // (or that entry in the list is empty).
+    EnemySetup CurrentSetup()
+    {
+        if (stages.Count == 0)
+            return null;
+
+        return stages[CurrentStageIndex()];
+    }
+
+    // Gives a freshly spawned enemy the deck and behavior its setup entry asks
+    // for. Empty fields leave the prefab's own settings alone.
+    void ApplySetupEntry(EnemySetupEntry entry, Unit unit)
+    {
+        if (entry.deckPreset != null)
+        {
+            unit.deckPreset = entry.deckPreset;
+
+            // The hand was already built from the prefab's deck when the unit
+            // spawned (in Unit.Awake), so build it again from the new deck.
+            unit.ResetHand();
+        }
+
+        if (entry.enemyBehavior != null)
+            unit.enemyBehavior = entry.enemyBehavior;
     }
 }

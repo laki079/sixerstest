@@ -62,7 +62,11 @@ The developer is learning Unity and C# while building it, so this file also reco
 - `HandDisplay`, `CardView`, `TargetArrow`, `PointerInput` - the fanned hand, hover/click/drag play,
   and the curved target arrow.
 - `BattleAnimator` - code-made animations: attack lunge, heal, shield, clash, death.
-- `EndScreen` - victory/defeat panel with Retry and an optional "change loadout" button.
+- `EndScreen` - victory/defeat panel with Retry, an optional "change loadout" button, and an optional
+  "다음 전투" (next stage) button shown after a win when another stage is left.
+- `EnemySetup` (ScriptableObject) - one stage's enemies: per entry a prefab plus optional Deck Preset and
+  Enemy Behavior overrides. `BattleSystem.stages` lists them in order (used instead of `enemyPrefabs`).
+- `StageMemory` - static current stage number; kept through Retry/Loadout, forgotten when the game stops.
 
 ## Gotchas learned the hard way
 - Read the mouse ONLY through `PointerInput`. It works with the old Input Manager and the new Input
@@ -78,6 +82,9 @@ The developer is learning Unity and C# while building it, so this file also reco
   update them. Tell me which numbers to type.
 - Party order matters: `LoadoutMemory` saves by position (member 1, 2, 3), matching `PartyData` order.
 - `LoadScene` by name only works for scenes in the Build Profiles list.
+- Enter Play Mode Options are ON with domain reload OFF, so `static` values survive between Play
+  sessions in the Editor. Every static memory (`LoadoutMemory`, `StageMemory`) must reset itself in a
+  `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]` method.
 
 ## Ideas not built yet (ask me before starting any)
 - Card reveal before attacks play out (style not chosen: all at once, each before its attack, or all with order shown).
