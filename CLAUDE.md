@@ -20,8 +20,12 @@ The developer is learning Unity and C# while building it, so this file also reco
 - Unity 6000.6.0f1 (see `ProjectSettings/ProjectVersion.txt`). 2D, Universal 2D template, legacy `UnityEngine.UI`
   (`Text`, `Image`, `Button`). NOT TextMeshPro.
 - Moving to the 6000.3 LTS line was discussed and postponed. Unity does not support downgrading in place.
-- Scripts live in `Assets/asset sample/scripts/`. Battle scene is `SampleScene`; the loadout scene is
-  `LoadoutScene`. Both must be in File > Build Profiles > Scene List (Loadout first).
+- Scripts live in `Assets/asset sample/scripts/`, in subfolders: `Battlefunctions/` (BattleSystem,
+  BattleHUD, BattleAnimator, EndScreen, LoadoutScene, LoadoutMemory), `Card/` (Card, CardView, Deck,
+  DeckPreset, HandDisplay, PointerInput, TargetArrow) and `playerenemy/` (Unit, EnemyBehavior,
+  EnemySetup, PartyData, StageMemory) and `Map/` (MapData, MapScreen, RunMemory). Scenes: `MapScene`
+  (where the game starts), `SampleScene` (battle), `LoadoutScene`. All must be in File > Build Profiles >
+  Scene List, with MapScene first.
 - Game resolution is locked to 16:9 (reference 1920x1080). Fullscreen letterboxing is postponed.
 - `Deck.cs` is a leftover from an early attempt. Check it before relying on it.
 
@@ -43,7 +47,15 @@ The developer is learning Unity and C# while building it, so this file also reco
 - Party members pick CARD FIRST, then a target (click or drag): enemies for Attack, allies (including
   self) for Heal/Shield. Enemies choose after the party has committed: card first, then a target.
 - Before a fight the player sets each frame's effect on the Loadout scene. Choices persist through
-  scene changes and Retry via `LoadoutMemory` (in memory only, forgotten when the game stops).
+  scene changes via `LoadoutMemory` (in memory only, forgotten when the game stops).
+- MAP (the main game flow): the game starts on `MapScene`. A hand-made `MapData` asset holds nodes in
+  rows (row 0 at the bottom). At the start any row-0 node can be entered; after that only the current
+  node's `nextNodes`. Node types: `Battle` (fights its Enemy Setup; a win returns to the map) and `Empty`
+  (placeholder, nothing happens yet; lore rooms and card upgrades will come). A battle node with no
+  next nodes is the boss: winning it clears the run. Defeat or Retry = ALL progress lost, back to the
+  start of the map (like stopping and pressing Play). `RunMemory` holds the run.
+- Stages (older, fallback when a battle is NOT started from the map, e.g. Play in SampleScene to test):
+  `BattleSystem.stages` are fought in order; a win offers "다음 전투".
 - Enemies have no loadout. Their frames come from their Deck Preset.
 
 ## Scripts
@@ -66,7 +78,12 @@ The developer is learning Unity and C# while building it, so this file also reco
   "다음 전투" (next stage) button shown after a win when another stage is left.
 - `EnemySetup` (ScriptableObject) - one stage's enemies: per entry a prefab plus optional Deck Preset and
   Enemy Behavior overrides. `BattleSystem.stages` lists them in order (used instead of `enemyPrefabs`).
-- `StageMemory` - static current stage number; kept through Retry/Loadout, forgotten when the game stops.
+- `StageMemory` - static current stage number for the Stages fallback.
+- `MapData` (ScriptableObject) - the hand-made map: `MapNodeType` (Battle, Empty; add new types at the
+  END), `MapNode` (type, enemySetup, row, column, nextNodes by list index).
+- `MapScreen` - the Map scene UI (built by code like LoadoutScene): nodes, lines, clicking.
+- `RunMemory` - static run state: current node, visited nodes, the battle to start (`BattleSetup`,
+  `BattleIsFinal`, `InMapBattle`). EndScreen's "지도로" button returns to the map.
 
 ## Gotchas learned the hard way
 - Read the mouse ONLY through `PointerInput`. It works with the old Input Manager and the new Input
@@ -85,6 +102,11 @@ The developer is learning Unity and C# while building it, so this file also reco
 - Enter Play Mode Options are ON with domain reload OFF, so `static` values survive between Play
   sessions in the Editor. Every static memory (`LoadoutMemory`, `StageMemory`) must reset itself in a
   `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]` method.
+
+## Map: agreed next steps (in this order)
+- Step 2: party HP carries over between map battles; members knocked out in a won battle come back with 1 HP.
+- Step 3: a Loadout node type; the loadout can ONLY be changed at Loadout nodes on the map.
+- Later: lore room and card upgrade node types (they will replace or join `Empty`).
 
 ## Ideas not built yet (ask me before starting any)
 - Card reveal before attacks play out (style not chosen: all at once, each before its attack, or all with order shown).

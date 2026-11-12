@@ -4,7 +4,8 @@ using UnityEngine;
 // WHAT THIS FILE IS
 // A tiny memory that is shared between scenes. The Loadout scene saves what the
 // player chose into it, and the Battle scene reads it back out when the fight
-// begins. It also survives a Retry, so the loadout is kept from fight to fight.
+// begins. It is kept through the next stage and the end screen's Loadout button,
+// but Retry clears it (Retry starts the whole game over).
 //
 // "static" means there is exactly ONE of these, shared by the whole game, and it
 // is NOT lost when a scene loads. It is forgotten when you stop the game.
@@ -20,6 +21,13 @@ public static class LoadoutMemory
 	// (See StageMemory.ResetOnPlay for a longer explanation.)
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
 	static void ResetOnPlay()
+	{
+		Clear();
+	}
+
+	// Forgets every choice, so the Loadout scene starts from the Deck Presets
+	// again. Used when the game starts and by the end screen's Retry.
+	public static void Clear()
 	{
 		saved.Clear();
 	}

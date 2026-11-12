@@ -354,7 +354,10 @@ public class BattleSystem : MonoBehaviour
             : "적들이 나타났다: " + string.Join(", ", enemyNames) + "!";
 
         // With stages, say which stage this is first, like "스테이지 2 / 3: 숲의 입구".
-        if (setup != null)
+        // From the map: just the fight's name. From the Stages list: its number too.
+        if (RunMemory.InMapBattle)
+            AddLog("(" + setup.setupName + ")");
+        else if (setup != null)
             AddLog("(스테이지 " + (CurrentStageIndex() + 1) + " / " + stages.Count + ": " + setup.setupName + ")");
 
         dialogueText.text = introText;
@@ -1123,6 +1126,14 @@ public class BattleSystem : MonoBehaviour
             // Won the LAST stage = every stage is cleared.
             bool allCleared = playerWon && stages.Count > 0 && !hasNextStage;
 
+            // A battle from the map: the map decides what comes next, and only
+            // winning its last (boss) fight clears the run.
+            if (RunMemory.InMapBattle)
+            {
+                hasNextStage = false;
+                allCleared = playerWon && RunMemory.BattleIsFinal;
+            }
+
             endScreen.Show(playerWon, hasNextStage, allCleared);
         }
     }
@@ -1140,6 +1151,10 @@ public class BattleSystem : MonoBehaviour
     // (or that entry in the list is empty).
     EnemySetup CurrentSetup()
     {
+        // A fight picked on the map always wins over the Stages list.
+        if (RunMemory.InMapBattle)
+            return RunMemory.BattleSetup;
+
         if (stages.Count == 0)
             return null;
 
