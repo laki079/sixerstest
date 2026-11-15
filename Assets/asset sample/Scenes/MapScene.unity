@@ -367,8 +367,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 424f6b769a0921648a23f01d7071927e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MapScreen
-  map: {fileID: 0}
-  font: {fileID: 0}
+  map: {fileID: 11400000, guid: 8083328f05752be409abdf8a4d4c3745, type: 2}
+  font: {fileID: 12800000, guid: 37f6834cc5403af41a9d02869b5d31f2, type: 3}
   battleSceneName: SampleScene
   chooseText: "\uAC08 \uACF3\uC744 \uC120\uD0DD\uD558\uC138\uC694"
   emptyRoomText: "\uC544\uBB34\uAC83\uB3C4 \uC5C6\uB294 \uBC29\uC774\uB2E4."
@@ -376,7 +376,7 @@ MonoBehaviour:
   battleLabel: "\uC804\uD22C"
   bossLabel: "\uBCF4\uC2A4"
   emptyLabel: "\uBE48 \uBC29"
-  nodeSprite: {fileID: 0}
+  nodeSprite: {fileID: -2413806693520163455, guid: 94964e68d6aeb264c8fb77737fd0f247, type: 3}
   nodeSize: 90
   lineThickness: 6
   fontSize: 30

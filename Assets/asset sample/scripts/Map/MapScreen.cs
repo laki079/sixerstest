@@ -91,6 +91,11 @@ public class MapScreen : MonoBehaviour
 
 		canvasRect = (RectTransform)canvas.rootCanvas.transform;
 
+		if (font == null)
+			Debug.LogWarning("MapScreen: no Font assigned. Unity's built-in font has no Korean letters, so the text will be blank.");
+
+		CheckMap();
+
 		message = IsAtEnd() ? mapEndText : chooseText;
 		Refresh();
 	}
@@ -124,6 +129,38 @@ public class MapScreen : MonoBehaviour
 		}
 
 		return result;
+	}
+
+	// Looks for mistakes in the Map asset and explains them in the Console.
+	// It only warns: the map is still drawn.
+	void CheckMap()
+	{
+		bool anyStart = false;
+
+		for (int i = 0; i < map.nodes.Count; i++)
+		{
+			MapNode node = map.nodes[i];
+
+			if (node.row == 0)
+				anyStart = true;
+
+			if (node.type == MapNodeType.Battle && node.enemySetup == null)
+				Debug.LogWarning("Map: node " + i + " is a Battle node with no Enemy Setup.");
+
+			foreach (int next in node.nextNodes)
+			{
+				if (!map.IsValidIndex(next))
+					Debug.LogWarning("Map: node " + i + " lists Next Node " + next + ", but there is no node " + next + ".");
+				else if (next == i)
+					Debug.LogWarning("Map: node " + i + " lists ITSELF as a Next Node. Use the element numbers of the nodes it should lead to.");
+				else if (map.nodes[next].row <= node.row)
+					Debug.LogWarning("Map: node " + i + " (row " + node.row + ") leads to node " + next +
+						" (row " + map.nodes[next].row + "). Next Nodes should be in a HIGHER row.");
+			}
+		}
+
+		if (!anyStart)
+			Debug.LogWarning("Map: no node is in row 0, so there is nowhere to start.");
 	}
 
 	// True if the player stands on a node that leads nowhere.

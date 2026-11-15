@@ -16,22 +16,22 @@ MonoBehaviour:
   columns: 3
   nodes:
   - type: 0
-    enemySetup: {fileID: 0}
+    enemySetup: {fileID: 11400000, guid: 3c28891334bc84a4aaf096c10eb01060, type: 2}
     row: 0
-    column: 0
-    nextNodes: 
+    column: 1
+    nextNodes: 0100000002000000i
+  - type: 1
+    enemySetup: {fileID: 0}
+    row: 1
+    column: 2
+    nextNodes: 03000000i
   - type: 0
-    enemySetup: {fileID: 0}
-    row: 0
+    enemySetup: {fileID: 11400000, guid: 2810cef820a0d8b4196cc4af76dec665, type: 2}
+    row: 1
     column: 0
-    nextNodes: 
+    nextNodes: 03000000i
   - type: 0
-    enemySetup: {fileID: 0}
-    row: 0
-    column: 0
-    nextNodes: 
-  - type: 0
-    enemySetup: {fileID: 0}
-    row: 0
-    column: 0
+    enemySetup: {fileID: 11400000, guid: 210cc290ac3f7bb4f966af81da5c539a, type: 2}
+    row: 2
+    column: 1
     nextNodes: 

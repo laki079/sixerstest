@@ -3596,8 +3596,11 @@ MonoBehaviour:
   titleText: {fileID: 656782778}
   retryButton: {fileID: 561775139}
   loadoutButton: {fileID: 122322644}
-  nextButton: {fileID: 384427365}
+  nextButton: {fileID: 0}
+  mapButton: {fileID: 384427365}
   loadoutSceneName: LoadoutScene
+  mapSceneName: MapScene
+  restartSceneName: MapScene
   victoryText: "\uC2B9\uB9AC!"
   defeatText: "\uD328\uBC30..."
   allClearText: "\uBAA8\uB4E0 \uC2A4\uD14C\uC774\uC9C0 \uD074\uB9AC\uC5B4!"
@@ -7058,7 +7061,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "\uB2E4\uC74C \uC2A4\uD14C\uC774\uC9C0"
+  m_Text: "\uC9C0\uB3C4"
 --- !u!222 &1667240217
 CanvasRenderer:
   m_ObjectHideFlags: 0
