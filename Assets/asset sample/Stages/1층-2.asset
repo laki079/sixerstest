@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9cf364070f939154fb78db7852023cb5, type: 3}
+  m_Name: "1\uCE35-2"
+  m_EditorClassIdentifier: Assembly-CSharp::EnemySetup
+  setupName: "1\uCE35-2"
+  enemies:
+  - prefab: {fileID: 5046871492963100558, guid: 302bdc8dead690247957754e115acde3, type: 3}
+    deckPreset: {fileID: 11400000, guid: eb43e15537afe064c9356404bb72fe36, type: 2}
+    enemyBehavior: {fileID: 11400000, guid: 124213ab4d0d8644d834778775f8b68e, type: 2}
+  - prefab: {fileID: 5046871492963100558, guid: 302bdc8dead690247957754e115acde3, type: 3}
+    deckPreset: {fileID: 11400000, guid: 42af8c75ce8b892428461429a9635bf7, type: 2}
+    enemyBehavior: {fileID: 11400000, guid: 124213ab4d0d8644d834778775f8b68e, type: 2}
+  - prefab: {fileID: 5046871492963100558, guid: 302bdc8dead690247957754e115acde3, type: 3}
+    deckPreset: {fileID: 11400000, guid: 42af8c75ce8b892428461429a9635bf7, type: 2}
+    enemyBehavior: {fileID: 11400000, guid: 124213ab4d0d8644d834778775f8b68e, type: 2}
+  rewards:
+  - {fileID: 11400000, guid: f42f5c99554d0714bb1a10723fc08a4f, type: 2}
+  - {fileID: 11400000, guid: f54fa8b5a34b21c4d9925bc4daa0772e, type: 2}
+  - {fileID: 11400000, guid: f84c867edb8be3b439daf37d023290d7, type: 2}

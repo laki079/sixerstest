@@ -8,8 +8,10 @@ using UnityEngine.UI;
 // The whole logic of the Loadout SCENE: the screen where the player decides what
 // goes inside each card frame before a fight. Every party member gets a column
 // listing their frames (1, 2, 3...). Clicking a frame cycles its effect: empty
-// (attack), heal, shield, then back to empty. Press the start button and the
-// Battle scene loads.
+// (attack), heal, shield, then back to empty. In the real game this scene is
+// opened from a Loadout node on the map, and its button ("지도로") saves the
+// cards and returns to the map. Opened any other way (for testing), the
+// button ("전투 시작") loads the Battle scene.
 //
 // A frame's number (its speed and strength) never changes here. Only the effect
 // inside it does.
@@ -39,10 +41,15 @@ public class LoadoutScene : MonoBehaviour
 	// It must be in File > Build Profiles > Scene List.
 	public string battleSceneName = "SampleScene";
 
+	// The Map scene. When this scene was opened from a Loadout node on the map,
+	// the button saves the cards and goes back there instead of starting a battle.
+	public string mapSceneName = "MapScene";
+
 	[Header("Text")]
 	public string titleText = "카드 효과 설정";
 	public string hintText = "카드 틀을 클릭하면 효과가 바뀝니다 (빈 틀은 공격)";
 	public string startText = "전투 시작";
+	public string backToMapText = "지도로";
 
 	[Header("Look")]
 	public Vector2 frameSize = new Vector2(240f, 60f);
@@ -237,13 +244,22 @@ public class LoadoutScene : MonoBehaviour
 		CreateStartButton(background.transform);
 	}
 
-	// Locks the choices in and loads the Battle scene.
+	// Locks the choices in, then goes back to the map (when opened from a
+	// Loadout node) or loads the Battle scene (otherwise, e.g. when testing).
 	void OnStartClicked()
 	{
 		// Save them where the Battle scene can find them.
 		LoadoutMemory.Save(choices);
 
-		SceneManager.LoadScene(battleSceneName);
+		if (RunMemory.AtLoadoutNode)
+		{
+			RunMemory.CloseLoadout();
+			SceneManager.LoadScene(mapSceneName);
+		}
+		else
+		{
+			SceneManager.LoadScene(battleSceneName);
+		}
 	}
 
 	// Makes a RectTransform fill its whole parent.
@@ -320,7 +336,10 @@ public class LoadoutScene : MonoBehaviour
 		button.targetGraphic = image;
 		button.onClick.AddListener(OnStartClicked);
 
-		Text label = CreateText(go.transform, "Label", startText, fontSize + 6,
+		// The button's words depend on where it leads.
+		string buttonText = RunMemory.AtLoadoutNode ? backToMapText : startText;
+
+		Text label = CreateText(go.transform, "Label", buttonText, fontSize + 6,
 			Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
 		label.color = new Color(0.1f, 0.15f, 0.1f);
 	}

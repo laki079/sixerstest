@@ -10,6 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 089aa2be01f2dbf48a1fc6585c3f66f1, type: 3}
-  m_Name: threesix
+  m_Name: Powerful
   m_EditorClassIdentifier: Assembly-CSharp::DeckPreset
-  cards: 040000000400000004000000040000000400000004000000i
+  cards: 060000000600000006000000060000000600000006000000i
+  specialCards: []

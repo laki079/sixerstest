@@ -45,6 +45,9 @@ public class BattleHUD : MonoBehaviour
     public string damageUpTagColor = "#FF9933";
     public string damageDownTagColor = "#B27FFF";
 
+    // How big the artifact icons after the name are (party members only).
+    public float artifactIconSize = 28f;
+
     // Color the panel stays once this unit has been knocked out (grey).
     public Color defeatedColor = new Color(0.5f, 0.5f, 0.5f);
 
@@ -69,6 +72,10 @@ public class BattleHUD : MonoBehaviour
     // The unit's plain name, so the Damage Up / Down tags can be added and
     // removed without losing it.
     private string baseName;
+
+    // The artifact icons shown after the name, so they can be moved when the
+    // name text changes (for example when a "강화2" tag is added).
+    private List<ArtifactIcon> artifactIcons = new List<ArtifactIcon>();
 
     // Awake() runs once when the HUD first loads.
     void Awake()
@@ -135,6 +142,55 @@ public class BattleHUD : MonoBehaviour
         SetPanelColor(isOn ? (isUp ? damageUpColor : damageDownColor) : normalColor);
     }
 
+    // Shows a party member's artifacts as small icons right after their name
+    // (hover one to read it). Called by BattleSystem; an empty list removes them.
+    public void SetArtifacts(List<Artifact> artifacts)
+    {
+        // Remove the old icons.
+        foreach (ArtifactIcon icon in artifactIcons)
+        {
+            if (icon != null)
+                Destroy(icon.gameObject);
+        }
+        artifactIcons.Clear();
+
+        if (nameText == null)
+            return;
+
+        // The icons are children of the name text, so they move with it.
+        RectTransform nameRect = nameText.rectTransform;
+
+        foreach (Artifact artifact in artifacts)
+        {
+            ArtifactIcon icon = ArtifactIcon.Create(nameRect, artifact, baseName, nameText.font,
+                artifactIconSize, Vector2.zero);
+            artifactIcons.Add(icon);
+        }
+
+        PlaceArtifactIcons();
+    }
+
+    // Lines the artifact icons up just after the end of the name, centred on it.
+    // (This assumes the name text is left-aligned, as it is now.)
+    void PlaceArtifactIcons()
+    {
+        if (nameText == null)
+            return;
+
+        // preferredWidth = how wide the words really are (the box can be wider).
+        float x = nameText.preferredWidth + 8f;
+        float y = -(nameText.rectTransform.rect.height - artifactIconSize) / 2f;
+
+        foreach (ArtifactIcon icon in artifactIcons)
+        {
+            if (icon == null)
+                continue;
+
+            ((RectTransform)icon.transform).anchoredPosition = new Vector2(x, y);
+            x += artifactIconSize + 4f;
+        }
+    }
+
     // Shows how many rounds of Damage Up / Down are left, after the unit's name,
     // like "대충돌 강화2". 0 = not shown.
     // The <color=...> tags are "rich text": legacy Text can color part of a
@@ -153,6 +209,9 @@ public class BattleHUD : MonoBehaviour
             text += " <color=" + damageDownTagColor + ">약화" + downRounds + "</color>";
 
         nameText.text = text;
+
+        // The name got longer or shorter, so move the artifact icons to match.
+        PlaceArtifactIcons();
     }
 
     // Makes the panel clickable as an attack target (and tints it green).

@@ -50,7 +50,7 @@ MonoBehaviour:
   maxHP: 18
   currentHP: 18
   deckPreset: {fileID: 0}
-  startingDeck: 010000000200000003000000040000000500000006000000i
+  startingDeck: 010000000200000003000000040000000500000013000000i
   enemyBehavior: {fileID: 0}
 --- !u!1 &6450721039946225802
 GameObject:

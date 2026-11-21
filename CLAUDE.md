@@ -20,9 +20,19 @@ The developer is learning Unity and C# while building it, so this file also reco
 - Unity 6000.6.0f1 (see `ProjectSettings/ProjectVersion.txt`). 2D, Universal 2D template, legacy `UnityEngine.UI`
   (`Text`, `Image`, `Button`). NOT TextMeshPro.
 - Moving to the 6000.3 LTS line was discussed and postponed. Unity does not support downgrading in place.
-- Scripts live in `Assets/asset sample/scripts/`. Battle scene is `SampleScene`; the loadout scene is
-  `LoadoutScene`. Both must be in File > Build Profiles > Scene List (Loadout first).
+- Scripts live in `Assets/asset sample/scripts/`, in subfolders: `Battlefunctions/` (BattleSystem,
+  BattleHUD, BattleAnimator, EndScreen, LoadoutScene, LoadoutMemory), `Card/` (Card, CardView, Deck,
+  DeckPreset, HandDisplay, PointerInput, TargetArrow) and `playerenemy/` (Unit, EnemyBehavior,
+  EnemySetup, PartyData, StageMemory) and `Map/` (MapData, MapScreen, RunMemory). Scenes: `MapScene`
+  (where the game starts), `SampleScene` (battle), `LoadoutScene`. All must be in File > Build Profiles >
+  Scene List, with MapScene first.
 - Game resolution is locked to 16:9 (reference 1920x1080). Fullscreen letterboxing is postponed.
+- The project's Korean font is `Assets/asset sample/Fonts/NanumSquareRoundB.ttf` (Nanum, SIL OFL).
+  `Orange kid.ttf` has no Korean.
+- Content folders in `Assets/asset sample/`: `Decks/`, `EnemyBehavior/`, `Stages/` (Enemy Setups),
+  `Articacts/` (artifact assets + icons; the folder name is spelled that way), `NewMap.asset`, `MyParty.asset`.
+- SampleScene's Battle System has NO Enemy Prefabs and NO Stages, so battles only work when started
+  from the map (pressing Play in SampleScene alone stops with "need at least one player and one enemy").
 - `Deck.cs` is a leftover from an early attempt. Check it before relying on it.
 
 ## Game rules (the source of truth)
@@ -43,7 +53,20 @@ The developer is learning Unity and C# while building it, so this file also reco
 - Party members pick CARD FIRST, then a target (click or drag): enemies for Attack, allies (including
   self) for Heal/Shield. Enemies choose after the party has committed: card first, then a target.
 - Before a fight the player sets each frame's effect on the Loadout scene. Choices persist through
-  scene changes and Retry via `LoadoutMemory` (in memory only, forgotten when the game stops).
+  scene changes via `LoadoutMemory` (in memory only, forgotten when the game stops).
+- MAP (the main game flow): the game starts on `MapScene`. A hand-made `MapData` asset holds nodes in
+  rows (row 0 at the bottom). At the start any row-0 node can be entered; after that only the current
+  node's `nextNodes`. Node types: `Battle` (fights its Enemy Setup; a win returns to the map), `Empty`
+  (placeholder, nothing happens yet; lore rooms and card upgrades will come) and `Loadout` (정비: opens
+  the Loadout scene, whose button then says "지도로" and returns to the map). On the map, the loadout can
+  ONLY be changed at Loadout nodes. A battle node with no
+  next nodes is the boss: winning it clears the run. Defeat or Retry = ALL progress lost, back to the
+  start of the map (like stopping and pressing Play). `RunMemory` holds the run.
+- Party HP carries over between map battles (saved by party position on a WIN, put back when the next
+  map battle starts). A member knocked out in a won battle comes back with 1 HP. Battles NOT started
+  from the map always start at full HP.
+- Stages (older, fallback when a battle is NOT started from the map, e.g. Play in SampleScene to test):
+  `BattleSystem.stages` are fought in order; a win offers "다음 전투".
 - Enemies have no loadout. Their frames come from their Deck Preset.
 
 ## Scripts
@@ -62,7 +85,18 @@ The developer is learning Unity and C# while building it, so this file also reco
 - `HandDisplay`, `CardView`, `TargetArrow`, `PointerInput` - the fanned hand, hover/click/drag play,
   and the curved target arrow.
 - `BattleAnimator` - code-made animations: attack lunge, heal, shield, clash, death.
-- `EndScreen` - victory/defeat panel with Retry and an optional "change loadout" button.
+- `EndScreen` - victory/defeat panel with Retry, an optional "change loadout" button, and an optional
+  "다음 전투" (next stage) button shown after a win when another stage is left.
+- `EnemySetup` (ScriptableObject) - one stage's enemies: per entry a prefab plus optional Deck Preset and
+  Enemy Behavior overrides. `BattleSystem.stages` lists them in order (used instead of `enemyPrefabs`).
+- `StageMemory` - static current stage number for the Stages fallback.
+- `MapData` (ScriptableObject) - the hand-made map: `MapNodeType` (Battle, Empty, Loadout; add new types
+  at the END), `MapNode` (type, enemySetup, row, column, nextNodes by list index).
+- `MapScreen` - the Map scene UI (built by code like LoadoutScene): nodes, lines, clicking, and the
+  party's HP in the top-left (needs `partyData`; reads names/max HP from the prefabs, HP from RunMemory).
+- `RunMemory` - static run state: current node, visited nodes, the battle to start (`BattleSetup`,
+  `BattleIsFinal`, `InMapBattle`), party HP (`SavePartyHP`, `ApplyPartyHP`), and `AtLoadoutNode`
+  (Loadout scene opened from the map). EndScreen's "지도로" button returns to the map.
 
 ## Gotchas learned the hard way
 - Read the mouse ONLY through `PointerInput`. It works with the old Input Manager and the new Input
@@ -78,11 +112,36 @@ The developer is learning Unity and C# while building it, so this file also reco
   update them. Tell me which numbers to type.
 - Party order matters: `LoadoutMemory` saves by position (member 1, 2, 3), matching `PartyData` order.
 - `LoadScene` by name only works for scenes in the Build Profiles list.
+- Enter Play Mode Options are ON with domain reload OFF, so `static` values survive between Play
+  sessions in the Editor. Every static memory (`LoadoutMemory`, `StageMemory`) must reset itself in a
+  `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]` method.
+
+## Artifacts (agreed design)
+- Passive items, each held by ONE party member, kept for the run, lost on defeat/Retry (`RunMemory`).
+  They keep working while the holder is knocked out. Only map battles use them.
+- Built to grow: `Artifact` (abstract ScriptableObject in `scripts/Artifacts/`) has "moment" methods
+  (`MaxHPBonus`, `OnBattleStart`, `IgnoresClash`, `OnBattleWon`, `ModifyCardStrength`); each kind is one subclass script with
+  its own Create menu entry (Battle > Artifact > ...). A new kind = a new script; add a moment to
+  `Artifact` only if no existing one fits. Kinds so far: HealAfterWin, MaxHP, NoEnemyWhiff, CardStrength (whose cards: Holder/Allies/Enemies; numbers: All/Even/Odd; amount +/-). CardStrength changes only a card's STRENGTH (`BattleSystem.CardStrength`, every holder's artifacts are asked, min 0); speed and the clash check keep the printed number.
+- After a won map battle: knocked-out members get up with 1 HP, THEN `OnBattleWon` runs, THEN HP is saved.
+- Steps: 1 (DONE) system + 3 kinds. 2 (DONE): `RewardScreen` (code-built panel, in the battle scene)
+  after a won map battle, before the end screen: up to 3 random from `EnemySetup.rewards` (not already
+  owned), pick 1, choose which member gets it (뒤로 to go back), or 건너뛰기. The boss gives no reward.
+  3 (DONE): `ArtifactIcon` (icon, or gold square with the name's first letter; hover shows
+  `ArtifactTooltip` with name, holder, description) shown ONLY on the map (after each member's HP line)
+  and in battle right after each party member's NAME on their HUD (`BattleHUD.SetArtifacts`; icons are
+  children of the name Text and move when 강화/약화 tags change it; assumes a left-aligned name).
+  Hover uses EventSystem pointer events, not `PointerInput`.
+
+## Map: agreed next steps (in this order)
+- Step 2 (DONE): party HP carries over; knocked-out members come back with 1 HP.
+- Step 3 (DONE): a Loadout node type; the loadout can ONLY be changed at Loadout nodes on the map.
+- Later: lore room and card upgrade node types (they will replace or join `Empty`).
 
 ## Ideas not built yet (ask me before starting any)
 - Card reveal before attacks play out (style not chosen: all at once, each before its attack, or all with order shown).
 - Show enemy intent. Make enemy behaviors understand effects (heal when hurt, shield the weakest).
-- Floating damage numbers; a "was defeated" log line.
+- Floating damage numbers.
 - Locked special frames the player can't change in the loadout; limits on how many effects per deck.
 - Keyboard shortcuts for the hand; fullscreen letterboxing.
 - Regenerate the Korean-commented scripts at the end of the project.

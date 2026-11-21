@@ -65,6 +65,11 @@ public class BattleSystem : MonoBehaviour
     public List<GameObject> enemyPrefabs = new List<GameObject>();
     public List<BattleSlot> enemySlots = new List<BattleSlot>();
 
+    // Optional: the stages, in order. Each is an Enemy Setup asset (see
+    // EnemySetup.cs). If this list has any setups, they are used INSTEAD of the
+    // Enemy Prefabs list above: stage 1 first, then the next one after each win.
+    public List<EnemySetup> stages = new List<EnemySetup>();
+
     // ---------- SHARED UI ----------
     [Header("Shared UI")]
     public HandDisplay handDisplay; // shows the card buttons
@@ -76,6 +81,10 @@ public class BattleSystem : MonoBehaviour
     // Optional: the panel shown when the battle ends, with a Retry button.
     // Leave empty to skip it.
     public EndScreen endScreen;
+
+    // Optional: the panel that offers an artifact after winning a map battle.
+    // Leave empty for no rewards.
+    public RewardScreen rewardScreen;
 
     // Optional: the party shared with the Loadout scene (see PartyData). If you
     // assign one, its members are used INSTEAD of the Player Prefabs list above.
@@ -165,6 +174,81 @@ public class BattleSystem : MonoBehaviour
         return enemyParty.Where(u => !u.IsDead()).ToList();
     }
 
+    // ---------- FOR ARTIFACTS ----------
+    // "public" so artifact scripts can use them (see Artifact.cs).
+
+    // Writes one line to the battle log.
+    public void AddLogLine(string message)
+    {
+        AddLog(message);
+    }
+
+    // Updates a unit's HP and shield on its HUD (after an artifact changed them).
+    public void RefreshHUD(Unit unit)
+    {
+        BattleHUD hud = GetHUDFor(unit);
+        if (hud != null)
+        {
+            hud.SetHP(unit.currentHP);
+            hud.SetShield(unit.Shield);
+        }
+    }
+
+    // Shows each party member's artifact icons right after their name on their
+    // HUD panel (see BattleHUD.SetArtifacts).
+    void ShowArtifactsOnHUDs()
+    {
+        for (int i = 0; i < playerParty.Count; i++)
+            playerHUDs[i].SetArtifacts(ArtifactsFor(playerParty[i]));
+    }
+
+    // The artifacts a unit holds. Only party members in a map battle have any
+    // (they come from RunMemory, by party position); everyone else gets an
+    // empty list.
+    List<Artifact> ArtifactsFor(Unit unit)
+    {
+        int index = playerParty.IndexOf(unit);
+
+        if (!RunMemory.InMapBattle || index < 0)
+            return new List<Artifact>();
+
+        return RunMemory.ArtifactsOf(index);
+    }
+
+    // True if one of the unit's artifacts lets its card ignore a clash with
+    // "other"'s card.
+    bool IgnoresClash(Unit unit, Unit other)
+    {
+        // They are enemies if exactly one of them is in the party.
+        bool otherIsEnemy = playerParty.Contains(unit) != playerParty.Contains(other);
+
+        foreach (Artifact artifact in ArtifactsFor(unit))
+        {
+            if (artifact.IgnoresClash(unit, other, otherIsEnemy))
+                return true;
+        }
+        return false;
+    }
+
+    // How strong a played card is: its printed number, changed by every
+    // artifact the party holds (an artifact can affect enemy cards too, so ALL
+    // holders are asked, not just the card's owner). Never below 0.
+    // Speed and clashes keep using the printed number (cardValue).
+    int CardStrength(Unit cardOwner, Card card)
+    {
+        int strength = card.number;
+
+        foreach (Unit holder in playerParty)
+        {
+            bool ownerIsEnemy = playerParty.Contains(holder) != playerParty.Contains(cardOwner);
+
+            foreach (Artifact artifact in ArtifactsFor(holder))
+                strength = artifact.ModifyCardStrength(holder, cardOwner, ownerIsEnemy, card, strength);
+        }
+
+        return Mathf.Max(0, strength);
+    }
+
     // Finds the HUD that belongs to a unit, whichever side it's on.
     // Returns null if the unit isn't in either party.
     BattleHUD GetHUDFor(Unit unit)
@@ -228,16 +312,22 @@ public class BattleSystem : MonoBehaviour
     //   party    = the list we fill with the spawned units
     //   huds     = the list we fill with the matching HUDs
     //   sideName = "Player" or "Enemy", only used in warning messages
+    //   onSpawned = OPTIONAL: a function to run on each new unit, BEFORE its HUD is
+    //               filled in. It is given the prefab's position in the list.
+    //               ("= null" makes this input optional: callers can leave it out.)
     void SpawnSide(List<GameObject> prefabs, List<BattleSlot> slots,
-        List<Unit> party, List<BattleHUD> huds, string sideName)
+        List<Unit> party, List<BattleHUD> huds, string sideName,
+        System.Action<int, Unit> onSpawned = null)
     {
         party.Clear();
         huds.Clear();
 
         int slotIndex = 0; // which slot we are about to fill
 
-        foreach (GameObject prefab in prefabs)
+        for (int prefabIndex = 0; prefabIndex < prefabs.Count; prefabIndex++)
         {
+            GameObject prefab = prefabs[prefabIndex];
+
             // Skip empty entries in the list.
             if (prefab == null)
                 continue;
@@ -271,6 +361,11 @@ public class BattleSystem : MonoBehaviour
                 continue;
             }
 
+            // Let the caller change the unit first (for example give it a
+            // different deck), so the HUD shows the final values.
+            if (onSpawned != null)
+                onSpawned(prefabIndex, unit);
+
             // Make sure the HUD is visible (it may have been hidden), then fill it.
             slot.hud.gameObject.SetActive(true);
             slot.hud.SetHUD(unit);
@@ -297,7 +392,24 @@ public class BattleSystem : MonoBehaviour
         List<GameObject> partyPrefabs = (partyData != null) ? partyData.memberPrefabs : playerPrefabs;
 
         SpawnSide(partyPrefabs, playerSlots, playerParty, playerHUDs, "Player");
-        SpawnSide(enemyPrefabs, enemySlots, enemyParty, enemyHUDs, "Enemy");
+
+        // Enemies: from the current stage's Enemy Setup if there are stages,
+        // otherwise from the Enemy Prefabs list.
+        EnemySetup setup = CurrentSetup();
+
+        if (setup != null)
+        {
+            // Pull the prefabs out of the setup's entries, in order.
+            List<GameObject> setupPrefabs = setup.enemies.Select(e => e.prefab).ToList();
+
+            // After each enemy spawns, apply that entry's optional deck and behavior.
+            SpawnSide(setupPrefabs, enemySlots, enemyParty, enemyHUDs, "Enemy",
+                (index, unit) => ApplySetupEntry(setup.enemies[index], unit));
+        }
+        else
+        {
+            SpawnSide(enemyPrefabs, enemySlots, enemyParty, enemyHUDs, "Enemy");
+        }
 
         // A battle needs at least one fighter on each side.
         if (playerParty.Count == 0 || enemyParty.Count == 0)
@@ -311,6 +423,35 @@ public class BattleSystem : MonoBehaviour
         // unit simply keeps the effects from its Deck Preset.
         LoadoutMemory.ApplyTo(playerParty);
 
+        // On the map, artifacts and HP carry over.
+        if (RunMemory.InMapBattle)
+        {
+            // Max HP bonuses from artifacts. The prefab starts at full HP, so
+            // current HP goes up by the same amount.
+            for (int i = 0; i < playerParty.Count; i++)
+            {
+                int bonus = RunMemory.MaxHPBonus(i);
+                playerParty[i].maxHP += bonus;
+                playerParty[i].currentHP += bonus;
+            }
+
+            // Put back the HP the party had after the last won battle.
+            RunMemory.ApplyPartyHP(playerParty);
+
+            // Refill the party HUDs (SetHUD also updates the max HP on the bar).
+            for (int i = 0; i < playerParty.Count; i++)
+                playerHUDs[i].SetHUD(playerParty[i]);
+
+            // The "battle start" moment for every artifact.
+            foreach (Unit member in playerParty)
+            {
+                foreach (Artifact artifact in ArtifactsFor(member))
+                    artifact.OnBattleStart(member, this);
+            }
+
+            ShowArtifactsOnHUDs();
+        }
+
         // Collect every enemy's name into a list of strings.
         // ".Select(...)" is LINQ: it picks one value out of each item.
         List<string> enemyNames = enemyParty.Select(u => u.unitName).ToList();
@@ -319,6 +460,13 @@ public class BattleSystem : MonoBehaviour
         string introText = enemyNames.Count == 1
             ? "야생의 " + enemyNames[0] + "이(가) 나타났다..."
             : "적들이 나타났다: " + string.Join(", ", enemyNames) + "!";
+
+        // With stages, say which stage this is first, like "스테이지 2 / 3: 숲의 입구".
+        // From the map: just the fight's name. From the Stages list: its number too.
+        if (RunMemory.InMapBattle)
+            AddLog("(" + setup.setupName + ")");
+        else if (setup != null)
+            AddLog("(스테이지 " + (CurrentStageIndex() + 1) + " / " + stages.Count + ": " + setup.setupName + ")");
 
         dialogueText.text = introText;
         AddLog(introText);
@@ -661,15 +809,22 @@ public class BattleSystem : MonoBehaviour
         }
 
         // C) WHIFF RULE: group the attacks by card number. Any group with 2
-        // or more attacks means a clash, so ALL attacks in that group are
-        // cancelled, no matter which team they're on.
+        // or more attacks means a clash, so the attacks in that group are
+        // cancelled, no matter which team they're on. The one exception: an
+        // artifact can let its holder's card ignore some of the other cards
+        // (see Artifact.IgnoresClash). A card is cancelled if ANY other card in
+        // its group is not ignored.
         var groupedByValue = actions.GroupBy(a => a.cardValue);
         foreach (var group in groupedByValue)
         {
             if (group.Count() >= 2)
             {
                 foreach (var action in group)
-                    action.whiffed = true;
+                {
+                    // ".Any(...)" is LINQ: true if at least one item matches.
+                    action.whiffed = group.Any(other =>
+                        other != action && !IgnoresClash(action.actor, other.actor));
+                }
             }
         }
 
@@ -728,7 +883,19 @@ public class BattleSystem : MonoBehaviour
                     var collidingGroup = orderedActions.Where(a => a.cardValue == action.cardValue && a.whiffed);
                     string names = string.Join(", ", collidingGroup.Select(a => a.actor.unitName));
                     dialogueText.text = "카드가 서로 충돌하여 무효화되었습니다!";
-                    AddLog("(" + names + "이(가) 모두 " + action.cardValue + "번을 선택하여 카드가 취소되었습니다)");
+
+                    if (collidingGroup.Count() >= 2)
+                        AddLog("(" + names + "이(가) 모두 " + action.cardValue + "번을 선택하여 카드가 취소되었습니다)");
+                    else
+                        AddLog("(" + names + "의 " + action.cardValue + "번 카드가 충돌로 취소되었습니다)");
+
+                    // Cards with this number that an artifact saved from the clash.
+                    var savedByArtifact = orderedActions.Where(a => a.cardValue == action.cardValue && !a.whiffed);
+                    if (savedByArtifact.Any())
+                    {
+                        string savedNames = string.Join(", ", savedByArtifact.Select(a => a.actor.unitName));
+                        AddLog("(" + savedNames + "의 카드는 유물 덕분에 취소되지 않았습니다)");
+                    }
 
                     // Mark all of them as already announced.
                     foreach (var a in collidingGroup)
@@ -750,17 +917,23 @@ public class BattleSystem : MonoBehaviour
                 continue; // no damage for a cancelled attack
             }
 
+            // The card's strength: its number, changed by any artifacts.
+            int strength = CardStrength(action.actor, action.card);
+            if (strength != action.card.number)
+                AddLog("(유물 효과: " + action.actor.unitName + "의 " + action.card.number
+                    + "번 카드 세기 " + action.card.number + " → " + strength + ")");
+
             // Carry out the card: a Heal restores HP, a Shield gives a shield, and
-            // an Attack deals damage. The card's number is its strength in each case.
+            // an Attack deals damage. The strength decides how much in each case.
             // "yield return" on another coroutine waits until that one is done.
             if (action.card.effect == CardEffect.Heal)
-                yield return ApplyHeal(action.actor, action.target, action.card.number);
+                yield return ApplyHeal(action.actor, action.target, strength);
             else if (action.card.effect == CardEffect.Shield)
-                yield return ApplyShield(action.actor, action.target, action.card.number);
+                yield return ApplyShield(action.actor, action.target, strength);
             else if (action.card.effect == CardEffect.DamageUp || action.card.effect == CardEffect.DamageDown)
-                yield return ApplyDamageEffect(action.actor, action.target, action.card.effect, action.card.number);
+                yield return ApplyDamageEffect(action.actor, action.target, action.card.effect, strength);
             else
-                yield return ApplyAttack(action.actor, action.target, action.cardValue);
+                yield return ApplyAttack(action.actor, action.target, strength);
 
             // After every hit, check whether the battle just ended.
             if (AliveEnemies().Count == 0)
@@ -1060,6 +1233,29 @@ public class BattleSystem : MonoBehaviour
             state = BattleState.WON;
             dialogueText.text = "전투에서 승리했습니다!";
             AddLog("(모든 적을 물리쳤습니다 - 승리!)");
+
+            // On the map: knocked-out members get back up with 1 HP, then the
+            // artifacts' "battle won" moment runs (so a heal works on them too),
+            // then the party's HP is remembered for the next battle.
+            if (RunMemory.InMapBattle)
+            {
+                foreach (Unit member in playerParty)
+                {
+                    if (member.IsDead())
+                    {
+                        member.currentHP = 1;
+                        RefreshHUD(member);
+                    }
+                }
+
+                foreach (Unit member in playerParty)
+                {
+                    foreach (Artifact artifact in ArtifactsFor(member))
+                        artifact.OnBattleWon(member, this);
+                }
+
+                RunMemory.SavePartyHP(playerParty);
+            }
         }
         else
         {
@@ -1073,12 +1269,120 @@ public class BattleSystem : MonoBehaviour
     }
 
     // Waits a moment so the player can see the last animation and message,
-    // then brings up the end screen.
+    // then (after a map win) offers a reward, then brings up the end screen.
     IEnumerator ShowEndScreen(bool playerWon)
     {
         yield return new WaitForSeconds(1.5f);
 
+        // A won map battle (not the boss: the run ends there) may give an artifact.
+        if (playerWon && RunMemory.InMapBattle && !RunMemory.BattleIsFinal && rewardScreen != null)
+        {
+            List<Artifact> offers = PickRewardOffers();
+
+            if (offers.Count > 0)
+            {
+                bool done = false;
+
+                rewardScreen.Show(offers, playerParty, (artifact, memberIndex) =>
+                {
+                    if (artifact != null)
+                    {
+                        RunMemory.GiveArtifact(memberIndex, artifact);
+                        AddLog("(" + playerParty[memberIndex].unitName + "이(가) 유물 '" +
+                            artifact.artifactName + "'을(를) 얻었습니다)");
+                        ShowArtifactsOnHUDs(); // show the new icon
+                    }
+                    done = true;
+                });
+
+                // Wait here until the player has chosen. "yield return null"
+                // pauses this coroutine for one frame, so this checks once a frame.
+                while (!done)
+                    yield return null;
+            }
+        }
+
         if (endScreen != null)
-            endScreen.Show(playerWon);
+        {
+            // Is there another stage after this one? (Never true without stages.)
+            bool hasNextStage = stages.Count > 0 && CurrentStageIndex() < stages.Count - 1;
+
+            // Won the LAST stage = every stage is cleared.
+            bool allCleared = playerWon && stages.Count > 0 && !hasNextStage;
+
+            // A battle from the map: the map decides what comes next, and only
+            // winning its last (boss) fight clears the run.
+            if (RunMemory.InMapBattle)
+            {
+                hasNextStage = false;
+                allCleared = playerWon && RunMemory.BattleIsFinal;
+            }
+
+            endScreen.Show(playerWon, hasNextStage, allCleared);
+        }
+    }
+
+    // ---------- REWARDS ----------
+
+    // Up to 3 artifacts from the current fight's Rewards list, in random order,
+    // leaving out empty entries, repeats, and anything the party already owns.
+    List<Artifact> PickRewardOffers()
+    {
+        EnemySetup setup = CurrentSetup();
+
+        if (setup == null)
+            return new List<Artifact>();
+
+        // LINQ, one step per line:
+        //   Where    keep only real artifacts the party doesn't own yet
+        //   Distinct drop repeats (the same artifact listed twice)
+        //   OrderBy  sort by a random number = shuffle
+        //   Take(3)  keep the first 3
+        return setup.rewards
+            .Where(a => a != null && !RunMemory.Owns(a))
+            .Distinct()
+            .OrderBy(a => Random.value)
+            .Take(3)
+            .ToList();
+    }
+
+    // ---------- STAGES ----------
+
+    // Which stage we are on, kept inside the Stages list. (Mathf.Clamp keeps a
+    // number between a minimum and a maximum, in case the list got shorter.)
+    int CurrentStageIndex()
+    {
+        return Mathf.Clamp(StageMemory.CurrentStage, 0, Mathf.Max(0, stages.Count - 1));
+    }
+
+    // The Enemy Setup for the current stage, or null if there are no stages
+    // (or that entry in the list is empty).
+    EnemySetup CurrentSetup()
+    {
+        // A fight picked on the map always wins over the Stages list.
+        if (RunMemory.InMapBattle)
+            return RunMemory.BattleSetup;
+
+        if (stages.Count == 0)
+            return null;
+
+        return stages[CurrentStageIndex()];
+    }
+
+    // Gives a freshly spawned enemy the deck and behavior its setup entry asks
+    // for. Empty fields leave the prefab's own settings alone.
+    void ApplySetupEntry(EnemySetupEntry entry, Unit unit)
+    {
+        if (entry.deckPreset != null)
+        {
+            unit.deckPreset = entry.deckPreset;
+
+            // The hand was already built from the prefab's deck when the unit
+            // spawned (in Unit.Awake), so build it again from the new deck.
+            unit.ResetHand();
+        }
+
+        if (entry.enemyBehavior != null)
+            unit.enemyBehavior = entry.enemyBehavior;
     }
 }

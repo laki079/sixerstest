@@ -10,6 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 089aa2be01f2dbf48a1fc6585c3f66f1, type: 3}
-  m_Name: NewDeck
+  m_Name: Quicksilver
   m_EditorClassIdentifier: Assembly-CSharp::DeckPreset
-  cards: 060000000600000006000000040000000500000006000000i
+  cards: 010000000200000001000000020000000100000002000000i
+  specialCards: []
