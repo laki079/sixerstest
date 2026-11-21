@@ -11,7 +11,8 @@ using UnityEngine;
 // HOW TO USE IT
 // Right-click in the Project window > Create > Battle > Map. Then add nodes:
 //   Type         Battle = a fight; Empty = nothing happens yet (a placeholder
-//                for lore rooms, card upgrades and so on, coming later)
+//                for lore rooms, card upgrades and so on, coming later);
+//                Loadout = change the cards (the only place to do so)
 //   Enemy Setup  the fight, for Battle nodes
 //   Row          0 = bottom row, 1 = the row above it, ...
 //   Column       0 = left edge, up to "Columns - 1" on the right
@@ -25,7 +26,8 @@ using UnityEngine;
 public enum MapNodeType
 {
 	Battle,
-	Empty
+	Empty,
+	Loadout   // opens the Loadout scene: the ONLY place to change the cards
 }
 
 // One node on the map.

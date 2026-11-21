@@ -344,6 +344,16 @@ public class BattleSystem : MonoBehaviour
         // unit simply keeps the effects from its Deck Preset.
         LoadoutMemory.ApplyTo(playerParty);
 
+        // On the map, HP carries over: put back the HP the party had after the
+        // last won battle, then show it on their HUDs.
+        if (RunMemory.InMapBattle)
+        {
+            RunMemory.ApplyPartyHP(playerParty);
+
+            for (int i = 0; i < playerParty.Count; i++)
+                playerHUDs[i].SetHP(playerParty[i].currentHP);
+        }
+
         // Collect every enemy's name into a list of strings.
         // ".Select(...)" is LINQ: it picks one value out of each item.
         List<string> enemyNames = enemyParty.Select(u => u.unitName).ToList();
@@ -1100,6 +1110,11 @@ public class BattleSystem : MonoBehaviour
             state = BattleState.WON;
             dialogueText.text = "전투에서 승리했습니다!";
             AddLog("(모든 적을 물리쳤습니다 - 승리!)");
+
+            // On the map, remember the party's HP for the next battle
+            // (knocked-out members get back up with 1 HP).
+            if (RunMemory.InMapBattle)
+                RunMemory.SavePartyHP(playerParty);
         }
         else
         {

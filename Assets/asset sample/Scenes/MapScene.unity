@@ -368,6 +368,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MapScreen
   map: {fileID: 11400000, guid: 8083328f05752be409abdf8a4d4c3745, type: 2}
+  partyData: {fileID: 11400000, guid: c7654dd963ac06f4c8f6c3a8865f16db, type: 2}
   font: {fileID: 12800000, guid: 37f6834cc5403af41a9d02869b5d31f2, type: 3}
   battleSceneName: SampleScene
   chooseText: "\uAC08 \uACF3\uC744 \uC120\uD0DD\uD558\uC138\uC694"
@@ -388,6 +389,7 @@ MonoBehaviour:
   lockedTint: {r: 0.45, g: 0.45, b: 0.5, a: 1}
   lineColor: {r: 1, g: 1, b: 1, a: 0.25}
   openLineColor: {r: 1, g: 0.9, b: 0.5, a: 0.9}
+  lowHPColor: '#FF6655'
   sideMargin: 200
   bottomMargin: 150
   topMargin: 180

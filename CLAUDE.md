@@ -50,10 +50,15 @@ The developer is learning Unity and C# while building it, so this file also reco
   scene changes via `LoadoutMemory` (in memory only, forgotten when the game stops).
 - MAP (the main game flow): the game starts on `MapScene`. A hand-made `MapData` asset holds nodes in
   rows (row 0 at the bottom). At the start any row-0 node can be entered; after that only the current
-  node's `nextNodes`. Node types: `Battle` (fights its Enemy Setup; a win returns to the map) and `Empty`
-  (placeholder, nothing happens yet; lore rooms and card upgrades will come). A battle node with no
+  node's `nextNodes`. Node types: `Battle` (fights its Enemy Setup; a win returns to the map), `Empty`
+  (placeholder, nothing happens yet; lore rooms and card upgrades will come) and `Loadout` (정비: opens
+  the Loadout scene, whose button then says "지도로" and returns to the map). On the map, the loadout can
+  ONLY be changed at Loadout nodes. A battle node with no
   next nodes is the boss: winning it clears the run. Defeat or Retry = ALL progress lost, back to the
   start of the map (like stopping and pressing Play). `RunMemory` holds the run.
+- Party HP carries over between map battles (saved by party position on a WIN, put back when the next
+  map battle starts). A member knocked out in a won battle comes back with 1 HP. Battles NOT started
+  from the map always start at full HP.
 - Stages (older, fallback when a battle is NOT started from the map, e.g. Play in SampleScene to test):
   `BattleSystem.stages` are fought in order; a win offers "다음 전투".
 - Enemies have no loadout. Their frames come from their Deck Preset.
@@ -79,11 +84,13 @@ The developer is learning Unity and C# while building it, so this file also reco
 - `EnemySetup` (ScriptableObject) - one stage's enemies: per entry a prefab plus optional Deck Preset and
   Enemy Behavior overrides. `BattleSystem.stages` lists them in order (used instead of `enemyPrefabs`).
 - `StageMemory` - static current stage number for the Stages fallback.
-- `MapData` (ScriptableObject) - the hand-made map: `MapNodeType` (Battle, Empty; add new types at the
-  END), `MapNode` (type, enemySetup, row, column, nextNodes by list index).
-- `MapScreen` - the Map scene UI (built by code like LoadoutScene): nodes, lines, clicking.
+- `MapData` (ScriptableObject) - the hand-made map: `MapNodeType` (Battle, Empty, Loadout; add new types
+  at the END), `MapNode` (type, enemySetup, row, column, nextNodes by list index).
+- `MapScreen` - the Map scene UI (built by code like LoadoutScene): nodes, lines, clicking, and the
+  party's HP in the top-left (needs `partyData`; reads names/max HP from the prefabs, HP from RunMemory).
 - `RunMemory` - static run state: current node, visited nodes, the battle to start (`BattleSetup`,
-  `BattleIsFinal`, `InMapBattle`). EndScreen's "지도로" button returns to the map.
+  `BattleIsFinal`, `InMapBattle`), party HP (`SavePartyHP`, `ApplyPartyHP`), and `AtLoadoutNode`
+  (Loadout scene opened from the map). EndScreen's "지도로" button returns to the map.
 
 ## Gotchas learned the hard way
 - Read the mouse ONLY through `PointerInput`. It works with the old Input Manager and the new Input
@@ -104,8 +111,8 @@ The developer is learning Unity and C# while building it, so this file also reco
   `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]` method.
 
 ## Map: agreed next steps (in this order)
-- Step 2: party HP carries over between map battles; members knocked out in a won battle come back with 1 HP.
-- Step 3: a Loadout node type; the loadout can ONLY be changed at Loadout nodes on the map.
+- Step 2 (DONE): party HP carries over; knocked-out members come back with 1 HP.
+- Step 3 (DONE): a Loadout node type; the loadout can ONLY be changed at Loadout nodes on the map.
 - Later: lore room and card upgrade node types (they will replace or join `Empty`).
 
 ## Ideas not built yet (ask me before starting any)

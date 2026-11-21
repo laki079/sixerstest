@@ -25,11 +25,18 @@ public class MapScreen : MonoBehaviour
 	[Header("What to show")]
 	public MapData map;
 
+	// Optional: the party (the same asset the Battle and Loadout scenes use).
+	// If set, each member's HP is shown in the top-left corner of the map.
+	public PartyData partyData;
+
 	// The font for the text. Drag your Hangul-capable font here.
 	public Font font;
 
 	// The Battle scene. It must be in File > Build Profiles > Scene List.
 	public string battleSceneName = "SampleScene";
+
+	// The Loadout scene, opened by Loadout nodes. Also in the Scene List.
+	public string loadoutSceneName = "LoadoutScene";
 
 	[Header("Text")]
 	public string chooseText = "갈 곳을 선택하세요";
@@ -38,6 +45,7 @@ public class MapScreen : MonoBehaviour
 	public string battleLabel = "전투";
 	public string bossLabel = "보스";
 	public string emptyLabel = "빈 방";
+	public string loadoutLabel = "정비";
 
 	[Header("Look")]
 	// Optional: a picture for the nodes, for example a white circle. Empty =
@@ -51,11 +59,16 @@ public class MapScreen : MonoBehaviour
 	// Node colors. "Available" nodes can be clicked; "locked" ones can't yet.
 	public Color battleColor = new Color(0.95f, 0.55f, 0.5f);
 	public Color emptyColor = new Color(0.7f, 0.75f, 0.85f);
+	public Color loadoutColor = new Color(0.55f, 0.9f, 0.6f);
 	public Color currentColor = new Color(1f, 0.85f, 0.4f);
 	public Color visitedColor = new Color(0.45f, 0.5f, 0.45f);
 	public Color lockedTint = new Color(0.45f, 0.45f, 0.5f);
 	public Color lineColor = new Color(1f, 1f, 1f, 0.25f);
 	public Color openLineColor = new Color(1f, 0.9f, 0.5f, 0.9f);
+
+	// The party HP text turns this color when a member is at a third of their
+	// max HP or less. Written as a hex code (#RRGGBB) for a rich-text tag.
+	public string lowHPColor = "#FF6655";
 
 	// The space around the map, in reference pixels (the Canvas is 1920x1080):
 	// left/right, and bottom/top (the top leaves room for the title).
@@ -189,6 +202,16 @@ public class MapScreen : MonoBehaviour
 			return;
 		}
 
+		// A Loadout node: step onto it and open the Loadout scene. Its button
+		// brings the player back here afterwards.
+		if (node.type == MapNodeType.Loadout)
+		{
+			RunMemory.MoveTo(index);
+			RunMemory.OpenLoadout();
+			SceneManager.LoadScene(loadoutSceneName);
+			return;
+		}
+
 		// An Empty node: step onto it and draw the map again.
 		RunMemory.MoveTo(index);
 		message = node.IsLast ? mapEndText : emptyRoomText;
@@ -212,6 +235,8 @@ public class MapScreen : MonoBehaviour
 			new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -120f), new Vector2(0f, -30f));
 		CreateText(screenRoot.transform, "Message", message, fontSize,
 			new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 40f), new Vector2(0f, 100f));
+
+		CreatePartyHP(screenRoot.transform);
 
 		// The area the nodes are spread over. Its pivot is the bottom-left
 		// corner, so a node at (0, 0) sits in that corner.
@@ -259,6 +284,50 @@ public class MapScreen : MonoBehaviour
 			CreateNode(areaRect, i, positions[i], available.Contains(i));
 	}
 
+	// The party's HP in the top-left corner, one line per member, like
+	// "대충돌  8/12". Members at a third of their HP or less are shown in red.
+	void CreatePartyHP(Transform parent)
+	{
+		if (partyData == null)
+			return;
+
+		List<string> lines = new List<string>();
+
+		// Position in the party (0, 1, 2), counted the same way RunMemory and
+		// BattleSystem count it: empty entries and prefabs without a Unit are skipped.
+		int memberIndex = 0;
+
+		foreach (GameObject prefab in partyData.memberPrefabs)
+		{
+			if (prefab == null)
+				continue;
+
+			// We only READ the prefab here, nothing is spawned.
+			Unit unit = prefab.GetComponent<Unit>();
+			if (unit == null)
+				continue;
+
+			// The HP saved after the last won battle, or full HP if there is none yet.
+			int hp;
+			if (!RunMemory.TryGetPartyHP(memberIndex, out hp))
+				hp = unit.maxHP;
+
+			string hpText = hp + "/" + unit.maxHP;
+
+			// "*" before "/" in C#: hp * 3 <= maxHP means "hp is at most a third".
+			if (hp * 3 <= unit.maxHP)
+				hpText = "<color=" + lowHPColor + ">" + hpText + "</color>";
+
+			lines.Add(unit.unitName + "  " + hpText);
+			memberIndex++;
+		}
+
+		// "\n" starts a new line. The box is anchored to the top-left corner.
+		Text text = CreateText(parent, "PartyHP", string.Join("\n", lines), fontSize - 4,
+			new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -200f), new Vector2(400f, -40f));
+		text.alignment = TextAnchor.UpperLeft;
+	}
+
 	// One node button (round if a Node Sprite is set, square otherwise).
 	void CreateNode(RectTransform parent, int index, Vector2 position, bool isAvailable)
 	{
@@ -281,7 +350,7 @@ public class MapScreen : MonoBehaviour
 		if (nodeSprite != null)
 			image.sprite = nodeSprite;
 
-		Color typeColor = (node.type == MapNodeType.Battle) ? battleColor : emptyColor;
+		Color typeColor = NodeColor(node);
 
 		if (index == RunMemory.CurrentNode)
 			image.color = currentColor;
@@ -309,10 +378,36 @@ public class MapScreen : MonoBehaviour
 	// The word written on a node.
 	string NodeLabel(MapNode node)
 	{
-		if (node.type == MapNodeType.Empty)
-			return emptyLabel;
+		// "switch" runs the "case" that matches the node's type.
+		switch (node.type)
+		{
+			case MapNodeType.Empty:
+				return emptyLabel;
 
-		return node.IsLast ? bossLabel : battleLabel;
+			case MapNodeType.Loadout:
+				return loadoutLabel;
+
+			case MapNodeType.Battle:
+			default:
+				return node.IsLast ? bossLabel : battleLabel;
+		}
+	}
+
+	// A node's own color (before it is greyed out or darkened).
+	Color NodeColor(MapNode node)
+	{
+		switch (node.type)
+		{
+			case MapNodeType.Empty:
+				return emptyColor;
+
+			case MapNodeType.Loadout:
+				return loadoutColor;
+
+			case MapNodeType.Battle:
+			default:
+				return battleColor;
+		}
 	}
 
 	// A straight line from one point to another: a thin Image stretched to the

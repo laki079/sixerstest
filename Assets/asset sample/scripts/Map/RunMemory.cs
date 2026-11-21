@@ -3,7 +3,8 @@ using UnityEngine;
 
 // WHAT THIS FILE IS
 // Remembers the current RUN: where the player is on the map, where they have
-// been, and which fight the Battle scene should start. Like LoadoutMemory it is
+// been, which fight the Battle scene should start, and the party's HP (it
+// carries over from one map battle to the next). Like LoadoutMemory it is
 // "static", so it survives scene changes (map -> battle -> map) and is
 // forgotten when the game stops, when the party is defeated and Retry is
 // pressed, or when Retry is pressed after clearing the map.
@@ -26,6 +27,15 @@ public static class RunMemory
 	// True while a battle started from the map is being fought.
 	public static bool InMapBattle => BattleSetup != null;
 
+	// True while the Loadout scene was opened from a Loadout node, so its
+	// button should go back to the map instead of starting a battle.
+	public static bool AtLoadoutNode { get; private set; }
+
+	// Each party member's HP after the last won battle, in party order (member
+	// 1, 2, 3, matching PartyData). Empty = no battle won yet, so everyone
+	// starts with full HP.
+	private static List<int> partyHP = new List<int>();
+
 	// Runs automatically every time the game starts (each press of Play), because
 	// domain reload is off in this project (see StageMemory for the details).
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -41,6 +51,20 @@ public static class RunMemory
 		visited.Clear();
 		BattleSetup = null;
 		BattleIsFinal = false;
+		AtLoadoutNode = false;
+		partyHP.Clear();
+	}
+
+	// The map opens the Loadout scene from a Loadout node.
+	public static void OpenLoadout()
+	{
+		AtLoadoutNode = true;
+	}
+
+	// The Loadout scene is done and the player goes back to the map.
+	public static void CloseLoadout()
+	{
+		AtLoadoutNode = false;
 	}
 
 	// Steps onto a node.
@@ -68,5 +92,45 @@ public static class RunMemory
 	{
 		BattleSetup = null;
 		BattleIsFinal = false;
+	}
+
+	// ---------- PARTY HP ----------
+
+	// Remembers the party's HP after a WON battle. A member who was knocked out
+	// gets back up with 1 HP, so they can still fight in the next battle.
+	public static void SavePartyHP(List<Unit> party)
+	{
+		partyHP.Clear();
+
+		foreach (Unit member in party)
+			partyHP.Add(member.IsDead() ? 1 : member.currentHP);
+	}
+
+	// Looks up one member's remembered HP. Returns false if there is none yet
+	// (no battle won), which means that member has full HP.
+	// ("out" means the answer is handed back through the second input.)
+	public static bool TryGetPartyHP(int memberIndex, out int hp)
+	{
+		if (memberIndex >= 0 && memberIndex < partyHP.Count)
+		{
+			hp = partyHP[memberIndex];
+			return true;
+		}
+
+		hp = 0;
+		return false;
+	}
+
+	// Puts the remembered HP back onto the party at the start of a battle.
+	// Does nothing if no battle has been won yet (everyone keeps full HP).
+	public static void ApplyPartyHP(List<Unit> party)
+	{
+		// "i < party.Count && i < partyHP.Count" stops at whichever list is
+		// shorter, in case the party size changed.
+		for (int i = 0; i < party.Count && i < partyHP.Count; i++)
+		{
+			// Mathf.Clamp keeps the number between 1 and the member's max HP.
+			party[i].currentHP = Mathf.Clamp(partyHP[i], 1, party[i].maxHP);
+		}
 	}
 }
