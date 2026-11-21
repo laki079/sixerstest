@@ -230,6 +230,25 @@ public class BattleSystem : MonoBehaviour
         return false;
     }
 
+    // How strong a played card is: its printed number, changed by every
+    // artifact the party holds (an artifact can affect enemy cards too, so ALL
+    // holders are asked, not just the card's owner). Never below 0.
+    // Speed and clashes keep using the printed number (cardValue).
+    int CardStrength(Unit cardOwner, Card card)
+    {
+        int strength = card.number;
+
+        foreach (Unit holder in playerParty)
+        {
+            bool ownerIsEnemy = playerParty.Contains(holder) != playerParty.Contains(cardOwner);
+
+            foreach (Artifact artifact in ArtifactsFor(holder))
+                strength = artifact.ModifyCardStrength(holder, cardOwner, ownerIsEnemy, card, strength);
+        }
+
+        return Mathf.Max(0, strength);
+    }
+
     // Finds the HUD that belongs to a unit, whichever side it's on.
     // Returns null if the unit isn't in either party.
     BattleHUD GetHUDFor(Unit unit)
@@ -898,17 +917,23 @@ public class BattleSystem : MonoBehaviour
                 continue; // no damage for a cancelled attack
             }
 
+            // The card's strength: its number, changed by any artifacts.
+            int strength = CardStrength(action.actor, action.card);
+            if (strength != action.card.number)
+                AddLog("(유물 효과: " + action.actor.unitName + "의 " + action.card.number
+                    + "번 카드 세기 " + action.card.number + " → " + strength + ")");
+
             // Carry out the card: a Heal restores HP, a Shield gives a shield, and
-            // an Attack deals damage. The card's number is its strength in each case.
+            // an Attack deals damage. The strength decides how much in each case.
             // "yield return" on another coroutine waits until that one is done.
             if (action.card.effect == CardEffect.Heal)
-                yield return ApplyHeal(action.actor, action.target, action.card.number);
+                yield return ApplyHeal(action.actor, action.target, strength);
             else if (action.card.effect == CardEffect.Shield)
-                yield return ApplyShield(action.actor, action.target, action.card.number);
+                yield return ApplyShield(action.actor, action.target, strength);
             else if (action.card.effect == CardEffect.DamageUp || action.card.effect == CardEffect.DamageDown)
-                yield return ApplyDamageEffect(action.actor, action.target, action.card.effect, action.card.number);
+                yield return ApplyDamageEffect(action.actor, action.target, action.card.effect, strength);
             else
-                yield return ApplyAttack(action.actor, action.target, action.cardValue);
+                yield return ApplyAttack(action.actor, action.target, strength);
 
             // After every hit, check whether the battle just ended.
             if (AliveEnemies().Count == 0)

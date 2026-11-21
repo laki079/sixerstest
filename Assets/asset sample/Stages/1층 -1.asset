@@ -24,6 +24,6 @@ MonoBehaviour:
     deckPreset: {fileID: 11400000, guid: 265c28d27d1e7aa458fd6a6e4c0062ce, type: 2}
     enemyBehavior: {fileID: 11400000, guid: f1045ef9560bd5742bf13261de64bc4c, type: 2}
   rewards:
-  - {fileID: 11400000, guid: f84c867edb8be3b439daf37d023290d7, type: 2}
-  - {fileID: 11400000, guid: 728ea9a9183575d408ddb6800433372d, type: 2}
+  - {fileID: 11400000, guid: f42f5c99554d0714bb1a10723fc08a4f, type: 2}
+  - {fileID: 11400000, guid: f54fa8b5a34b21c4d9925bc4daa0772e, type: 2}
   - {fileID: 11400000, guid: 8c066830a7a1bd04ab71bf147e9c5a4a, type: 2}

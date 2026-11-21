@@ -120,9 +120,9 @@ The developer is learning Unity and C# while building it, so this file also reco
 - Passive items, each held by ONE party member, kept for the run, lost on defeat/Retry (`RunMemory`).
   They keep working while the holder is knocked out. Only map battles use them.
 - Built to grow: `Artifact` (abstract ScriptableObject in `scripts/Artifacts/`) has "moment" methods
-  (`MaxHPBonus`, `OnBattleStart`, `IgnoresClash`, `OnBattleWon`); each kind is one subclass script with
+  (`MaxHPBonus`, `OnBattleStart`, `IgnoresClash`, `OnBattleWon`, `ModifyCardStrength`); each kind is one subclass script with
   its own Create menu entry (Battle > Artifact > ...). A new kind = a new script; add a moment to
-  `Artifact` only if no existing one fits. Kinds so far: HealAfterWin, MaxHP, NoEnemyWhiff.
+  `Artifact` only if no existing one fits. Kinds so far: HealAfterWin, MaxHP, NoEnemyWhiff, CardStrength (whose cards: Holder/Allies/Enemies; numbers: All/Even/Odd; amount +/-). CardStrength changes only a card's STRENGTH (`BattleSystem.CardStrength`, every holder's artifacts are asked, min 0); speed and the clash check keep the printed number.
 - After a won map battle: knocked-out members get up with 1 HP, THEN `OnBattleWon` runs, THEN HP is saved.
 - Steps: 1 (DONE) system + 3 kinds. 2 (DONE): `RewardScreen` (code-built panel, in the battle scene)
   after a won map battle, before the end screen: up to 3 random from `EnemySetup.rewards` (not already

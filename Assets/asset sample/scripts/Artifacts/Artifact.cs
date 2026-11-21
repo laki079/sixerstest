@@ -13,6 +13,7 @@ using UnityEngine;
 //   OnBattleStart   runs once when a battle begins
 //   IgnoresClash    can the holder's card ignore a same-number clash?
 //   OnBattleWon     runs once after a battle is won
+//   ModifyCardStrength  change how strong a played card is
 // BattleSystem asks every artifact at each of these moments. So a NEW kind of
 // artifact is just one new script file, and BattleSystem does not change.
 // (If an idea needs a moment that isn't here yet, add it here once.)
@@ -69,5 +70,17 @@ public abstract class Artifact : ScriptableObject
 	// been put back on their feet with 1 HP when this runs.
 	public virtual void OnBattleWon(Unit holder, BattleSystem battle)
 	{
+	}
+
+	// Asked for EVERY card played (by anyone, either team) just before it takes
+	// effect. Return the card's new STRENGTH: the damage, heal, shield, or
+	// rounds of 강화/약화. Its SPEED and the clash check still use the printed
+	// number. Return "strength" unchanged to do nothing.
+	//   cardOwner    = who played the card
+	//   ownerIsEnemy = true if they are on the other team from the holder
+	//   strength     = the strength so far (other artifacts may have changed it)
+	public virtual int ModifyCardStrength(Unit holder, Unit cardOwner, bool ownerIsEnemy, Card card, int strength)
+	{
+		return strength;
 	}
 }
