@@ -3,8 +3,8 @@ using UnityEngine;
 
 // WHAT THIS FILE IS
 // Remembers the current RUN: where the player is on the map, where they have
-// been, which fight the Battle scene should start, and the party's HP (it
-// carries over from one map battle to the next). Like LoadoutMemory it is
+// been, which fight the Battle scene should start, the party's HP (it carries
+// over from one map battle to the next) and which member holds which artifact. Like LoadoutMemory it is
 // "static", so it survives scene changes (map -> battle -> map) and is
 // forgotten when the game stops, when the party is defeated and Retry is
 // pressed, or when Retry is pressed after clearing the map.
@@ -36,6 +36,13 @@ public static class RunMemory
 	// starts with full HP.
 	private static List<int> partyHP = new List<int>();
 
+	// Each party member's artifacts, in party order: artifacts[0] = member 1's.
+	// A "list of lists": the outer list has one inner list per member.
+	private static List<List<Artifact>> artifacts = new List<List<Artifact>>();
+
+	// Handed out when a member has no artifacts, so callers never get null.
+	private static readonly List<Artifact> noArtifacts = new List<Artifact>();
+
 	// Runs automatically every time the game starts (each press of Play), because
 	// domain reload is off in this project (see StageMemory for the details).
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -53,6 +60,7 @@ public static class RunMemory
 		BattleIsFinal = false;
 		AtLoadoutNode = false;
 		partyHP.Clear();
+		artifacts.Clear();
 	}
 
 	// The map opens the Loadout scene from a Loadout node.
@@ -119,6 +127,57 @@ public static class RunMemory
 
 		hp = 0;
 		return false;
+	}
+
+	// ---------- ARTIFACTS ----------
+
+	// One member's artifacts (an empty list if they have none). Only READ this
+	// list; use GiveArtifact to add to it.
+	public static List<Artifact> ArtifactsOf(int memberIndex)
+	{
+		if (memberIndex >= 0 && memberIndex < artifacts.Count)
+			return artifacts[memberIndex];
+
+		return noArtifacts;
+	}
+
+	// True if anyone in the party already has this artifact.
+	public static bool Owns(Artifact artifact)
+	{
+		foreach (List<Artifact> memberArtifacts in artifacts)
+		{
+			if (memberArtifacts.Contains(artifact))
+				return true;
+		}
+		return false;
+	}
+
+	// Gives an artifact to one party member.
+	public static void GiveArtifact(int memberIndex, Artifact artifact)
+	{
+		if (artifact == null || memberIndex < 0)
+			return;
+
+		// Make sure there is an inner list for this member (and everyone before).
+		while (artifacts.Count <= memberIndex)
+			artifacts.Add(new List<Artifact>());
+
+		artifacts[memberIndex].Add(artifact);
+
+		// A max HP bonus also raises their remembered HP by the same amount, so
+		// they don't start the next battle "missing" the new HP.
+		int bonus = artifact.MaxHPBonus();
+		if (bonus > 0 && memberIndex < partyHP.Count)
+			partyHP[memberIndex] += bonus;
+	}
+
+	// The total extra max HP one member gets from all their artifacts.
+	public static int MaxHPBonus(int memberIndex)
+	{
+		int total = 0;
+		foreach (Artifact artifact in ArtifactsOf(memberIndex))
+			total += artifact.MaxHPBonus();
+		return total;
 	}
 
 	// Puts the remembered HP back onto the party at the start of a battle.

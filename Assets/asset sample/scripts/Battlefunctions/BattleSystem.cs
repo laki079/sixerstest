@@ -82,6 +82,10 @@ public class BattleSystem : MonoBehaviour
     // Leave empty to skip it.
     public EndScreen endScreen;
 
+    // Optional: the panel that offers an artifact after winning a map battle.
+    // Leave empty for no rewards.
+    public RewardScreen rewardScreen;
+
     // Optional: the party shared with the Loadout scene (see PartyData). If you
     // assign one, its members are used INSTEAD of the Player Prefabs list above.
     // Using one asset in both scenes keeps the two scenes' parties in step.
@@ -168,6 +172,62 @@ public class BattleSystem : MonoBehaviour
     List<Unit> AliveEnemies()
     {
         return enemyParty.Where(u => !u.IsDead()).ToList();
+    }
+
+    // ---------- FOR ARTIFACTS ----------
+    // "public" so artifact scripts can use them (see Artifact.cs).
+
+    // Writes one line to the battle log.
+    public void AddLogLine(string message)
+    {
+        AddLog(message);
+    }
+
+    // Updates a unit's HP and shield on its HUD (after an artifact changed them).
+    public void RefreshHUD(Unit unit)
+    {
+        BattleHUD hud = GetHUDFor(unit);
+        if (hud != null)
+        {
+            hud.SetHP(unit.currentHP);
+            hud.SetShield(unit.Shield);
+        }
+    }
+
+    // Shows each party member's artifact icons right after their name on their
+    // HUD panel (see BattleHUD.SetArtifacts).
+    void ShowArtifactsOnHUDs()
+    {
+        for (int i = 0; i < playerParty.Count; i++)
+            playerHUDs[i].SetArtifacts(ArtifactsFor(playerParty[i]));
+    }
+
+    // The artifacts a unit holds. Only party members in a map battle have any
+    // (they come from RunMemory, by party position); everyone else gets an
+    // empty list.
+    List<Artifact> ArtifactsFor(Unit unit)
+    {
+        int index = playerParty.IndexOf(unit);
+
+        if (!RunMemory.InMapBattle || index < 0)
+            return new List<Artifact>();
+
+        return RunMemory.ArtifactsOf(index);
+    }
+
+    // True if one of the unit's artifacts lets its card ignore a clash with
+    // "other"'s card.
+    bool IgnoresClash(Unit unit, Unit other)
+    {
+        // They are enemies if exactly one of them is in the party.
+        bool otherIsEnemy = playerParty.Contains(unit) != playerParty.Contains(other);
+
+        foreach (Artifact artifact in ArtifactsFor(unit))
+        {
+            if (artifact.IgnoresClash(unit, other, otherIsEnemy))
+                return true;
+        }
+        return false;
     }
 
     // Finds the HUD that belongs to a unit, whichever side it's on.
@@ -344,14 +404,33 @@ public class BattleSystem : MonoBehaviour
         // unit simply keeps the effects from its Deck Preset.
         LoadoutMemory.ApplyTo(playerParty);
 
-        // On the map, HP carries over: put back the HP the party had after the
-        // last won battle, then show it on their HUDs.
+        // On the map, artifacts and HP carry over.
         if (RunMemory.InMapBattle)
         {
+            // Max HP bonuses from artifacts. The prefab starts at full HP, so
+            // current HP goes up by the same amount.
+            for (int i = 0; i < playerParty.Count; i++)
+            {
+                int bonus = RunMemory.MaxHPBonus(i);
+                playerParty[i].maxHP += bonus;
+                playerParty[i].currentHP += bonus;
+            }
+
+            // Put back the HP the party had after the last won battle.
             RunMemory.ApplyPartyHP(playerParty);
 
+            // Refill the party HUDs (SetHUD also updates the max HP on the bar).
             for (int i = 0; i < playerParty.Count; i++)
-                playerHUDs[i].SetHP(playerParty[i].currentHP);
+                playerHUDs[i].SetHUD(playerParty[i]);
+
+            // The "battle start" moment for every artifact.
+            foreach (Unit member in playerParty)
+            {
+                foreach (Artifact artifact in ArtifactsFor(member))
+                    artifact.OnBattleStart(member, this);
+            }
+
+            ShowArtifactsOnHUDs();
         }
 
         // Collect every enemy's name into a list of strings.
@@ -711,15 +790,22 @@ public class BattleSystem : MonoBehaviour
         }
 
         // C) WHIFF RULE: group the attacks by card number. Any group with 2
-        // or more attacks means a clash, so ALL attacks in that group are
-        // cancelled, no matter which team they're on.
+        // or more attacks means a clash, so the attacks in that group are
+        // cancelled, no matter which team they're on. The one exception: an
+        // artifact can let its holder's card ignore some of the other cards
+        // (see Artifact.IgnoresClash). A card is cancelled if ANY other card in
+        // its group is not ignored.
         var groupedByValue = actions.GroupBy(a => a.cardValue);
         foreach (var group in groupedByValue)
         {
             if (group.Count() >= 2)
             {
                 foreach (var action in group)
-                    action.whiffed = true;
+                {
+                    // ".Any(...)" is LINQ: true if at least one item matches.
+                    action.whiffed = group.Any(other =>
+                        other != action && !IgnoresClash(action.actor, other.actor));
+                }
             }
         }
 
@@ -778,7 +864,19 @@ public class BattleSystem : MonoBehaviour
                     var collidingGroup = orderedActions.Where(a => a.cardValue == action.cardValue && a.whiffed);
                     string names = string.Join(", ", collidingGroup.Select(a => a.actor.unitName));
                     dialogueText.text = "카드가 서로 충돌하여 무효화되었습니다!";
-                    AddLog("(" + names + "이(가) 모두 " + action.cardValue + "번을 선택하여 카드가 취소되었습니다)");
+
+                    if (collidingGroup.Count() >= 2)
+                        AddLog("(" + names + "이(가) 모두 " + action.cardValue + "번을 선택하여 카드가 취소되었습니다)");
+                    else
+                        AddLog("(" + names + "의 " + action.cardValue + "번 카드가 충돌로 취소되었습니다)");
+
+                    // Cards with this number that an artifact saved from the clash.
+                    var savedByArtifact = orderedActions.Where(a => a.cardValue == action.cardValue && !a.whiffed);
+                    if (savedByArtifact.Any())
+                    {
+                        string savedNames = string.Join(", ", savedByArtifact.Select(a => a.actor.unitName));
+                        AddLog("(" + savedNames + "의 카드는 유물 덕분에 취소되지 않았습니다)");
+                    }
 
                     // Mark all of them as already announced.
                     foreach (var a in collidingGroup)
@@ -1111,10 +1209,28 @@ public class BattleSystem : MonoBehaviour
             dialogueText.text = "전투에서 승리했습니다!";
             AddLog("(모든 적을 물리쳤습니다 - 승리!)");
 
-            // On the map, remember the party's HP for the next battle
-            // (knocked-out members get back up with 1 HP).
+            // On the map: knocked-out members get back up with 1 HP, then the
+            // artifacts' "battle won" moment runs (so a heal works on them too),
+            // then the party's HP is remembered for the next battle.
             if (RunMemory.InMapBattle)
+            {
+                foreach (Unit member in playerParty)
+                {
+                    if (member.IsDead())
+                    {
+                        member.currentHP = 1;
+                        RefreshHUD(member);
+                    }
+                }
+
+                foreach (Unit member in playerParty)
+                {
+                    foreach (Artifact artifact in ArtifactsFor(member))
+                        artifact.OnBattleWon(member, this);
+                }
+
                 RunMemory.SavePartyHP(playerParty);
+            }
         }
         else
         {
@@ -1128,10 +1244,38 @@ public class BattleSystem : MonoBehaviour
     }
 
     // Waits a moment so the player can see the last animation and message,
-    // then brings up the end screen.
+    // then (after a map win) offers a reward, then brings up the end screen.
     IEnumerator ShowEndScreen(bool playerWon)
     {
         yield return new WaitForSeconds(1.5f);
+
+        // A won map battle (not the boss: the run ends there) may give an artifact.
+        if (playerWon && RunMemory.InMapBattle && !RunMemory.BattleIsFinal && rewardScreen != null)
+        {
+            List<Artifact> offers = PickRewardOffers();
+
+            if (offers.Count > 0)
+            {
+                bool done = false;
+
+                rewardScreen.Show(offers, playerParty, (artifact, memberIndex) =>
+                {
+                    if (artifact != null)
+                    {
+                        RunMemory.GiveArtifact(memberIndex, artifact);
+                        AddLog("(" + playerParty[memberIndex].unitName + "이(가) 유물 '" +
+                            artifact.artifactName + "'을(를) 얻었습니다)");
+                        ShowArtifactsOnHUDs(); // show the new icon
+                    }
+                    done = true;
+                });
+
+                // Wait here until the player has chosen. "yield return null"
+                // pauses this coroutine for one frame, so this checks once a frame.
+                while (!done)
+                    yield return null;
+            }
+        }
 
         if (endScreen != null)
         {
@@ -1151,6 +1295,30 @@ public class BattleSystem : MonoBehaviour
 
             endScreen.Show(playerWon, hasNextStage, allCleared);
         }
+    }
+
+    // ---------- REWARDS ----------
+
+    // Up to 3 artifacts from the current fight's Rewards list, in random order,
+    // leaving out empty entries, repeats, and anything the party already owns.
+    List<Artifact> PickRewardOffers()
+    {
+        EnemySetup setup = CurrentSetup();
+
+        if (setup == null)
+            return new List<Artifact>();
+
+        // LINQ, one step per line:
+        //   Where    keep only real artifacts the party doesn't own yet
+        //   Distinct drop repeats (the same artifact listed twice)
+        //   OrderBy  sort by a random number = shuffle
+        //   Take(3)  keep the first 3
+        return setup.rewards
+            .Where(a => a != null && !RunMemory.Owns(a))
+            .Distinct()
+            .OrderBy(a => Random.value)
+            .Take(3)
+            .ToList();
     }
 
     // ---------- STAGES ----------

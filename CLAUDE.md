@@ -27,6 +27,12 @@ The developer is learning Unity and C# while building it, so this file also reco
   (where the game starts), `SampleScene` (battle), `LoadoutScene`. All must be in File > Build Profiles >
   Scene List, with MapScene first.
 - Game resolution is locked to 16:9 (reference 1920x1080). Fullscreen letterboxing is postponed.
+- The project's Korean font is `Assets/asset sample/Fonts/NanumSquareRoundB.ttf` (Nanum, SIL OFL).
+  `Orange kid.ttf` has no Korean.
+- Content folders in `Assets/asset sample/`: `Decks/`, `EnemyBehavior/`, `Stages/` (Enemy Setups),
+  `Articacts/` (artifact assets + icons; the folder name is spelled that way), `NewMap.asset`, `MyParty.asset`.
+- SampleScene's Battle System has NO Enemy Prefabs and NO Stages, so battles only work when started
+  from the map (pressing Play in SampleScene alone stops with "need at least one player and one enemy").
 - `Deck.cs` is a leftover from an early attempt. Check it before relying on it.
 
 ## Game rules (the source of truth)
@@ -110,6 +116,23 @@ The developer is learning Unity and C# while building it, so this file also reco
   sessions in the Editor. Every static memory (`LoadoutMemory`, `StageMemory`) must reset itself in a
   `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]` method.
 
+## Artifacts (agreed design)
+- Passive items, each held by ONE party member, kept for the run, lost on defeat/Retry (`RunMemory`).
+  They keep working while the holder is knocked out. Only map battles use them.
+- Built to grow: `Artifact` (abstract ScriptableObject in `scripts/Artifacts/`) has "moment" methods
+  (`MaxHPBonus`, `OnBattleStart`, `IgnoresClash`, `OnBattleWon`); each kind is one subclass script with
+  its own Create menu entry (Battle > Artifact > ...). A new kind = a new script; add a moment to
+  `Artifact` only if no existing one fits. Kinds so far: HealAfterWin, MaxHP, NoEnemyWhiff.
+- After a won map battle: knocked-out members get up with 1 HP, THEN `OnBattleWon` runs, THEN HP is saved.
+- Steps: 1 (DONE) system + 3 kinds. 2 (DONE): `RewardScreen` (code-built panel, in the battle scene)
+  after a won map battle, before the end screen: up to 3 random from `EnemySetup.rewards` (not already
+  owned), pick 1, choose which member gets it (뒤로 to go back), or 건너뛰기. The boss gives no reward.
+  3 (DONE): `ArtifactIcon` (icon, or gold square with the name's first letter; hover shows
+  `ArtifactTooltip` with name, holder, description) shown ONLY on the map (after each member's HP line)
+  and in battle right after each party member's NAME on their HUD (`BattleHUD.SetArtifacts`; icons are
+  children of the name Text and move when 강화/약화 tags change it; assumes a left-aligned name).
+  Hover uses EventSystem pointer events, not `PointerInput`.
+
 ## Map: agreed next steps (in this order)
 - Step 2 (DONE): party HP carries over; knocked-out members come back with 1 HP.
 - Step 3 (DONE): a Loadout node type; the loadout can ONLY be changed at Loadout nodes on the map.
@@ -118,7 +141,7 @@ The developer is learning Unity and C# while building it, so this file also reco
 ## Ideas not built yet (ask me before starting any)
 - Card reveal before attacks play out (style not chosen: all at once, each before its attack, or all with order shown).
 - Show enemy intent. Make enemy behaviors understand effects (heal when hurt, shield the weakest).
-- Floating damage numbers; a "was defeated" log line.
+- Floating damage numbers.
 - Locked special frames the player can't change in the loadout; limits on how many effects per deck.
 - Keyboard shortcuts for the hand; fullscreen letterboxing.
 - Regenerate the Korean-commented scripts at the end of the project.

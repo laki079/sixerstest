@@ -36,4 +36,9 @@ public class EnemySetup : ScriptableObject
 
 	// The enemies, in slot order: the first one goes in the first enemy slot.
 	public List<EnemySetupEntry> enemies = new List<EnemySetupEntry>();
+
+	// The artifacts this fight can give. After winning it on the map, up to 3
+	// of these (that the party doesn't own yet) are offered, and the player
+	// picks one. Empty = no reward. (The boss fight never gives one: the run ends.)
+	public List<Artifact> rewards = new List<Artifact>();
 }

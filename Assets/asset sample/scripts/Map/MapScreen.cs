@@ -70,6 +70,11 @@ public class MapScreen : MonoBehaviour
 	// max HP or less. Written as a hex code (#RRGGBB) for a rich-text tag.
 	public string lowHPColor = "#FF6655";
 
+	// The party list in the top-left: how tall each member's line is, and how
+	// big their artifact icons are.
+	public float partyLineHeight = 50f;
+	public float artifactIconSize = 38f;
+
 	// The space around the map, in reference pixels (the Canvas is 1920x1080):
 	// left/right, and bottom/top (the top leaves room for the title).
 	public float sideMargin = 200f;
@@ -284,14 +289,15 @@ public class MapScreen : MonoBehaviour
 			CreateNode(areaRect, i, positions[i], available.Contains(i));
 	}
 
-	// The party's HP in the top-left corner, one line per member, like
-	// "대충돌  8/12". Members at a third of their HP or less are shown in red.
+	// The party in the top-left corner, one line per member, like
+	// "대충돌  8/12" followed by that member's artifact icons (hover one to read
+	// it). Members at a third of their HP or less are shown in red.
 	void CreatePartyHP(Transform parent)
 	{
 		if (partyData == null)
 			return;
 
-		List<string> lines = new List<string>();
+		RectTransform parentRect = (RectTransform)parent;
 
 		// Position in the party (0, 1, 2), counted the same way RunMemory and
 		// BattleSystem count it: empty entries and prefabs without a Unit are skipped.
@@ -307,25 +313,43 @@ public class MapScreen : MonoBehaviour
 			if (unit == null)
 				continue;
 
+			// Max HP includes any bonus from the member's artifacts.
+			int maxHP = unit.maxHP + RunMemory.MaxHPBonus(memberIndex);
+
 			// The HP saved after the last won battle, or full HP if there is none yet.
 			int hp;
 			if (!RunMemory.TryGetPartyHP(memberIndex, out hp))
-				hp = unit.maxHP;
+				hp = maxHP;
 
-			string hpText = hp + "/" + unit.maxHP;
+			hp = Mathf.Min(hp, maxHP);
+			string hpText = hp + "/" + maxHP;
 
-			// "*" before "/" in C#: hp * 3 <= maxHP means "hp is at most a third".
-			if (hp * 3 <= unit.maxHP)
+			// hp * 3 <= maxHP means "hp is at most a third of max".
+			if (hp * 3 <= maxHP)
 				hpText = "<color=" + lowHPColor + ">" + hpText + "</color>";
 
-			lines.Add(unit.unitName + "  " + hpText);
+			// This member's line, measured down from the top-left corner.
+			float top = -40f - memberIndex * partyLineHeight;
+
+			Text text = CreateText(parent, "PartyHP " + memberIndex, unit.unitName + "  " + hpText, fontSize - 4,
+				new Vector2(0f, 1f), new Vector2(0f, 1f),
+				new Vector2(40f, top - partyLineHeight), new Vector2(600f, top));
+			text.alignment = TextAnchor.MiddleLeft;
+
+			// The icons start just after the text. preferredWidth = how wide
+			// the text really is (its box is wider than the words).
+			float x = 40f + text.preferredWidth + 16f;
+			float iconY = top - (partyLineHeight - artifactIconSize) / 2f; // centred on the line
+
+			foreach (Artifact artifact in RunMemory.ArtifactsOf(memberIndex))
+			{
+				ArtifactIcon.Create(parentRect, artifact, unit.unitName, activeFont,
+					artifactIconSize, new Vector2(x, iconY));
+				x += artifactIconSize + 6f;
+			}
+
 			memberIndex++;
 		}
-
-		// "\n" starts a new line. The box is anchored to the top-left corner.
-		Text text = CreateText(parent, "PartyHP", string.Join("\n", lines), fontSize - 4,
-			new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -200f), new Vector2(400f, -40f));
-		text.alignment = TextAnchor.UpperLeft;
 	}
 
 	// One node button (round if a Node Sprite is set, square otherwise).

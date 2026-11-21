@@ -31,7 +31,17 @@ MonoBehaviour:
     column: 0
     nextNodes: 03000000i
   - type: 0
-    enemySetup: {fileID: 11400000, guid: 210cc290ac3f7bb4f966af81da5c539a, type: 2}
+    enemySetup: {fileID: 11400000, guid: f8b7638eea74de346bab86e8105b8461, type: 2}
     row: 2
+    column: 1
+    nextNodes: 04000000i
+  - type: 0
+    enemySetup: {fileID: 11400000, guid: d7b75f32ef04b224c9f0df42d60048b5, type: 2}
+    row: 3
+    column: 1
+    nextNodes: 05000000i
+  - type: 0
+    enemySetup: {fileID: 11400000, guid: 210cc290ac3f7bb4f966af81da5c539a, type: 2}
+    row: 4
     column: 1
     nextNodes: 

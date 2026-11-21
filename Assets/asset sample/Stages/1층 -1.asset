@@ -23,3 +23,7 @@ MonoBehaviour:
   - prefab: {fileID: 5046871492963100558, guid: f8a5ebef33e152e4a90de2aa0832ce78, type: 3}
     deckPreset: {fileID: 11400000, guid: 265c28d27d1e7aa458fd6a6e4c0062ce, type: 2}
     enemyBehavior: {fileID: 11400000, guid: f1045ef9560bd5742bf13261de64bc4c, type: 2}
+  rewards:
+  - {fileID: 11400000, guid: f84c867edb8be3b439daf37d023290d7, type: 2}
+  - {fileID: 11400000, guid: 728ea9a9183575d408ddb6800433372d, type: 2}
+  - {fileID: 11400000, guid: 8c066830a7a1bd04ab71bf147e9c5a4a, type: 2}

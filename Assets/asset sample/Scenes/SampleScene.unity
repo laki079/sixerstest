@@ -1336,7 +1336,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -723.13995, y: -6.75}
+  m_AnchoredPosition: {x: -723.1399, y: -6.75}
   m_SizeDelta: {x: -1466.99, y: -37.75}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &240617455
@@ -2297,6 +2297,7 @@ MonoBehaviour:
   damageDownColor: {r: 0.8, g: 0.65, b: 1, a: 1}
   damageUpTagColor: '#FF9933'
   damageDownTagColor: '#B27FFF'
+  artifactIconSize: 28
   defeatedColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   selfButton: {fileID: 1397774865}
 --- !u!114 &494432975
@@ -3345,6 +3346,7 @@ MonoBehaviour:
   damageDownColor: {r: 0.8, g: 0.65, b: 1, a: 1}
   damageUpTagColor: '#FF9933'
   damageDownTagColor: '#B27FFF'
+  artifactIconSize: 28
   defeatedColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   selfButton: {fileID: 1474368508}
 --- !u!114 &665887661
@@ -3988,6 +3990,7 @@ MonoBehaviour:
   damageDownColor: {r: 0.8, g: 0.65, b: 1, a: 1}
   damageUpTagColor: '#FF9933'
   damageDownTagColor: '#B27FFF'
+  artifactIconSize: 28
   defeatedColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   selfButton: {fileID: 25765794}
 --- !u!114 &822368414
@@ -4193,6 +4196,7 @@ GameObject:
   - component: {fileID: 864106692}
   - component: {fileID: 864106691}
   - component: {fileID: 864106690}
+  - component: {fileID: 864106694}
   m_Layer: 5
   m_Name: Canvas
   m_TagString: Untagged
@@ -4290,6 +4294,31 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0, y: 0}
+--- !u!114 &864106694
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 864106689}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a3dde06e4ac1e994ab7932494519f811, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RewardScreen
+  font: {fileID: 12800000, guid: 37f6834cc5403af41a9d02869b5d31f2, type: 3}
+  chooseRewardText: "\uBCF4\uC0C1\uC744 \uC120\uD0DD\uD558\uC138\uC694"
+  chooseMemberText: "\uC744(\uB97C) \uB204\uAC00 \uAC00\uC9C8\uAE4C\uC694?"
+  skipText: "\uAC74\uB108\uB6F0\uAE30"
+  backText: "\uB4A4\uB85C"
+  fontSize: 30
+  cardSize: {x: 420, y: 320}
+  memberButtonSize: {x: 380, y: 100}
+  overlayColor: {r: 0, g: 0, b: 0, a: 0.8}
+  cardColor: {r: 0.95, g: 0.88, b: 0.65, a: 1}
+  memberColor: {r: 0.75, g: 0.85, b: 1, a: 1}
+  smallButtonColor: {r: 0.7, g: 0.7, b: 0.7, a: 1}
+  darkTextColor: {r: 0.12, g: 0.1, b: 0.08, a: 1}
 --- !u!1 &874584806
 GameObject:
   m_ObjectHideFlags: 0
@@ -5796,6 +5825,7 @@ MonoBehaviour:
   damageDownColor: {r: 0.8, g: 0.65, b: 1, a: 1}
   damageUpTagColor: '#FF9933'
   damageDownTagColor: '#B27FFF'
+  artifactIconSize: 28
   defeatedColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   selfButton: {fileID: 389609032}
 --- !u!1 &1374119438
@@ -7207,6 +7237,7 @@ MonoBehaviour:
   dialogueText: {fileID: 1584004651}
   battleAnimator: {fileID: 1714929645}
   endScreen: {fileID: 738130885}
+  rewardScreen: {fileID: 864106694}
   partyData: {fileID: 11400000, guid: c7654dd963ac06f4c8f6c3a8865f16db, type: 2}
   battleLogText: {fileID: 594045102}
   undoButton: {fileID: 146612234}
@@ -7439,6 +7470,7 @@ MonoBehaviour:
   damageDownColor: {r: 0.8, g: 0.65, b: 1, a: 1}
   damageUpTagColor: '#FF9933'
   damageDownTagColor: '#B27FFF'
+  artifactIconSize: 28
   defeatedColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   selfButton: {fileID: 1274359968}
 --- !u!114 &1727677076
@@ -8707,6 +8739,7 @@ MonoBehaviour:
   damageDownColor: {r: 0.8, g: 0.65, b: 1, a: 1}
   damageUpTagColor: '#FF9933'
   damageDownTagColor: '#B27FFF'
+  artifactIconSize: 28
   defeatedColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   selfButton: {fileID: 1556880853}
 --- !u!114 &2057982164
