@@ -371,12 +371,14 @@ MonoBehaviour:
   partyData: {fileID: 11400000, guid: c7654dd963ac06f4c8f6c3a8865f16db, type: 2}
   font: {fileID: 12800000, guid: 37f6834cc5403af41a9d02869b5d31f2, type: 3}
   battleSceneName: SampleScene
+  loadoutSceneName: LoadoutScene
   chooseText: "\uAC08 \uACF3\uC744 \uC120\uD0DD\uD558\uC138\uC694"
   emptyRoomText: "\uC544\uBB34\uAC83\uB3C4 \uC5C6\uB294 \uBC29\uC774\uB2E4."
   mapEndText: "\uC9C0\uB3C4\uC758 \uB05D\uC5D0 \uB3C4\uCC29\uD588\uC2B5\uB2C8\uB2E4!"
   battleLabel: "\uC804\uD22C"
   bossLabel: "\uBCF4\uC2A4"
   emptyLabel: "\uBE48 \uBC29"
+  loadoutLabel: "\uC815\uBE44"
   nodeSprite: {fileID: -2413806693520163455, guid: 94964e68d6aeb264c8fb77737fd0f247, type: 3}
   nodeSize: 90
   lineThickness: 6
@@ -384,12 +386,15 @@ MonoBehaviour:
   backgroundColor: {r: 0.1, g: 0.12, b: 0.16, a: 1}
   battleColor: {r: 0.95, g: 0.55, b: 0.5, a: 1}
   emptyColor: {r: 0.7, g: 0.75, b: 0.85, a: 1}
+  loadoutColor: {r: 0.55, g: 0.9, b: 0.6, a: 1}
   currentColor: {r: 1, g: 0.85, b: 0.4, a: 1}
   visitedColor: {r: 0.45, g: 0.5, b: 0.45, a: 1}
   lockedTint: {r: 0.45, g: 0.45, b: 0.5, a: 1}
   lineColor: {r: 1, g: 1, b: 1, a: 0.25}
   openLineColor: {r: 1, g: 0.9, b: 0.5, a: 0.9}
   lowHPColor: '#FF6655'
+  partyLineHeight: 50
+  artifactIconSize: 38
   sideMargin: 200
   bottomMargin: 150
   topMargin: 180

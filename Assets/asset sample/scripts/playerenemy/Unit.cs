@@ -44,6 +44,10 @@ public class Unit : MonoBehaviour
     // frame 1, and so on, in deck order). Empty until the player has chosen.
     private List<CardEffect> loadout;
 
+    // Special cards won on the map: frame position -> the special card that
+    // replaces that frame. Empty when there are none.
+    private Dictionary<int, SpecialCard> specialFrames = new Dictionary<int, SpecialCard>();
+
     // A copy of the hand from just BEFORE the last card was chosen, so the
     // choice can be undone. null when there is nothing to undo.
     private List<Card> handBeforeChoice;
@@ -89,7 +93,11 @@ public class Unit : MonoBehaviour
             // Special cards are frames that START with an effect. They are COPIED,
             // so changing one never changes the preset asset itself.
             foreach (Card special in deckPreset.specialCards)
-                frames.Add(new Card(special.number, special.effect));
+            {
+                Card copy = new Card(special.number, special.effect);
+                copy.special = special.special; // a special card, if one is set
+                frames.Add(copy);
+            }
         }
         else
         {
@@ -104,7 +112,81 @@ public class Unit : MonoBehaviour
                 frames[i].effect = loadout[i];
         }
 
+        // Swap in the special cards won on the map.
+        foreach (KeyValuePair<int, SpecialCard> pair in specialFrames)
+        {
+            if (pair.Key < frames.Count)
+                frames[pair.Key].special = pair.Value;
+        }
+
+        // Remember each card's place in the deck, so spent cards can be found
+        // again (see ReturnSpentCards).
+        for (int i = 0; i < frames.Count; i++)
+            frames[i].frameIndex = i;
+
         return frames;
+    }
+
+    // Puts SPENT cards back into the hand. A card is "spent" if its frame is in
+    // the deck but not in the hand right now. "allowed" decides, for each spent
+    // card, whether it may come back (special cards use this to leave some out).
+    // Returns how many came back.
+    // (System.Func<Card, bool> = "a function that takes a Card and answers true
+    // or false". The caller passes it in as "c => ...".)
+    public int ReturnSpentCards(System.Func<Card, bool> allowed)
+    {
+        int returned = 0;
+
+        foreach (Card frame in SpentCards())
+        {
+            if (allowed(frame))
+            {
+                ReturnCard(frame);
+                returned++;
+            }
+        }
+
+        return returned;
+    }
+
+    // The deck's frames that are NOT in the hand right now (fresh copies).
+    public List<Card> SpentCards()
+    {
+        List<Card> spent = new List<Card>();
+
+        foreach (Card frame in BuildFrames())
+        {
+            if (!hand.Exists(c => c.frameIndex == frame.frameIndex))
+                spent.Add(frame);
+        }
+
+        return spent;
+    }
+
+    // Puts one spent card back into the hand, keeping the hand in deck order
+    // (so it looks the same as a fresh hand).
+    public void ReturnCard(Card frame)
+    {
+        if (frame == null || hand.Exists(c => c.frameIndex == frame.frameIndex))
+            return;
+
+        hand.Add(frame);
+        hand.Sort((a, b) => a.frameIndex.CompareTo(b.frameIndex));
+    }
+
+    // Spends a card WITHOUT making it this round's play. Used by free special
+    // cards. Like ChooseCard, an empty hand refills straight away.
+    public bool SpendCard(Card card)
+    {
+        if (card == null || !hand.Contains(card))
+            return false;
+
+        hand.Remove(card);
+
+        if (hand.Count == 0)
+            ResetHand();
+
+        return true;
     }
 
     // Stores the player's loadout (one effect per frame) and refills the hand
@@ -112,6 +194,14 @@ public class Unit : MonoBehaviour
     public void SetLoadout(List<CardEffect> effects)
     {
         loadout = new List<CardEffect>(effects);
+        ResetHand();
+    }
+
+    // Stores the special cards won on the map (frame position -> special card)
+    // and refills the hand so they show up straight away.
+    public void SetSpecialCards(Dictionary<int, SpecialCard> cards)
+    {
+        specialFrames = new Dictionary<int, SpecialCard>(cards);
         ResetHand();
     }
 

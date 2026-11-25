@@ -46,6 +46,23 @@ public class Card
     // What's inside the frame.
     public CardEffect effect = CardEffect.Heal;
 
+    // If this is set, the card is a SPECIAL card (see SpecialCard.cs): it has
+    // no number, happens when the round starts, and "number" and "effect" are
+    // ignored. Leave it empty for a normal frame.
+    public SpecialCard special;
+
+    // Which place in the deck this card came from (0 = first frame). Set by
+    // Unit.BuildFrames. [System.NonSerialized] keeps it out of the Inspector
+    // and out of saved assets, because it only matters during a battle.
+    [System.NonSerialized]
+    public int frameIndex;
+
+    // True for a special card.
+    public bool IsSpecial
+    {
+        get { return special != null; }
+    }
+
     // Unity needs a constructor with no inputs to create cards from the Inspector.
     // (A NEW entry in a Deck Preset's "Special Cards" list starts as a Heal.)
     public Card() { }
@@ -66,13 +83,14 @@ public class Card
 
     // True if this card is aimed at ALLIES (Heal, Shield, DamageUp) instead of
     // enemies (Attack, DamageDown). BattleSystem uses this to decide which panels
-    // to light up.
+    // to light up. (A special card counts as "allies": it is played on yourself.)
     // (A "property": it looks like a variable but runs a tiny check each time.)
     public bool TargetsAllies
     {
         get
         {
-            return effect == CardEffect.Heal
+            return IsSpecial
+                || effect == CardEffect.Heal
                 || effect == CardEffect.Shield
                 || effect == CardEffect.DamageUp;
         }

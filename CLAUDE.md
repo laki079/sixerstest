@@ -133,6 +133,40 @@ The developer is learning Unity and C# while building it, so this file also reco
   children of the name Text and move when 강화/약화 tags change it; assumes a left-aligned name).
   Hover uses EventSystem pointer events, not `PointerInput`.
 
+## Special cards (agreed design)
+- A special card takes a place in a party member's deck but has NO number. It is played by clicking/
+  dragging onto the member's own panel. It never clashes and is never sorted. Party only.
+- Each ASSET has a `usesTurn` checkbox (Inspector "Uses Turn"); a kind only sets the starting value in
+  its constructor (RefillHand/TakeBack start off). Every kind has ONE moment, `Play` (abstract coroutine),
+  and must work both ways. FREE (off): `BattleSystem.PlaySpecialNow` runs it right away during
+  selection, then the member still picks a normal card (undo is blocked meanwhile; the free card itself
+  can't be undone). Turn-using (on): it is the member's play; `Play` runs at round start in party
+  order, BEFORE the enemies choose their cards/targets and before card 1. `PickCard` also works then
+  (OnCardSelected checks the pick callback before the state). Public battle helpers for kinds:
+  `ApplyHeal`, `ApplyShield`, `LivingAlliesOf`, `SetTaunt`, `AddLogLine`, `PickCard`.
+- Built like artifacts: `SpecialCard` (abstract ScriptableObject in `scripts/SpecialCards/`, name,
+  description, icon, usesTurn) with the moment `Play`. One script per kind
+  (Create > Battle > Special Card > ...). `Card.special` holds it (null = normal frame); `Card.frameIndex`
+  is the deck position. Unit helpers: `SpendCard`, `SpentCards`, `ReturnCard`, `ReturnSpentCards(allowed)`.
+  `BattleSystem.PickCard` shows a list of cards in the hand and waits for a click.
+- Read a special card's name through `SpecialCard.DisplayName` (Card Name, or the asset's file name when
+  Card Name is empty or the old default "특수 카드"). In the hand, its Icon replaces the number
+  (`CardView.iconImage`); no icon = ★.
+- Kinds (starting Uses Turn in brackets): RefillHand [off] (all spent cards back except itself),
+  TakeBack [off] (the player picks ONE spent card to get back; not itself and not a RefillHand card),
+  PartyCare [on] (Heal or Shield
+  every living ally by `amount`), Taunt [on] (this round every enemy card aimed at the party targets the
+  user, who also gets `shieldAmount` shield; `BattleSystem.tauntingUnit`, cleared at round end).
+- Steps: 1 (DONE): system + 2 kinds, testable by setting `Special` on a Deck Preset's Special Cards entry.
+  2 (DONE): `EnemySetup.specialCardRewards` is offered TOGETHER with `rewards` (artifacts): up to 3 total,
+  random, not already owned. `RewardScreen` takes `List<ScriptableObject>` (part 3 for special cards:
+  pick the frame to replace, 뒤로 back). `RunMemory` keeps member -> frame -> SpecialCard
+  (`GiveSpecialCard`, `SpecialCardsOf`, `ApplySpecialCards`); map battles apply it via `Unit.SetSpecialCards`.
+  3 (DONE): `LoadoutScene` shows special card frames (Deck Preset or won) as gold "★ name", locked
+  (button not interactable). The map shows won special cards after the artifact icons
+  (`ArtifactIcon.CreateForSpecialCard`: icon, or gold square with ★; tooltip says 특수 카드).
+  Not shown on the battle HUD (they are in the hand already).
+
 ## Map: agreed next steps (in this order)
 - Step 2 (DONE): party HP carries over; knocked-out members come back with 1 HP.
 - Step 3 (DONE): a Loadout node type; the loadout can ONLY be changed at Loadout nodes on the map.

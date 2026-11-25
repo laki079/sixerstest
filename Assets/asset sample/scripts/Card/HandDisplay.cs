@@ -68,6 +68,8 @@ public class HandDisplay : MonoBehaviour
     public Color damageUpCardColor = new Color(1f, 0.75f, 0.5f);
     public string damageDownCaption = "약화";
     public Color damageDownCardColor = new Color(0.8f, 0.68f, 1f);
+    // Special cards show their own name as the caption, and no number.
+    public Color specialCardColor = new Color(1f, 0.85f, 0.3f);   // gold
 
     // ---------- THE FAN ----------
     // The distances below are measured in CARD SIZES, not pixels, so the layout
@@ -280,7 +282,12 @@ public class HandDisplay : MonoBehaviour
         string caption = attackCaption;
         Color tint = attackCardColor;
 
-        if (card.effect == CardEffect.Heal)
+        if (card.IsSpecial)
+        {
+            caption = card.special.DisplayName;
+            tint = specialCardColor;
+        }
+        else if (card.effect == CardEffect.Heal)
         {
             caption = healCaption;
             tint = healCardColor;
@@ -341,6 +348,21 @@ public class HandDisplay : MonoBehaviour
         // The big number fills the top part, the caption the bottom part.
         view.numberText = CreateLabel(go.transform, "Number", numberFontSize, new Vector2(0f, 0.35f), new Vector2(1f, 1f));
         view.captionText = CreateLabel(go.transform, "Caption", captionFontSize, new Vector2(0f, 0f), new Vector2(1f, 0.35f));
+
+        // A picture in the same spot as the number, used by special cards that
+        // have an Icon. It stays hidden on normal cards (see CardView.Setup).
+        GameObject iconObject = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+        iconObject.transform.SetParent(go.transform, false);
+
+        RectTransform iconRect = (RectTransform)iconObject.transform;
+        iconRect.anchorMin = new Vector2(0.12f, 0.38f);
+        iconRect.anchorMax = new Vector2(0.88f, 0.94f);
+        iconRect.offsetMin = Vector2.zero;
+        iconRect.offsetMax = Vector2.zero;
+
+        view.iconImage = iconObject.GetComponent<Image>();
+        view.iconImage.preserveAspect = true; // don't stretch the picture
+        view.iconImage.raycastTarget = false; // the card catches the mouse, not the picture
 
         return view;
     }

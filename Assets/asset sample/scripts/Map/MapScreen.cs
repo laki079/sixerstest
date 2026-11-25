@@ -348,6 +348,15 @@ public class MapScreen : MonoBehaviour
 				x += artifactIconSize + 6f;
 			}
 
+			// Then the special cards won this run (.Values = just the cards,
+			// without their frame positions).
+			foreach (SpecialCard special in RunMemory.SpecialCardsOf(memberIndex).Values)
+			{
+				ArtifactIcon.CreateForSpecialCard(parentRect, special, unit.unitName, activeFont,
+					artifactIconSize, new Vector2(x, iconY));
+				x += artifactIconSize + 6f;
+			}
+
 			memberIndex++;
 		}
 	}

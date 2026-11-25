@@ -41,4 +41,9 @@ public class EnemySetup : ScriptableObject
 	// of these (that the party doesn't own yet) are offered, and the player
 	// picks one. Empty = no reward. (The boss fight never gives one: the run ends.)
 	public List<Artifact> rewards = new List<Artifact>();
+
+	// Special cards this fight can give. They are offered TOGETHER with the
+	// artifacts above: up to 3 rewards in total, picked at random from both
+	// lists. A won special card replaces one frame of the chosen member's deck.
+	public List<SpecialCard> specialCardRewards = new List<SpecialCard>();
 }

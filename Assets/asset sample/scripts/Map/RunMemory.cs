@@ -43,6 +43,15 @@ public static class RunMemory
 	// Handed out when a member has no artifacts, so callers never get null.
 	private static readonly List<Artifact> noArtifacts = new List<Artifact>();
 
+	// The special cards won this run. specialCards[member][frame] = the special
+	// card that replaces that frame of that member's deck.
+	// A "Dictionary" looks things up by a key: here member position, then frame position.
+	private static Dictionary<int, Dictionary<int, SpecialCard>> specialCards =
+		new Dictionary<int, Dictionary<int, SpecialCard>>();
+
+	// Handed out when a member has no special cards, so callers never get null.
+	private static readonly Dictionary<int, SpecialCard> noSpecialCards = new Dictionary<int, SpecialCard>();
+
 	// Runs automatically every time the game starts (each press of Play), because
 	// domain reload is off in this project (see StageMemory for the details).
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -61,6 +70,7 @@ public static class RunMemory
 		AtLoadoutNode = false;
 		partyHP.Clear();
 		artifacts.Clear();
+		specialCards.Clear();
 	}
 
 	// The map opens the Loadout scene from a Loadout node.
@@ -178,6 +188,51 @@ public static class RunMemory
 		foreach (Artifact artifact in ArtifactsOf(memberIndex))
 			total += artifact.MaxHPBonus();
 		return total;
+	}
+
+	// ---------- SPECIAL CARDS ----------
+
+	// One member's won special cards: frame position -> special card. Only READ
+	// it; use GiveSpecialCard to add one.
+	public static Dictionary<int, SpecialCard> SpecialCardsOf(int memberIndex)
+	{
+		Dictionary<int, SpecialCard> cards;
+
+		if (specialCards.TryGetValue(memberIndex, out cards))
+			return cards;
+
+		return noSpecialCards;
+	}
+
+	// True if anyone in the party already has this special card.
+	public static bool OwnsSpecialCard(SpecialCard card)
+	{
+		foreach (Dictionary<int, SpecialCard> memberCards in specialCards.Values)
+		{
+			if (memberCards.ContainsValue(card))
+				return true;
+		}
+		return false;
+	}
+
+	// Puts a special card into one frame of one member's deck (replacing what
+	// was there, even an earlier special card).
+	public static void GiveSpecialCard(int memberIndex, int frameIndex, SpecialCard card)
+	{
+		if (card == null || memberIndex < 0 || frameIndex < 0)
+			return;
+
+		if (!specialCards.ContainsKey(memberIndex))
+			specialCards[memberIndex] = new Dictionary<int, SpecialCard>();
+
+		specialCards[memberIndex][frameIndex] = card;
+	}
+
+	// Puts the won special cards into the party's decks (at the start of a map battle).
+	public static void ApplySpecialCards(List<Unit> party)
+	{
+		for (int i = 0; i < party.Count; i++)
+			party[i].SetSpecialCards(SpecialCardsOf(i));
 	}
 
 	// Puts the remembered HP back onto the party at the start of a battle.

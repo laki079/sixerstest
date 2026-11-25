@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8fb6c8477d6efe44083880b8eee32456, type: 3}
+  m_Name: "\uC11C\uCE58"
+  m_EditorClassIdentifier: Assembly-CSharp::TakeBackCard
+  cardName: "\uD2B9\uC218 \uCE74\uB4DC"
+  description: "\uCE74\uB4DC \uD55C\uC7A5\uC744 \uC989\uC2DC \uC190\uC73C\uB85C \uB4E4\uACE0\uC628\uB2E4"
+  icon: {fileID: -1709733282953529723, guid: 32917a3d9ab055c42b5d9c54f57ad101, type: 3}
