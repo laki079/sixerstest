@@ -16,4 +16,4 @@ MonoBehaviour:
   specialCards:
   - number: 0
     effect: 0
-    special: {fileID: 11400000, guid: 868bc1b7f6643b7438a1df117f94787e, type: 2}
+    special: {fileID: 11400000, guid: 0864600243fc8d0438cfa1876b95294f, type: 2}
