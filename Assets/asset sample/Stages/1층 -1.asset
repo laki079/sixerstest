@@ -27,3 +27,5 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f42f5c99554d0714bb1a10723fc08a4f, type: 2}
   - {fileID: 11400000, guid: f54fa8b5a34b21c4d9925bc4daa0772e, type: 2}
   - {fileID: 11400000, guid: 8c066830a7a1bd04ab71bf147e9c5a4a, type: 2}
+  specialCardRewards:
+  - {fileID: 11400000, guid: 868bc1b7f6643b7438a1df117f94787e, type: 2}

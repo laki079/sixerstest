@@ -127,6 +127,18 @@ public class BattleSystem : MonoBehaviour
     // It only becomes their real choice once they click a target.
     private Card pendingCard;
 
+    // True while a FREE special card is being played (see PlaySpecialNow).
+    // Undo and normal card picking wait until it is done.
+    private bool playingSpecialNow;
+
+    // The party member who taunted this round (see the Taunt special card), or
+    // null. Enemies must aim their cards at them. Cleared at the end of every round.
+    private Unit tauntingUnit;
+
+    // While PickCard is waiting, a click on a card in the hand is sent here
+    // instead of starting a normal pick. null the rest of the time.
+    private System.Action<Card> cardPickCallback;
+
     // The party members (by position) who have locked in a card THIS round, in
     // the order they did it. Undo takes the last one off the end.
     private List<int> chosenThisRound = new List<int>();
@@ -426,6 +438,9 @@ public class BattleSystem : MonoBehaviour
         // On the map, artifacts and HP carry over.
         if (RunMemory.InMapBattle)
         {
+            // Special cards won earlier in the run replace their frames.
+            RunMemory.ApplySpecialCards(playerParty);
+
             // Max HP bonuses from artifacts. The prefab starts at full HP, so
             // current HP goes up by the same amount.
             for (int i = 0; i < playerParty.Count; i++)
@@ -520,14 +535,15 @@ public class BattleSystem : MonoBehaviour
     void RefreshUndoButton()
     {
         if (undoButton != null)
-            undoButton.interactable = (state == BattleState.SELECTION && chosenThisRound.Count > 0);
+            undoButton.interactable = (state == BattleState.SELECTION && chosenThisRound.Count > 0
+                && !playingSpecialNow);
     }
 
     // Runs when the Undo button is clicked: the most recent party member gets
     // their card back and it becomes their turn again.
     void OnUndoClicked()
     {
-        if (state != BattleState.SELECTION || chosenThisRound.Count == 0)
+        if (state != BattleState.SELECTION || chosenThisRound.Count == 0 || playingSpecialNow)
             return;
 
         // Take the last entry off the end of the list.
@@ -563,7 +579,19 @@ public class BattleSystem : MonoBehaviour
     // chosen, so the player can still cancel or pick a different card.
     void OnCardSelected(Card card)
     {
+        // A special card is asking the player to pick a card (see PickCard).
+        // This comes first, because a turn-using special card asks while the
+        // round is already playing out (not in SELECTION).
+        if (cardPickCallback != null)
+        {
+            cardPickCallback(card);
+            return;
+        }
+
         if (state != BattleState.SELECTION)
+            return;
+
+        if (playingSpecialNow)
             return;
 
         Unit member = CurrentMember();
@@ -578,7 +606,7 @@ public class BattleSystem : MonoBehaviour
     // empty space, or dropping the card on nothing).
     void OnSelectionCancelled()
     {
-        if (state != BattleState.SELECTION)
+        if (state != BattleState.SELECTION || playingSpecialNow)
             return;
 
         pendingCard = null;
@@ -643,6 +671,18 @@ public class BattleSystem : MonoBehaviour
         // Start from a clean slate, in case a different card was picked before.
         ClearTargeting();
 
+        // A special card has no target: the player confirms it by clicking (or
+        // dragging onto) their OWN panel, so only that panel lights up.
+        if (card.IsSpecial)
+        {
+            dialogueText.text = member.unitName + ", " + card.special.DisplayName
+                + " 사용: 자신을 선택하세요";
+
+            int index = playerParty.IndexOf(member);
+            playerHUDs[index].SetTargetable(true, () => OnTargetChosen(member, member));
+            return;
+        }
+
         // Heal and Shield go to allies; Attack goes to enemies.
         if (card.TargetsAllies)
         {
@@ -701,8 +741,15 @@ public class BattleSystem : MonoBehaviour
     void OnTargetChosen(Unit member, Unit target)
     {
         // Ignore clicks if we're not in the selection stage, or no card is picked.
-        if (state != BattleState.SELECTION || pendingCard == null)
+        if (state != BattleState.SELECTION || pendingCard == null || playingSpecialNow)
             return;
+
+        // A FREE special card happens right away, and the member keeps their turn.
+        if (pendingCard.IsSpecial && !pendingCard.special.usesTurn)
+        {
+            StartCoroutine(PlaySpecialNow(member, pendingCard));
+            return;
+        }
 
         // Spend the card. If it isn't in the hand, ignore the click.
         if (!member.ChooseCard(pendingCard))
@@ -720,13 +767,74 @@ public class BattleSystem : MonoBehaviour
         PromptNextPartyMemberSelection();
     }
 
+    // Plays a FREE special card (one with Uses Turn off) during selection:
+    // spend it, let it do its thing, then show the member's hand again so they
+    // can still pick their card for the round.
+    IEnumerator PlaySpecialNow(Unit member, Card card)
+    {
+        pendingCard = null;
+
+        if (!member.SpendCard(card))
+            yield break;
+
+        playingSpecialNow = true;
+        handDisplay.Clear();
+        ClearTargeting();
+        RefreshUndoButton();
+
+        AddLog(member.unitName + "이(가) " + card.special.DisplayName + " 사용!");
+        yield return card.special.Play(member, card, this);
+
+        playingSpecialNow = false;
+        PromptCardSelection(member); // the hand again, with any returned cards
+        RefreshUndoButton();
+    }
+
+    // For special cards: the living members of "unit"'s own team (unit included).
+    public List<Unit> LivingAlliesOf(Unit unit)
+    {
+        return playerParty.Contains(unit) ? AlivePartyMembers() : AliveEnemies();
+    }
+
+    // For the Taunt special card: for the rest of this round, every enemy card
+    // aimed at the party goes to "unit".
+    public void SetTaunt(Unit unit)
+    {
+        tauntingUnit = unit;
+    }
+
+    // For special cards: shows "choices" in the hand and waits until the player
+    // clicks one, then hands it to "picked". Use it with "yield return".
+    // (System.Action<Card> = "a function that takes a Card and returns nothing".)
+    public IEnumerator PickCard(Unit user, List<Card> choices, string prompt, System.Action<Card> picked)
+    {
+        Card result = null;
+        cardPickCallback = c => result = c;
+
+        dialogueText.text = user.unitName + ", " + prompt;
+        handDisplay.Show(choices);
+
+        // Wait one frame at a time until a card is clicked.
+        while (result == null)
+            yield return null;
+
+        cardPickCallback = null;
+        handDisplay.Clear();
+        picked(result);
+    }
+
     // How an enemy picks its target. The CARD decides who is allowed: an Attack
     // goes to a living party member, a Heal or Shield goes to a living enemy
     // (its own side). If the enemy has an Enemy Behavior assigned, that behavior picks
     // among them (for example the Bully picks the one with the lowest HP).
     // With no behavior, it picks randomly.
+    // TAUNT: if a living party member taunted this round, every enemy card aimed
+    // at the party must go to them.
     Unit ChooseTargetFor(Unit enemy, Card card)
     {
+        if (!card.TargetsAllies && tauntingUnit != null && !tauntingUnit.IsDead())
+            return tauntingUnit;
+
         List<Unit> candidates = card.TargetsAllies
             ? AliveEnemies()
             : AlivePartyMembers();
@@ -766,11 +874,21 @@ public class BattleSystem : MonoBehaviour
         // This list will hold every attack planned for this round.
         List<BattleAction> actions = new List<BattleAction>();
 
+        // Special cards played this round. They are kept OUT of "actions", so
+        // they never clash and are not sorted by number.
+        List<BattleAction> specialActions = new List<BattleAction>();
+
         // A) Each living party member plays the card they picked on the target they clicked.
         foreach (Unit member in playerParty)
         {
             if (member.IsDead())
                 continue;
+
+            if (member.ChosenCard.IsSpecial)
+            {
+                specialActions.Add(new BattleAction { actor = member, card = member.ChosenCard });
+                continue;
+            }
 
             actions.Add(new BattleAction
             {
@@ -781,10 +899,20 @@ public class BattleSystem : MonoBehaviour
             });
         }
 
+        // SPECIAL CARDS (the turn-using ones) happen first, the moment the round
+        // starts, in party order. This is BEFORE the enemies choose, so cards
+        // like Taunt can change what the enemies do.
+        foreach (BattleAction special in specialActions)
+        {
+            AddLog(special.actor.unitName + "이(가) " + special.card.special.DisplayName + " 사용!");
+            yield return special.card.special.Play(special.actor, special.card, this);
+            yield return new WaitForSeconds(0.5f);
+        }
+
         // The NUMBERS of the cards the party chose this round. Enemies are only
         // allowed to look at this if their behavior has "Can See Party Cards" on.
         List<int> partyCards = playerParty
-            .Where(u => !u.IsDead() && u.ChosenCard != null)
+            .Where(u => !u.IsDead() && u.ChosenCard != null && !u.ChosenCard.IsSpecial)
             .Select(u => u.ChosenCard.number)
             .ToList();
 
@@ -953,6 +1081,9 @@ public class BattleSystem : MonoBehaviour
         // so remove them all before the next round starts.
         ClearAllShields();
 
+        // A taunt only lasts one round too.
+        tauntingUnit = null;
+
         // Damage Up / Down count down by one round.
         TickDamageEffects();
 
@@ -1044,7 +1175,7 @@ public class BattleSystem : MonoBehaviour
 
     // Plays one Heal card: shows the message, plays the animation, restores HP at
     // the moment of impact, and updates the HP bar.
-    IEnumerator ApplyHeal(Unit healer, Unit target, int amount)
+    public IEnumerator ApplyHeal(Unit healer, Unit target, int amount)
     {
         dialogueText.text = healer.unitName + "이(가) " + target.unitName + "을(를) " + amount + "만큼 치료했습니다!";
         AddLog("(" + healer.unitName + "이(가) " + target.unitName +
@@ -1079,7 +1210,7 @@ public class BattleSystem : MonoBehaviour
 
     // Plays one Shield card: shows the message, plays the animation, and puts
     // the shield on the target at the moment of impact.
-    IEnumerator ApplyShield(Unit giver, Unit target, int amount)
+    public IEnumerator ApplyShield(Unit giver, Unit target, int amount)
     {
         dialogueText.text = giver.unitName + "이(가) " + target.unitName + "에게 " + amount + "의 방어막을 씌웠습니다!";
         AddLog("(" + giver.unitName + "이(가) " + target.unitName +
@@ -1277,20 +1408,31 @@ public class BattleSystem : MonoBehaviour
         // A won map battle (not the boss: the run ends there) may give an artifact.
         if (playerWon && RunMemory.InMapBattle && !RunMemory.BattleIsFinal && rewardScreen != null)
         {
-            List<Artifact> offers = PickRewardOffers();
+            List<ScriptableObject> offers = PickRewardOffers();
 
             if (offers.Count > 0)
             {
                 bool done = false;
 
-                rewardScreen.Show(offers, playerParty, (artifact, memberIndex) =>
+                rewardScreen.Show(offers, playerParty, (reward, memberIndex, frameIndex) =>
                 {
+                    // "as" is like a cast, but gives null instead of an error
+                    // when the reward is the other kind.
+                    Artifact artifact = reward as Artifact;
+                    SpecialCard special = reward as SpecialCard;
+
                     if (artifact != null)
                     {
                         RunMemory.GiveArtifact(memberIndex, artifact);
                         AddLog("(" + playerParty[memberIndex].unitName + "이(가) 유물 '" +
                             artifact.artifactName + "'을(를) 얻었습니다)");
                         ShowArtifactsOnHUDs(); // show the new icon
+                    }
+                    else if (special != null)
+                    {
+                        RunMemory.GiveSpecialCard(memberIndex, frameIndex, special);
+                        AddLog("(" + playerParty[memberIndex].unitName + "이(가) 특수 카드 '" +
+                            special.DisplayName + "'을(를) 얻었습니다)");
                     }
                     done = true;
                 });
@@ -1324,24 +1466,36 @@ public class BattleSystem : MonoBehaviour
 
     // ---------- REWARDS ----------
 
-    // Up to 3 artifacts from the current fight's Rewards list, in random order,
-    // leaving out empty entries, repeats, and anything the party already owns.
-    List<Artifact> PickRewardOffers()
+    // Up to 3 rewards from the current fight's Rewards (artifacts) and Special
+    // Card Rewards lists together, in random order, leaving out empty entries,
+    // repeats, and anything the party already owns.
+    List<ScriptableObject> PickRewardOffers()
     {
         EnemySetup setup = CurrentSetup();
 
         if (setup == null)
-            return new List<Artifact>();
+            return new List<ScriptableObject>();
 
         // LINQ, one step per line:
-        //   Where    keep only real artifacts the party doesn't own yet
-        //   Distinct drop repeats (the same artifact listed twice)
+        //   Where    keep only real ones the party doesn't own yet
+        //   Distinct drop repeats (the same one listed twice)
+        //   Cast     treat each as a plain ScriptableObject, so both lists fit together
+        //   Concat   join the two lists into one
         //   OrderBy  sort by a random number = shuffle
         //   Take(3)  keep the first 3
-        return setup.rewards
+        var artifacts = setup.rewards
             .Where(a => a != null && !RunMemory.Owns(a))
             .Distinct()
-            .OrderBy(a => Random.value)
+            .Cast<ScriptableObject>();
+
+        var specials = setup.specialCardRewards
+            .Where(s => s != null && !RunMemory.OwnsSpecialCard(s))
+            .Distinct()
+            .Cast<ScriptableObject>();
+
+        return artifacts
+            .Concat(specials)
+            .OrderBy(r => Random.value)
             .Take(3)
             .ToList();
     }

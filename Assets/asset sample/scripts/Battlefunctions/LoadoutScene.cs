@@ -14,7 +14,8 @@ using UnityEngine.UI;
 // button ("전투 시작") loads the Battle scene.
 //
 // A frame's number (its speed and strength) never changes here. Only the effect
-// inside it does.
+// inside it does. A SPECIAL card frame (from a Deck Preset, or won on the map)
+// is shown in gold as "★ name" and is LOCKED: it can't be clicked.
 //
 // WHERE THE CHOICES GO
 // When you press start they are saved into LoadoutMemory, which survives the
@@ -55,12 +56,14 @@ public class LoadoutScene : MonoBehaviour
 	public Vector2 frameSize = new Vector2(240f, 60f);
 	public int fontSize = 30;
 	public Color backgroundColor = new Color(0.1f, 0.12f, 0.16f, 1f);
+	public Color specialCardColor = new Color(1f, 0.85f, 0.3f);   // locked special card frames
 
 	// ---------- WHAT WE READ FROM THE PARTY ----------
 	// One entry per party member, all in the same order.
 	private List<string> names = new List<string>();               // their names
 	private List<List<int>> numbers = new List<List<int>>();       // each frame's number
 	private List<List<CardEffect>> choices = new List<List<CardEffect>>(); // each frame's chosen effect
+	private List<List<SpecialCard>> specials = new List<List<SpecialCard>>(); // each frame's special card (null = none)
 
 	private Font activeFont;
 
@@ -104,6 +107,7 @@ public class LoadoutScene : MonoBehaviour
 		names.Clear();
 		numbers.Clear();
 		choices.Clear();
+		specials.Clear();
 
 		foreach (GameObject prefab in partyData.memberPrefabs)
 		{
@@ -123,11 +127,21 @@ public class LoadoutScene : MonoBehaviour
 
 			List<int> frameNumbers = new List<int>();
 			List<CardEffect> frameEffects = new List<CardEffect>();
+			List<SpecialCard> frameSpecials = new List<SpecialCard>();
 
 			foreach (Card frame in frames)
 			{
 				frameNumbers.Add(frame.number);
 				frameEffects.Add(frame.effect);
+				frameSpecials.Add(frame.special); // from the Deck Preset, or null
+			}
+
+			// Special cards won on the map replace their frames. names.Count is
+			// this member's position (they haven't been added to the list yet).
+			foreach (KeyValuePair<int, SpecialCard> pair in RunMemory.SpecialCardsOf(names.Count))
+			{
+				if (pair.Key < frameSpecials.Count)
+					frameSpecials[pair.Key] = pair.Value;
 			}
 
 			// If the player chose effects before (for example before a Retry),
@@ -144,6 +158,7 @@ public class LoadoutScene : MonoBehaviour
 			names.Add(unit.unitName);
 			numbers.Add(frameNumbers);
 			choices.Add(frameEffects);
+			specials.Add(frameSpecials);
 		}
 	}
 
@@ -220,6 +235,23 @@ public class LoadoutScene : MonoBehaviour
 				int number = numbers[i][f];
 
 				FrameView view = CreateFrameButton(column);
+
+				// A special card frame is locked: gold, its name, and no clicking.
+				SpecialCard special = specials[i][f];
+				if (special != null)
+				{
+					view.label.text = "★ " + special.DisplayName;
+					view.image.color = specialCardColor;
+
+					// "interactable = false" switches the button off. A switched-off
+					// button is normally drawn greyed out; making its "disabled"
+					// color white keeps the gold as it is.
+					ColorBlock colors = view.button.colors;
+					colors.disabledColor = Color.white;
+					view.button.colors = colors;
+					view.button.interactable = false;
+					continue; // skip the normal click-to-change setup below
+				}
 
 				// Redraws the button to match its current effect.
 				System.Action refresh = () =>

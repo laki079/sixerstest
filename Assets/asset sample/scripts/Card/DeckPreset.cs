@@ -15,6 +15,9 @@ using UnityEngine;
 //                  An empty frame attacks for damage equal to its number.
 //   Special Cards  Frames that START with an effect inside: a number and an
 //                  Effect (Attack, Heal or Shield). Its strength is its number.
+//                  If an entry's "Special" field holds a Special Card asset,
+//                  that frame is a special card instead (number and effect are
+//                  ignored). Special cards are for PARTY members only.
 // A unit's deck is both lists together. The deck can be any length.
 //
 // FOR PARTY MEMBERS, the loadout screen lets the player change the effect of

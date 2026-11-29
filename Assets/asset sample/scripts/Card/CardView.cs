@@ -19,6 +19,7 @@ public class CardView :
     public Text numberText;   // the big number
     public Text captionText;  // the small text under it, like "ATK" or "HEAL +5"
     public Image frame;       // the card's background (tinted by card type)
+    public Image iconImage;   // OPTIONAL: a special card's Icon, shown instead of the number
 
     // How quickly the card glides to its target. Higher = snappier.
     public float followSpeed = 14f;
@@ -44,8 +45,24 @@ public class CardView :
         this.card = card;
         this.owner = owner;
 
+        // A special card has no number. It shows its Icon if it has one, or a
+        // star if it doesn't. Normal cards show their number and no icon.
+        bool showIcon = card.IsSpecial && card.special.icon != null && iconImage != null;
+
+        if (iconImage != null)
+        {
+            iconImage.gameObject.SetActive(showIcon);
+            if (showIcon)
+                iconImage.sprite = card.special.icon;
+        }
+
         if (numberText != null)
-            numberText.text = card.number.ToString();
+        {
+            if (showIcon)
+                numberText.text = "";
+            else
+                numberText.text = card.IsSpecial ? "★" : card.number.ToString();
+        }
 
         if (captionText != null)
             captionText.text = caption;
