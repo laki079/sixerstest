@@ -90,19 +90,15 @@ public class MapScreen : MonoBehaviour
 			return;
 		}
 
-		activeFont = (font != null) ? font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+		activeFont = UIBuilder.FontOrDefault(font);
 
-		Canvas canvas = GetComponentInParent<Canvas>();
-		if (canvas == null)
-			canvas = FindAnyObjectByType<Canvas>();
+		canvasRect = UIBuilder.FindCanvasRoot(this);
 
-		if (canvas == null)
+		if (canvasRect == null)
 		{
 			Debug.LogError("MapScreen: no Canvas found. Add one (GameObject > UI > Canvas).");
 			return;
 		}
-
-		canvasRect = (RectTransform)canvas.rootCanvas.transform;
 
 		if (font == null)
 			Debug.LogWarning("MapScreen: no Font assigned. Unity's built-in font has no Korean letters, so the text will be blank.");
@@ -216,10 +212,9 @@ public class MapScreen : MonoBehaviour
 		if (screenRoot != null)
 			Destroy(screenRoot);
 
-		screenRoot = new GameObject("MapScreen", typeof(RectTransform), typeof(Image));
-		screenRoot.transform.SetParent(canvasRect, false);
-		Stretch((RectTransform)screenRoot.transform, 0f, 0f, 0f, 0f);
-		screenRoot.GetComponent<Image>().color = backgroundColor;
+		Image background = UIBuilder.CreateImage(canvasRect, "MapScreen", backgroundColor);
+		screenRoot = background.gameObject;
+		UIBuilder.Fill(background.rectTransform);
 
 		CreateText(screenRoot.transform, "Title", map.mapName, fontSize + 14,
 			new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -120f), new Vector2(0f, -30f));
@@ -233,7 +228,7 @@ public class MapScreen : MonoBehaviour
 		GameObject area = new GameObject("MapArea", typeof(RectTransform));
 		area.transform.SetParent(screenRoot.transform, false);
 		RectTransform areaRect = (RectTransform)area.transform;
-		Stretch(areaRect, sideMargin, bottomMargin, sideMargin, topMargin);
+		UIBuilder.Stretch(areaRect, new Vector2(sideMargin, bottomMargin), new Vector2(-sideMargin, -topMargin));
 		areaRect.pivot = Vector2.zero;
 
 		// Make Unity work out the sizes right now, so areaRect.rect is correct
@@ -351,8 +346,10 @@ public class MapScreen : MonoBehaviour
 	{
 		MapNode node = map.nodes[index];
 
-		GameObject go = new GameObject("Node " + index, typeof(RectTransform), typeof(Image), typeof(Button));
-		go.transform.SetParent(parent, false);
+		// A copy of the loop number, so each button remembers its OWN node.
+		int nodeIndex = index;
+		Button button = UIBuilder.CreateButton(parent, "Node " + index, Color.white, () => OnNodeClicked(nodeIndex));
+		GameObject go = button.gameObject;
 
 		RectTransform rt = (RectTransform)go.transform;
 		rt.anchorMin = Vector2.zero;
@@ -380,13 +377,7 @@ public class MapScreen : MonoBehaviour
 			image.color = typeColor * lockedTint; // multiplying two colors darkens it
 
 		// Only available nodes can be clicked.
-		Button button = go.GetComponent<Button>();
-		button.targetGraphic = image;
 		button.interactable = isAvailable;
-
-		// A copy of the loop number, so each button remembers its OWN node.
-		int nodeIndex = index;
-		button.onClick.AddListener(() => OnNodeClicked(nodeIndex));
 
 		Text label = CreateText(go.transform, "Label", NodeLabel(node), fontSize - 6,
 			Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
@@ -426,12 +417,12 @@ public class MapScreen : MonoBehaviour
 	// right length and turned to the right angle.
 	void CreateLine(RectTransform parent, Vector2 from, Vector2 to, Color color)
 	{
-		GameObject go = new GameObject("Line", typeof(RectTransform), typeof(Image));
-		go.transform.SetParent(parent, false);
+		Image image = UIBuilder.CreateImage(parent, "Line", color);
+		image.raycastTarget = false; // lines never catch clicks
 
 		Vector2 difference = to - from;
 
-		RectTransform rt = (RectTransform)go.transform;
+		RectTransform rt = image.rectTransform;
 		rt.anchorMin = Vector2.zero;
 		rt.anchorMax = Vector2.zero;
 		// Pivot on the left middle, so the line grows from "from" towards "to".
@@ -443,46 +434,15 @@ public class MapScreen : MonoBehaviour
 		// Mathf.Rad2Deg turns that into degrees, which rotations use.
 		float angle = Mathf.Atan2(difference.y, difference.x) * Mathf.Rad2Deg;
 		rt.localRotation = Quaternion.Euler(0f, 0f, angle);
-
-		Image image = go.GetComponent<Image>();
-		image.color = color;
-		image.raycastTarget = false; // lines never catch clicks
 	}
 
-	// Makes a RectTransform fill its parent, minus a margin on each side.
-	void Stretch(RectTransform rt, float left, float bottom, float right, float top)
-	{
-		rt.anchorMin = Vector2.zero;
-		rt.anchorMax = Vector2.one;
-		rt.offsetMin = new Vector2(left, bottom);
-		rt.offsetMax = new Vector2(-right, -top);
-	}
-
-	// Makes one centred Text. The anchors and offsets say where it goes inside its parent.
+	// Makes one centred Text (see UIBuilder). The anchors and offsets say where
+	// it goes inside its parent.
 	Text CreateText(Transform parent, string objectName, string content, int size,
 		Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax)
 	{
-		GameObject go = new GameObject(objectName, typeof(RectTransform), typeof(Text));
-		go.transform.SetParent(parent, false);
-
-		RectTransform rt = (RectTransform)go.transform;
-		rt.anchorMin = anchorMin;
-		rt.anchorMax = anchorMax;
-		rt.offsetMin = offsetMin;
-		rt.offsetMax = offsetMax;
-
-		Text text = go.GetComponent<Text>();
-		text.font = activeFont;
-		text.fontSize = size;
-		text.text = content;
-		text.alignment = TextAnchor.MiddleCenter;
-		text.color = Color.white;
-		text.horizontalOverflow = HorizontalWrapMode.Overflow;
-		text.verticalOverflow = VerticalWrapMode.Overflow;
-
-		// Let the button underneath catch the mouse, not the text.
-		text.raycastTarget = false;
-
+		Text text = UIBuilder.CreateText(parent, objectName, content, activeFont, size);
+		UIBuilder.SetAnchors(text.rectTransform, anchorMin, anchorMax, offsetMin, offsetMax);
 		return text;
 	}
 }

@@ -18,7 +18,7 @@ public static class StageMemory
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
 	static void ResetOnPlay()
 	{
-		CurrentStage = 0;
+		Reset();
 	}
 
 	// 0 = the first stage. "{ get; private set; }" = anyone can read it, but

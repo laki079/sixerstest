@@ -54,12 +54,12 @@ public class RewardScreen : MonoBehaviour
 	private List<ScriptableObject> offers;
 	private List<Unit> party;              // who can receive one
 	// What to call when done: the chosen reward, the member position, and the
-	// frame position (special cards only; -1 for an artifact).
+	// frame position (effects only; -1 for an artifact).
 	// (null, -1, -1) = the player skipped.
 	private System.Action<ScriptableObject, int, int> onDone;
 
 	// Shows the panel.
-	//   offers = the rewards to choose from (1 to 3), artifacts and/or special cards
+	//   offers = the rewards to choose from (1 to 3), artifacts and/or effects
 	//   party  = the party members, in party order
 	//   done   = called once at the end with the choice
 	public void Show(List<ScriptableObject> offers, List<Unit> party, System.Action<ScriptableObject, int, int> done)
@@ -68,12 +68,12 @@ public class RewardScreen : MonoBehaviour
 		this.party = party;
 		onDone = done;
 
-		activeFont = (font != null) ? font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+		activeFont = UIBuilder.FontOrDefault(font);
 
 		ShowRewardChoice();
 	}
 
-	// ---------- READING A REWARD (artifact or special card) ----------
+	// ---------- READING A REWARD (artifact or effect) ----------
 	// "(CardEffect)reward" is a "cast": it tells C# "I know this is a
 	// CardEffect", so its fields can be used. The "is" check makes sure first.
 
@@ -138,18 +138,17 @@ public class RewardScreen : MonoBehaviour
 
 		if (icon != null)
 		{
-			GameObject iconObject = new GameObject("Icon", typeof(RectTransform), typeof(Image));
-			iconObject.transform.SetParent(cardRect, false);
+			Image iconImage = UIBuilder.CreateImage(cardRect, "Icon", Color.white);
+			iconImage.sprite = icon;
 
-			RectTransform iconRect = (RectTransform)iconObject.transform;
+			// Centred along the card's top edge, 15 pixels down from it.
+			RectTransform iconRect = iconImage.rectTransform;
 			iconRect.anchorMin = new Vector2(0.5f, 1f);
 			iconRect.anchorMax = new Vector2(0.5f, 1f);
 			iconRect.pivot = new Vector2(0.5f, 1f);
 			iconRect.sizeDelta = new Vector2(80f, 80f);
 			iconRect.anchoredPosition = new Vector2(0f, -15f);
 
-			Image iconImage = iconObject.GetComponent<Image>();
-			iconImage.sprite = icon;
 			iconImage.preserveAspect = true;
 			iconImage.raycastTarget = false;
 
@@ -254,6 +253,8 @@ public class RewardScreen : MonoBehaviour
 
 	// ---------- BUILDING BLOCKS ----------
 
+	// (The basic pieces come from UIBuilder, shared with the other code-built screens.)
+
 	// Removes the old panel (if any) and makes a fresh dark overlay that covers
 	// the whole screen. The overlay also blocks clicks on the battle behind it.
 	RectTransform NewPanel()
@@ -261,24 +262,14 @@ public class RewardScreen : MonoBehaviour
 		if (panelRoot != null)
 			Destroy(panelRoot);
 
-		Canvas canvas = GetComponentInParent<Canvas>();
-		if (canvas == null)
-			canvas = FindAnyObjectByType<Canvas>();
-
-		panelRoot = new GameObject("RewardPanel", typeof(RectTransform), typeof(Image));
-		panelRoot.transform.SetParent(canvas.rootCanvas.transform, false);
+		Image overlay = UIBuilder.CreateImage(UIBuilder.FindCanvasRoot(this), "RewardPanel", overlayColor);
+		panelRoot = overlay.gameObject;
 
 		// The last child of a Canvas is drawn on top of everything else.
 		panelRoot.transform.SetAsLastSibling();
 
-		RectTransform rt = (RectTransform)panelRoot.transform;
-		rt.anchorMin = Vector2.zero;
-		rt.anchorMax = Vector2.one;
-		rt.offsetMin = Vector2.zero;
-		rt.offsetMax = Vector2.zero;
-
-		panelRoot.GetComponent<Image>().color = overlayColor;
-
+		RectTransform rt = overlay.rectTransform;
+		UIBuilder.Fill(rt);
 		return rt;
 	}
 
@@ -287,21 +278,9 @@ public class RewardScreen : MonoBehaviour
 	GameObject CreateButton(RectTransform parent, string objectName, string label, Vector2 position,
 		Vector2 size, Color color, System.Action onClick)
 	{
-		GameObject go = new GameObject(objectName, typeof(RectTransform), typeof(Image), typeof(Button));
-		go.transform.SetParent(parent, false);
-
-		RectTransform rt = (RectTransform)go.transform;
-		rt.anchorMin = new Vector2(0.5f, 0.5f);
-		rt.anchorMax = new Vector2(0.5f, 0.5f);
-		rt.sizeDelta = size;
-		rt.anchoredPosition = position;
-
-		Image image = go.GetComponent<Image>();
-		image.color = color;
-
-		Button button = go.GetComponent<Button>();
-		button.targetGraphic = image;
-		button.onClick.AddListener(() => onClick());
+		Button button = UIBuilder.CreateButton(parent, objectName, color, onClick);
+		RectTransform rt = (RectTransform)button.transform;
+		UIBuilder.PlaceAt(rt, position, size);
 
 		if (!string.IsNullOrEmpty(label))
 		{
@@ -309,21 +288,15 @@ public class RewardScreen : MonoBehaviour
 			text.color = darkTextColor;
 		}
 
-		return go;
+		return button.gameObject;
 	}
 
 	// A centred Text of a fixed size, placed relative to the middle of its parent.
 	Text CreateText(RectTransform parent, string objectName, string content, int size,
 		Vector2 position, Vector2 boxSize)
 	{
-		Text text = MakeText(parent, objectName, content, size);
-
-		RectTransform rt = (RectTransform)text.transform;
-		rt.anchorMin = new Vector2(0.5f, 0.5f);
-		rt.anchorMax = new Vector2(0.5f, 0.5f);
-		rt.sizeDelta = boxSize;
-		rt.anchoredPosition = position;
-
+		Text text = UIBuilder.CreateText(parent, objectName, content, activeFont, size);
+		UIBuilder.PlaceAt(text.rectTransform, position, boxSize);
 		return text;
 	}
 
@@ -332,33 +305,8 @@ public class RewardScreen : MonoBehaviour
 	Text CreateStretchedText(RectTransform parent, string objectName, string content, int size,
 		Vector2 offsetMin, Vector2 offsetMax)
 	{
-		Text text = MakeText(parent, objectName, content, size);
-
-		RectTransform rt = (RectTransform)text.transform;
-		rt.anchorMin = Vector2.zero;
-		rt.anchorMax = Vector2.one;
-		rt.offsetMin = offsetMin;
-		rt.offsetMax = offsetMax;
-
-		return text;
-	}
-
-	// The shared part of making a Text.
-	Text MakeText(RectTransform parent, string objectName, string content, int size)
-	{
-		GameObject go = new GameObject(objectName, typeof(RectTransform), typeof(Text));
-		go.transform.SetParent(parent, false);
-
-		Text text = go.GetComponent<Text>();
-		text.font = activeFont;
-		text.fontSize = size;
-		text.text = content;
-		text.alignment = TextAnchor.MiddleCenter;
-		text.color = Color.white;
-		text.horizontalOverflow = HorizontalWrapMode.Overflow;
-		text.verticalOverflow = VerticalWrapMode.Overflow;
-		text.raycastTarget = false; // let the button underneath catch the mouse
-
+		Text text = UIBuilder.CreateText(parent, objectName, content, activeFont, size);
+		UIBuilder.Stretch(text.rectTransform, offsetMin, offsetMax);
 		return text;
 	}
 }

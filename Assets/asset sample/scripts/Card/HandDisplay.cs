@@ -313,45 +313,21 @@ public class HandDisplay : MonoBehaviour
         // A picture in the middle of the card, used by effects that have an
         // Icon. It stays hidden otherwise (see CardView.Setup, which also moves
         // the number into the top-left corner when the picture is shown).
-        GameObject iconObject = new GameObject("Icon", typeof(RectTransform), typeof(Image));
-        iconObject.transform.SetParent(go.transform, false);
-
-        RectTransform iconRect = (RectTransform)iconObject.transform;
-        iconRect.anchorMin = new Vector2(0.18f, 0.34f);
-        iconRect.anchorMax = new Vector2(0.82f, 0.82f);
-        iconRect.offsetMin = Vector2.zero;
-        iconRect.offsetMax = Vector2.zero;
-
-        view.iconImage = iconObject.GetComponent<Image>();
+        view.iconImage = UIBuilder.CreateImage(go.transform, "Icon", Color.white);
+        UIBuilder.SetAnchors(view.iconImage.rectTransform, new Vector2(0.18f, 0.34f), new Vector2(0.82f, 0.82f),
+            Vector2.zero, Vector2.zero);
         view.iconImage.preserveAspect = true; // don't stretch the picture
         view.iconImage.raycastTarget = false; // the card catches the mouse, not the picture
 
         return view;
     }
 
-    // Makes one centred Text that fills a part of its parent.
+    // Makes one centred, dark Text that fills a part of its parent (see UIBuilder).
     Text CreateLabel(Transform parent, string labelName, int fontSize, Vector2 anchorMin, Vector2 anchorMax)
     {
-        GameObject go = new GameObject(labelName, typeof(RectTransform), typeof(Text));
-        go.transform.SetParent(parent, false);
-
-        RectTransform rt = (RectTransform)go.transform;
-        rt.anchorMin = anchorMin;
-        rt.anchorMax = anchorMax;
-        rt.offsetMin = Vector2.zero;
-        rt.offsetMax = Vector2.zero;
-
-        Text text = go.GetComponent<Text>();
-        text.font = (cardFont != null) ? cardFont : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        text.fontSize = fontSize;
-        text.alignment = TextAnchor.MiddleCenter;
+        Text text = UIBuilder.CreateText(parent, labelName, "", cardFont, fontSize);
+        UIBuilder.SetAnchors(text.rectTransform, anchorMin, anchorMax, Vector2.zero, Vector2.zero);
         text.color = new Color(0.15f, 0.12f, 0.1f);
-        text.horizontalOverflow = HorizontalWrapMode.Overflow;
-        text.verticalOverflow = VerticalWrapMode.Overflow;
-
-        // Let the card itself catch the mouse, not the text on top of it.
-        text.raycastTarget = false;
-
         return text;
     }
 

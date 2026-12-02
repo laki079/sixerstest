@@ -21,19 +21,21 @@ The developer is learning Unity and C# while building it, so this file also reco
   (`Text`, `Image`, `Button`). NOT TextMeshPro.
 - Moving to the 6000.3 LTS line was discussed and postponed. Unity does not support downgrading in place.
 - Scripts live in `Assets/asset sample/scripts/`, in subfolders: `Battlefunctions/` (BattleSystem,
-  BattleHUD, BattleAnimator, EndScreen), `Card/` (Card, CardView, Deck, DeckPreset, HandDisplay,
+  BattleHUD, BattleAnimator, EndScreen), `Card/` (Card, CardView, DeckPreset, HandDisplay,
   PointerInput, TargetArrow), `playerenemy/` (Unit, EnemyBehavior, EnemySetup, PartyData, StageMemory),
-  `Map/` (MapData, MapScreen, RunMemory), `Artifacts/` and `Effects/`. Scenes: `MapScene` (where the
+  `Map/` (MapData, MapScreen, RunMemory), `Artifacts/`, `Effects/` and `UI/` (UIBuilder). Scenes: `MapScene` (where the
   game starts) and `SampleScene` (battle). Both must be in File > Build Profiles > Scene List, with
   MapScene first. (The Loadout scene was removed.)
 - Game resolution is locked to 16:9 (reference 1920x1080). Fullscreen letterboxing is postponed.
 - The project's Korean font is `Assets/asset sample/Fonts/NanumSquareRoundB.ttf` (Nanum, SIL OFL).
   `Orange kid.ttf` has no Korean.
-- Content folders in `Assets/asset sample/`: `Decks/`, `EnemyBehavior/`, `Stages/` (Enemy Setups),
+- Content folders in `Assets/asset sample/`: `Decks/` (`Deckpreset/`, and `Effects/` with the effect
+  assets in `effects/` and their `icons/`), `EnemyBehavior/`, `Stages/` (Enemy Setups),
   `Articacts/` (artifact assets + icons; the folder name is spelled that way), `NewMap.asset`, `MyParty.asset`.
 - SampleScene's Battle System has NO Enemy Prefabs and NO Stages, so battles only work when started
   from the map (pressing Play in SampleScene alone stops with "need at least one player and one enemy").
-- `Deck.cs` is a leftover from an early attempt. Check it before relying on it.
+- TextMesh Pro's "Examples & Extras" and the template's Welcome page were deleted (unused). Keep
+  `Assets/TextMesh Pro/Resources` (Unity's UI package may want its settings).
 
 ## Game rules (the source of truth)
 - A card is a FRAME with a number 1-6 (decks can use other numbers). The number is both its SPEED
@@ -72,12 +74,17 @@ The developer is learning Unity and C# while building it, so this file also reco
 
 ## Scripts
 - `BattleSystem` - the battle state machine (START/SELECTION/RESOLVE/WON/LOST), spawning into slots,
-  selection flow, `ResolveRound`, Apply* methods, `ClearAllShields`, `EndBattle`.
+  selection flow, `ResolveRound`, Apply* methods (all use `AnimateOrApply` + `ReadingPause`),
+  `ClearAllShields`, `EndBattle`. Small helpers: `AddLog` (public), `Announce` (main box + log),
+  `AllUnits`, `RefreshHUD`.
 - `Unit` - stats, deck/hand (`BuildFrames`, `SetPlacedEffects`, `ChooseCard`), shield, `TakeDamage`, `Heal`.
 - `Card` - number + `effect` (a `CardEffect` asset; null = attack), `frameIndex`, helpers `IsAttack`,
-  `TargetsAllies`, `IsFree`, `EffectName`. To add an effect: write a new `CardEffect` kind (see Effects).
-- `DeckPreset` (ScriptableObject) - `cards` (empty frames) and `specialCards` (number + effect asset;
-  the field keeps its old name so saved presets still load).
+  `TargetsAllies`, `IsSelf`, `IsFree`, `EffectName`. To add an effect: write a new `CardEffect` kind (see Effects).
+- `DeckPreset` (ScriptableObject) - `cards` (empty frames) and `effectCards` (number + effect asset;
+  `[FormerlySerializedAs("specialCards")]` keeps saved presets loading).
+- `UIBuilder` (static) - shared pieces for code-built screens: `CreateText`, `CreateImage`,
+  `CreateButton`, `Stretch`/`Fill`/`PlaceAt`/`SetAnchors`, `FontOrDefault`, `FindCanvasRoot`. Used by
+  MapScreen, RewardScreen, HandDisplay, ArtifactIcon, ArtifactTooltip, TargetArrow. Use it for new UI.
 - `PartyData` (ScriptableObject) - the party's prefabs, shared by the Battle and Map scenes.
 - `EnemyBehavior` (ScriptableObject) - enemy personalities: card strategy (Random, Highest, LowWhenHurt,
   MatchPartyCard) and target strategy (Random, LowestHP), plus a `canSeePartyCards` switch.
@@ -103,8 +110,10 @@ The developer is learning Unity and C# while building it, so this file also reco
 - Read the mouse ONLY through `PointerInput`. It works with the old Input Manager and the new Input
   System. Calling `UnityEngine.Input` directly can throw errors.
 - Use current Unity 6 APIs (for example `FindAnyObjectByType`, not `FindObjectOfType` or
-  `FindFirstObjectByType`). The built-in font is `Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")`
-  and it has NO Korean glyphs, so pass in the project's Korean font.
+  `FindFirstObjectByType`). The built-in font (`UIBuilder.FontOrDefault` falls back to it) has NO
+  Korean glyphs, so pass in the project's Korean font.
+- In `ResolveRound` the order per card is: actor down -> clash (whiff) -> taunt redirect -> target down
+  -> play. The clash comes before the target check so a clash is always announced.
 - The main Canvas is probably Screen Space - Camera, so sprites can draw OVER UI unless the Canvas's
   Order in Layer is higher than the sprites'.
 - `HandDisplay` moves its container to the bottom-centre of the root Canvas at runtime and disables
@@ -141,12 +150,12 @@ The developer is learning Unity and C# while building it, so this file also reco
   `description`, `icon`, `color`, `target` (`EffectTarget` Enemy/Ally/Self), `usesTurn`, and ONE moment:
   `Play(user, target, strength, played, battle)` (abstract coroutine). One script per kind, menu
   Create > Battle > Effect > ...; a kind's constructor only sets STARTING Inspector values.
-- Kinds: HealEffect, ShieldEffect, DamageUpEffect, DamageDownEffect (basic), RefillHandCard [free]
-  (all spent cards back except the played frame), TakeBackCard [free] (player picks ONE spent card, not
-  the played frame and not a RefillHand one; enemies get a random one), PartyCareCard (Heal or Shield
-  every living ally of the user by the strength), TauntCard (sets the user's side taunter; cards from
+- Kinds: HealEffect, ShieldEffect, DamageUpEffect, DamageDownEffect (basic), RefillHandEffect [free]
+  (all spent cards back except the played frame), TakeBackEffect [free] (player picks ONE spent card, not
+  the played frame and not a RefillHand one; enemies get a random one), PartyCareEffect (Heal or Shield
+  every living ally of the user by the strength), TauntEffect (sets the user's side taunter; cards from
   the other team aimed at that side and resolving LATER this round go to the taunter; shield = strength).
-  The four old "...Card" files keep their names so existing assets keep working.
+  (The last four were "...Card"; renamed with their .meta files kept, so assets stay linked.)
 - Every card: number = speed, strength (via `BattleSystem.CardStrength`, artifacts) and clash, for ALL
   effects. `BattleSystem.PlayCard` plays any card (attack, or `effect.Play`; Self effects get a
   "X이(가) 이름 사용!" log line). FREE (party only, `usesTurn` off): `PlayEffectNow` runs it right away
@@ -155,7 +164,7 @@ The developer is learning Unity and C# while building it, so this file also reco
 - Taunt: `partyTaunter` / `enemyTaunter`, applied in the play-out loop (and in `ChooseTargetFor` for a
   free party taunt), cleared at round end. Public helpers for kinds: `ApplyHeal`, `ApplyShield`,
   `ApplyDamageEffect(giver, target, isUp, rounds)`, `LivingAlliesOf`, `IsPartyMember`, `SetTaunt`,
-  `AddLogLine`, `PickCard`. Unit helpers: `SpendCard`, `SpentCards`, `ReturnCard`, `ReturnSpentCards`.
+  `AddLog`, `PickCard`. Unit helpers: `SpendCard`, `SpentCards`, `ReturnCard`, `ReturnSpentCards`.
 - Hand: caption = effect name (or `HandDisplay.attackCaption`), color = effect color. An effect icon
   shows in the middle and the number moves to the top-left corner (`CardView`).
 - Run: a run starts with the Deck Presets' effects (`Unit.BuildFrames`); `RunMemory` stores only the

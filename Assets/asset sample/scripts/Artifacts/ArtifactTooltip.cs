@@ -65,32 +65,19 @@ public static class ArtifactTooltip
 	// Builds the box once per scene.
 	static void Build(RectTransform canvasRect)
 	{
-		box = new GameObject("ArtifactTooltip", typeof(RectTransform), typeof(Image));
-		box.transform.SetParent(canvasRect, false);
+		Image background = UIBuilder.CreateImage(canvasRect, "ArtifactTooltip", new Color(0.05f, 0.05f, 0.08f, 0.95f));
+		background.raycastTarget = false; // never block the mouse, or it would flicker
+		box = background.gameObject;
 
-		RectTransform boxRect = (RectTransform)box.transform;
+		RectTransform boxRect = background.rectTransform;
 		boxRect.anchorMin = new Vector2(0.5f, 0.5f);
 		boxRect.anchorMax = new Vector2(0.5f, 0.5f);
 
-		Image background = box.GetComponent<Image>();
-		background.color = new Color(0.05f, 0.05f, 0.08f, 0.95f);
-		background.raycastTarget = false; // never block the mouse, or it would flicker
-
-		GameObject textObject = new GameObject("Text", typeof(RectTransform), typeof(Text));
-		textObject.transform.SetParent(box.transform, false);
-
-		RectTransform textRect = (RectTransform)textObject.transform;
-		textRect.anchorMin = Vector2.zero;
-		textRect.anchorMax = Vector2.one;
-		textRect.offsetMin = new Vector2(Padding, Padding);
-		textRect.offsetMax = new Vector2(-Padding, -Padding);
-
-		text = textObject.GetComponent<Text>();
-		text.color = Color.white;
+		// The font and size are set each time in Show.
+		text = UIBuilder.CreateText(box.transform, "Text", "", null, 24);
+		UIBuilder.Stretch(text.rectTransform, new Vector2(Padding, Padding), new Vector2(-Padding, -Padding));
 		text.alignment = TextAnchor.UpperLeft;
 		text.horizontalOverflow = HorizontalWrapMode.Wrap;
-		text.verticalOverflow = VerticalWrapMode.Overflow;
 		text.supportRichText = true; // for the <b>bold</b> name
-		text.raycastTarget = false;
 	}
 }

@@ -7,27 +7,26 @@ using UnityEngine.UI;
 // =====================================================================
 // THE BIG PICTURE: how one battle works
 //
-//   1. SETUP      Spawn every unit into its slot and fill in the HUDs. Then put
-//                 the effects placed during the run into the party's frames.
+//   1. SETUP      Spawn every unit into its slot and fill in the HUDs. In a map
+//                 battle, also put in the run's placed effects, artifacts and HP.
 //   2. SELECTION  Each party member, one after another, picks a card and
-//                 then a target (click an enemy for an Attack, an ally for
-//                 a Heal). Nothing happens yet.
-//   3. RESOLVE    Every unit's card is collected (the enemies pick random
-//                 cards). Attacks are played out from the lowest card
-//                 number to the highest.
-//   4. Go back to step 2, until one whole side is defeated. Then the end
-//                 screen appears, where the player can retry.
+//                 then a target. Nothing happens yet (except FREE cards,
+//                 which happen at once, see PlayEffectNow).
+//   3. RESOLVE    Each enemy picks a card and a target (with its Enemy
+//                 Behavior, or at random). Every card is then played out
+//                 from the lowest number to the highest.
+//   4. Go back to step 2, until one whole side is defeated. Then (after a
+//                 map win) the reward screen, then the end screen.
 //
 // RULES BUILT IN
-//   - Lower card number = faster = attacks first.
-//   - A card is a FRAME: its number is both its speed and its strength. An
-//     empty frame (Attack) deals damage equal to its number. A Heal frame
-//     restores that much HP instead. A Shield frame gives that much shield,
-//     which soaks up damage first and disappears at the end of the round.
-//   - If two or more units play the SAME number, all of those cards are
-//     cancelled ("whiffed"), attacks AND heals, even on the same team.
-//   - If a unit is knocked out before its turn, its card never takes effect.
-//     A heal aimed at a unit that is already knocked out fizzles.
+//   - A card is a FRAME: its number is its speed (lower = sooner) AND its
+//     strength. An empty frame attacks for that much damage. A frame with an
+//     effect (치료, 방어, 리필...) lets the effect use the strength instead.
+//   - If two or more cards share a number, all of them are cancelled
+//     ("whiffed"), whatever they are, even on the same team.
+//   - A unit knocked out before its turn never plays its card. A card aimed
+//     at a unit that is already knocked out fizzles.
+//   - Shields soak up damage first and disappear at the end of every round.
 // =====================================================================
 
 // The battle can only be in one of these stages at a time.
@@ -129,7 +128,7 @@ public class BattleSystem : MonoBehaviour
 
     // True while a FREE card is being played (see PlayEffectNow).
     // Undo and normal card picking wait until it is done.
-    private bool playingSpecialNow;
+    private bool playingFreeCardNow;
 
     // Who taunted this round on each side (see the Taunt effect), or null.
     // Cards from the other team aimed at that side go to them instead.
@@ -152,15 +151,15 @@ public class BattleSystem : MonoBehaviour
     {
         public Unit actor;      // who is playing the card
         public Unit target;     // who it is aimed at (an enemy for an Attack, an ally for a Heal)
-        public Card card;       // the card itself (its number and effect)
-        public int cardValue;   // the card's number (= how fast it is)
+        public Card card;       // the card itself (its number = how fast it is, and its effect)
         public bool whiffed;    // true if cancelled by a same-number clash
     }
 
     // ---------- SMALL HELPERS ----------
 
     // Adds a line to the battle log and refreshes the log text on screen.
-    void AddLog(string message)
+    // "public" so effects and artifacts can write to the log too.
+    public void AddLog(string message)
     {
         logMessages.Add(message);
 
@@ -172,6 +171,19 @@ public class BattleSystem : MonoBehaviour
         // "\n\n" means "start a new line, twice".
         if (battleLogText != null)
             battleLogText.text = string.Join("\n\n", logMessages);
+    }
+
+    // Shows a message in the main box AND writes a (usually longer) line to the log.
+    void Announce(string dialogue, string logLine)
+    {
+        dialogueText.text = dialogue;
+        AddLog(logLine);
+    }
+
+    // Every unit in the battle, party first, then enemies (a new list each time).
+    List<Unit> AllUnits()
+    {
+        return playerParty.Concat(enemyParty).ToList();
     }
 
     // Returns only the party members who are still alive.
@@ -191,13 +203,7 @@ public class BattleSystem : MonoBehaviour
     // ---------- FOR ARTIFACTS ----------
     // "public" so artifact scripts can use them (see Artifact.cs).
 
-    // Writes one line to the battle log.
-    public void AddLogLine(string message)
-    {
-        AddLog(message);
-    }
-
-    // Updates a unit's HP and shield on its HUD (after an artifact changed them).
+    // Updates a unit's HP and shield on its HUD (after something changed them).
     public void RefreshHUD(Unit unit)
     {
         BattleHUD hud = GetHUDFor(unit);
@@ -247,7 +253,7 @@ public class BattleSystem : MonoBehaviour
     // How strong a played card is: its printed number, changed by every
     // artifact the party holds (an artifact can affect enemy cards too, so ALL
     // holders are asked, not just the card's owner). Never below 0.
-    // Speed and clashes keep using the printed number (cardValue).
+    // Speed and clashes keep using the printed number (card.number).
     int CardStrength(Unit cardOwner, Card card)
     {
         int strength = card.number;
@@ -480,8 +486,7 @@ public class BattleSystem : MonoBehaviour
         else if (setup != null)
             AddLog("(스테이지 " + (CurrentStageIndex() + 1) + " / " + stages.Count + ": " + setup.setupName + ")");
 
-        dialogueText.text = introText;
-        AddLog(introText);
+        Announce(introText, introText);
 
         // Pause this function for 2 seconds so the player can read the message.
         yield return new WaitForSeconds(2f);
@@ -533,14 +538,14 @@ public class BattleSystem : MonoBehaviour
     {
         if (undoButton != null)
             undoButton.interactable = (state == BattleState.SELECTION && chosenThisRound.Count > 0
-                && !playingSpecialNow);
+                && !playingFreeCardNow);
     }
 
     // Runs when the Undo button is clicked: the most recent party member gets
     // their card back and it becomes their turn again.
     void OnUndoClicked()
     {
-        if (state != BattleState.SELECTION || chosenThisRound.Count == 0 || playingSpecialNow)
+        if (state != BattleState.SELECTION || chosenThisRound.Count == 0 || playingFreeCardNow)
             return;
 
         // Take the last entry off the end of the list.
@@ -576,8 +581,8 @@ public class BattleSystem : MonoBehaviour
     // chosen, so the player can still cancel or pick a different card.
     void OnCardSelected(Card card)
     {
-        // A special card is asking the player to pick a card (see PickCard).
-        // This comes first, because a turn-using special card asks while the
+        // An effect (like 서치) is asking the player to pick a card (see PickCard).
+        // This comes first, because a turn-using effect asks while the
         // round is already playing out (not in SELECTION).
         if (cardPickCallback != null)
         {
@@ -588,7 +593,7 @@ public class BattleSystem : MonoBehaviour
         if (state != BattleState.SELECTION)
             return;
 
-        if (playingSpecialNow)
+        if (playingFreeCardNow)
             return;
 
         Unit member = CurrentMember();
@@ -603,7 +608,7 @@ public class BattleSystem : MonoBehaviour
     // empty space, or dropping the card on nothing).
     void OnSelectionCancelled()
     {
-        if (state != BattleState.SELECTION || playingSpecialNow)
+        if (state != BattleState.SELECTION || playingFreeCardNow)
             return;
 
         pendingCard = null;
@@ -671,7 +676,7 @@ public class BattleSystem : MonoBehaviour
 
         // A Self effect: the player confirms it by clicking (or dragging onto)
         // their OWN panel, so only that panel lights up.
-        if (card.effect != null && card.effect.target == EffectTarget.Self)
+        if (card.IsSelf)
         {
             dialogueText.text = member.unitName + ", " + card.EffectName + " 사용: 자신을 선택하세요";
 
@@ -733,7 +738,7 @@ public class BattleSystem : MonoBehaviour
     void OnTargetChosen(Unit member, Unit target)
     {
         // Ignore clicks if we're not in the selection stage, or no card is picked.
-        if (state != BattleState.SELECTION || pendingCard == null || playingSpecialNow)
+        if (state != BattleState.SELECTION || pendingCard == null || playingFreeCardNow)
             return;
 
         // A FREE card happens right away, and the member keeps their turn.
@@ -769,14 +774,14 @@ public class BattleSystem : MonoBehaviour
         if (!member.SpendCard(card))
             yield break;
 
-        playingSpecialNow = true;
+        playingFreeCardNow = true;
         handDisplay.Clear();
         ClearTargeting();
         RefreshUndoButton();
 
         yield return PlayCard(member, target, card);
 
-        playingSpecialNow = false;
+        playingFreeCardNow = false;
         PromptCardSelection(member); // the hand again, with any returned cards
         RefreshUndoButton();
     }
@@ -799,7 +804,7 @@ public class BattleSystem : MonoBehaviour
         {
             // Self effects (리필, 도발...) don't write their own "who did what"
             // line, so announce them here.
-            if (card.effect.target == EffectTarget.Self)
+            if (card.IsSelf)
                 AddLog(actor.unitName + "이(가) " + card.EffectName + " 사용!");
 
             // "yield return" on another coroutine waits until that one is done.
@@ -865,7 +870,7 @@ public class BattleSystem : MonoBehaviour
     // the party go to them.
     Unit ChooseTargetFor(Unit enemy, Card card)
     {
-        if (card.effect != null && card.effect.target == EffectTarget.Self)
+        if (card.IsSelf)
             return enemy;
 
         Unit taunter = TaunterAgainst(enemy);
@@ -921,8 +926,7 @@ public class BattleSystem : MonoBehaviour
             {
                 actor = member,
                 target = member.ChosenTarget,
-                card = member.ChosenCard,
-                cardValue = member.ChosenCard.number
+                card = member.ChosenCard
             });
         }
 
@@ -948,8 +952,7 @@ public class BattleSystem : MonoBehaviour
             {
                 actor = enemy,
                 target = target,
-                card = card,
-                cardValue = card.number
+                card = card
             });
         }
 
@@ -959,7 +962,7 @@ public class BattleSystem : MonoBehaviour
         // artifact can let its holder's card ignore some of the other cards
         // (see Artifact.IgnoresClash). A card is cancelled if ANY other card in
         // its group is not ignored.
-        var groupedByValue = actions.GroupBy(a => a.cardValue);
+        var groupedByValue = actions.GroupBy(a => a.card.number);
         foreach (var group in groupedByValue)
         {
             if (group.Count() >= 2)
@@ -974,7 +977,7 @@ public class BattleSystem : MonoBehaviour
         }
 
         // D) SORT by card number, lowest first. Lower number = faster.
-        List<BattleAction> orderedActions = actions.OrderBy(a => a.cardValue).ToList();
+        List<BattleAction> orderedActions = actions.OrderBy(a => a.card.number).ToList();
 
         // Remembers which clashes we've already announced, so each clash is
         // written to the log only once (not once per attacker).
@@ -989,52 +992,28 @@ public class BattleSystem : MonoBehaviour
             if (action.actor.IsDead())
                 continue;
 
-            // TAUNT: a card aimed at the other team goes to that team's taunter,
-            // if someone there has taunted earlier this round.
-            if (!action.card.TargetsAllies)
-            {
-                Unit taunter = TaunterAgainst(action.actor);
-                if (taunter != null)
-                    action.target = taunter;
-            }
-
-            // The target was already defeated earlier this round, so there's
-            // nothing left to hit.
-            if (action.target.IsDead())
-            {
-                if (action.card.IsAttack)
-                {
-                    dialogueText.text = action.actor.unitName + "의 공격이 대상을 찾지 못했습니다!";
-                    AddLog("(" + action.actor.unitName + "의 공격이 빗나갔습니다 - 대상이 이미 쓰러짐)");
-                }
-                else
-                {
-                    string effectName = action.card.EffectName;
-                    dialogueText.text = action.actor.unitName + "의 " + effectName + " 대상이 이미 쓰러졌습니다!";
-                    AddLog("(" + action.actor.unitName + "의 " + effectName + "이(가) 실패했습니다 - 대상이 이미 쓰러짐)");
-                }
-                yield return new WaitForSeconds(1f);
-                continue; // skip to the next attack
-            }
-
-            // This attack was cancelled by a same-number clash.
+            // This card was cancelled by a same-number clash. Checked BEFORE the
+            // target, so a clash is always announced, even when the card's
+            // target has already fallen.
             if (action.whiffed)
             {
                 // Announce each clash only once.
                 if (!loggedWhiffGroups.Contains(action))
                 {
+                    int number = action.card.number;
+
                     // Find everyone who clashed on this same number.
-                    var collidingGroup = orderedActions.Where(a => a.cardValue == action.cardValue && a.whiffed);
+                    var collidingGroup = orderedActions.Where(a => a.card.number == number && a.whiffed);
                     string names = string.Join(", ", collidingGroup.Select(a => a.actor.unitName));
                     dialogueText.text = "카드가 서로 충돌하여 무효화되었습니다!";
 
                     if (collidingGroup.Count() >= 2)
-                        AddLog("(" + names + "이(가) 모두 " + action.cardValue + "번을 선택하여 카드가 취소되었습니다)");
+                        AddLog("(" + names + "이(가) 모두 " + number + "번을 선택하여 카드가 취소되었습니다)");
                     else
-                        AddLog("(" + names + "의 " + action.cardValue + "번 카드가 충돌로 취소되었습니다)");
+                        AddLog("(" + names + "의 " + number + "번 카드가 충돌로 취소되었습니다)");
 
                     // Cards with this number that an artifact saved from the clash.
-                    var savedByArtifact = orderedActions.Where(a => a.cardValue == action.cardValue && !a.whiffed);
+                    var savedByArtifact = orderedActions.Where(a => a.card.number == number && !a.whiffed);
                     if (savedByArtifact.Any())
                     {
                         string savedNames = string.Join(", ", savedByArtifact.Select(a => a.actor.unitName));
@@ -1059,6 +1038,32 @@ public class BattleSystem : MonoBehaviour
                     yield return new WaitForSeconds(1.5f);
                 }
                 continue; // no damage for a cancelled attack
+            }
+
+            // TAUNT: a card aimed at the other team goes to that team's taunter,
+            // if someone there has taunted earlier this round.
+            if (!action.card.TargetsAllies)
+            {
+                Unit taunter = TaunterAgainst(action.actor);
+                if (taunter != null)
+                    action.target = taunter;
+            }
+
+            // The target was already defeated earlier this round, so there's
+            // nothing left to hit.
+            if (action.target.IsDead())
+            {
+                string actorName = action.actor.unitName;
+
+                if (action.card.IsAttack)
+                    Announce(actorName + "의 공격이 대상을 찾지 못했습니다!",
+                        "(" + actorName + "의 공격이 빗나갔습니다 - 대상이 이미 쓰러짐)");
+                else
+                    Announce(actorName + "의 " + action.card.EffectName + " 대상이 이미 쓰러졌습니다!",
+                        "(" + actorName + "의 " + action.card.EffectName + "이(가) 실패했습니다 - 대상이 이미 쓰러짐)");
+
+                yield return new WaitForSeconds(1f);
+                continue; // skip to the next card
             }
 
             // Carry out the card: an attack deals damage, an effect does its thing.
@@ -1093,12 +1098,39 @@ public class BattleSystem : MonoBehaviour
         BeginSelectionPhase();
     }
 
+    // ---------- PLAYING OUT ONE HIT, HEAL, SHIELD... ----------
+    // Every Apply* method below follows the same pattern:
+    //   1. write what happens (main box + log),
+    //   2. play the animation, which calls "apply" at the moment of impact
+    //      (or, with no Battle Animator, just call "apply" right away),
+    //   3. pause so the player can read it (see ReadingPause).
+
+    // Step 2 of the pattern. "animation" is a function that STARTS the
+    // animation, so it is only called when there is an animator (calling
+    // battleAnimator.PlayHeal(...) with no animator would be an error).
+    // (System.Func<IEnumerator> = "a function that takes nothing and returns
+    // a coroutine".)
+    IEnumerator AnimateOrApply(System.Func<IEnumerator> animation, System.Action apply)
+    {
+        if (battleAnimator != null)
+            yield return animation(); // the animation calls "apply" itself
+        else
+            apply();                  // no animator: apply it right away
+    }
+
+    // Step 3 of the pattern: a pause so the player can read the message.
+    // Shorter when an animation already took up some of the time.
+    WaitForSeconds ReadingPause()
+    {
+        return new WaitForSeconds(battleAnimator != null ? 1f : 1.5f);
+    }
+
     // Deals one attack: shows the message, plays the animation, subtracts HP at
     // the moment of impact, and updates the HP bar.
-    IEnumerator ApplyAttack(Unit attacker, Unit defender, int cardValue)
+    IEnumerator ApplyAttack(Unit attacker, Unit defender, int strength)
     {
-        // The card number, changed by the attacker's Damage Up / Down (if any).
-        int damage = ModifiedDamage(attacker, cardValue);
+        // The strength, changed by the attacker's Damage Up / Down (if any).
+        int damage = ModifiedDamage(attacker, strength);
 
         // A short note for the log when the damage was changed, like " [강화]".
         string effectNote = DamageEffectNote(attacker);
@@ -1111,8 +1143,8 @@ public class BattleSystem : MonoBehaviour
 
         if (fullyBlocked)
         {
-            dialogueText.text = defender.unitName + "의 방어막이 " + attacker.unitName + "의 공격을 모두 막았습니다!";
-            AddLog("(" + defender.unitName + "의 방어막이 " + attacker.unitName +
+            Announce(defender.unitName + "의 방어막이 " + attacker.unitName + "의 공격을 모두 막았습니다!",
+                "(" + defender.unitName + "의 방어막이 " + attacker.unitName +
                 "의 공격(" + damage + ")을 모두 막았습니다" + effectNote + ")");
         }
         else
@@ -1120,47 +1152,25 @@ public class BattleSystem : MonoBehaviour
             // If the shield blocked part of it, say how much.
             string blockedNote = (blocked > 0) ? " (방어막이 " + blocked + " 막음)" : "";
 
-            dialogueText.text = attacker.unitName + "이(가) " + defender.unitName + "에게 " + dealt + "의 피해를 입혔습니다!" + blockedNote;
-            AddLog("(" + attacker.unitName + "이(가) " + defender.unitName +
+            Announce(attacker.unitName + "이(가) " + defender.unitName + "에게 " + dealt + "의 피해를 입혔습니다!" + blockedNote,
+                "(" + attacker.unitName + "이(가) " + defender.unitName +
                 "에게 " + dealt + "의 피해를 입혔습니다" + blockedNote + effectNote + ")");
         }
 
-        // The damage itself, packaged as a small function so the animation can
-        // trigger it at the exact moment the hit lands.
-        System.Action applyDamage = () =>
-        {
-            // The damage (the card number, after Damage Up / Down). A shield soaks
-            // up part or all of it (that happens inside Unit.TakeDamage).
-            defender.TakeDamage(damage);
+        // Lunge, hit, react. The damage lands at the moment of impact. A shield
+        // soaks up part or all of it (that happens inside Unit.TakeDamage).
+        System.Action apply = () => { defender.TakeDamage(damage); RefreshHUD(defender); };
 
-            // Update the defender's HP bar and shield.
-            BattleHUD defenderHUD = GetHUDFor(defender);
-            if (defenderHUD != null)
-            {
-                defenderHUD.SetHP(defender.currentHP);
-                defenderHUD.SetShield(defender.Shield);
-            }
-        };
-
-        if (battleAnimator != null)
-        {
-            // Lunge, hit, react. applyDamage runs at the moment of impact.
-            yield return battleAnimator.PlayAttack(attacker, defender,
-                GetHUDFor(attacker), GetHUDFor(defender), applyDamage, fullyBlocked);
-        }
-        else
-        {
-            // No animator assigned: just apply the damage right away.
-            applyDamage();
-        }
+        yield return AnimateOrApply(
+            () => battleAnimator.PlayAttack(attacker, defender, GetHUDFor(attacker), GetHUDFor(defender),
+                apply, fullyBlocked),
+            apply);
 
         // If that hit knocked the defender out, it falls: it tips over, sinks and
         // fades away, and its info panel goes grey.
         if (defender.IsDead())
         {
-            // Tell the player who fell, both in the main message box and the log.
-            dialogueText.text = defender.unitName + "이(가) 쓰러졌습니다!";
-            AddLog("(" + defender.unitName + "이(가) 쓰러졌습니다)");
+            Announce(defender.unitName + "이(가) 쓰러졌습니다!", "(" + defender.unitName + "이(가) 쓰러졌습니다)");
 
             BattleHUD defeatedHUD = GetHUDFor(defender);
 
@@ -1170,85 +1180,42 @@ public class BattleSystem : MonoBehaviour
                 defeatedHUD.SetDefeated(true); // no animator: at least grey the panel
         }
 
-        // Pause so the player can read the message. (Shorter when an animation
-        // already took up some of the time.)
-        yield return new WaitForSeconds(battleAnimator != null ? 1f : 1.5f);
+        yield return ReadingPause();
     }
 
-    // Plays one Heal card: shows the message, plays the animation, restores HP at
-    // the moment of impact, and updates the HP bar.
+    // Plays one heal: restores HP (never above max HP) at the moment of impact.
     public IEnumerator ApplyHeal(Unit healer, Unit target, int amount)
     {
-        dialogueText.text = healer.unitName + "이(가) " + target.unitName + "을(를) " + amount + "만큼 치료했습니다!";
-        AddLog("(" + healer.unitName + "이(가) " + target.unitName +
-            "을(를) " + amount + "만큼 치료했습니다)");
+        string message = healer.unitName + "이(가) " + target.unitName + "을(를) " + amount + "만큼 치료했습니다";
+        Announce(message + "!", "(" + message + ")");
 
-        // The heal itself, packaged as a small function so the animation can
-        // trigger it at the exact moment the heal lands.
-        System.Action applyHeal = () =>
-        {
-            // Unit.Heal never goes above max HP.
-            target.Heal(amount);
+        System.Action apply = () => { target.Heal(amount); RefreshHUD(target); };
 
-            BattleHUD targetHUD = GetHUDFor(target);
-            if (targetHUD != null)
-                targetHUD.SetHP(target.currentHP);
-        };
+        yield return AnimateOrApply(
+            () => battleAnimator.PlayHeal(target, GetHUDFor(healer), GetHUDFor(target), apply),
+            apply);
 
-        if (battleAnimator != null)
-        {
-            yield return battleAnimator.PlayHeal(target, GetHUDFor(healer),
-                GetHUDFor(target), applyHeal);
-        }
-        else
-        {
-            // No animator assigned: just apply the heal right away.
-            applyHeal();
-        }
-
-        // Pause so the player can read the message.
-        yield return new WaitForSeconds(battleAnimator != null ? 1f : 1.5f);
+        yield return ReadingPause();
     }
 
-    // Plays one Shield card: shows the message, plays the animation, and puts
-    // the shield on the target at the moment of impact.
+    // Plays one shield: adds to the target's shield (shields stack) at the
+    // moment of impact.
     public IEnumerator ApplyShield(Unit giver, Unit target, int amount)
     {
-        dialogueText.text = giver.unitName + "이(가) " + target.unitName + "에게 " + amount + "의 방어막을 씌웠습니다!";
-        AddLog("(" + giver.unitName + "이(가) " + target.unitName +
-            "에게 " + amount + "의 방어막을 씌웠습니다)");
+        string message = giver.unitName + "이(가) " + target.unitName + "에게 " + amount + "의 방어막을 씌웠습니다";
+        Announce(message + "!", "(" + message + ")");
 
-        // The shield itself, packaged as a small function so the animation can
-        // trigger it at the exact moment the shield lands.
-        System.Action applyShield = () =>
-        {
-            // Shields stack: this adds to any shield the target already has.
-            target.AddShield(amount);
+        System.Action apply = () => { target.AddShield(amount); RefreshHUD(target); };
 
-            BattleHUD targetHUD = GetHUDFor(target);
-            if (targetHUD != null)
-                targetHUD.SetShield(target.Shield);
-        };
+        yield return AnimateOrApply(
+            () => battleAnimator.PlayShield(target, GetHUDFor(giver), GetHUDFor(target), apply),
+            apply);
 
-        if (battleAnimator != null)
-        {
-            yield return battleAnimator.PlayShield(target, GetHUDFor(giver),
-                GetHUDFor(target), applyShield);
-        }
-        else
-        {
-            // No animator assigned: just apply the shield right away.
-            applyShield();
-        }
-
-        // Pause so the player can read the message.
-        yield return new WaitForSeconds(battleAnimator != null ? 1f : 1.5f);
+        yield return ReadingPause();
     }
 
-    // Plays one Damage Up or Damage Down card: shows the message, plays the
-    // animation, and starts the effect on the target. The card's number is how
-    // many rounds it lasts (this round included).
-    // Plays one 강화 (isUp = true) or 약화 (isUp = false) effect for "rounds" rounds.
+    // Plays one 강화 (isUp = true) or 약화 (isUp = false) on the target for
+    // "rounds" rounds (this round included).
     public IEnumerator ApplyDamageEffect(Unit giver, Unit target, bool isUp, int rounds)
     {
         // Shown as a percentage: 1.5 becomes "150%". Mathf.RoundToInt turns a
@@ -1256,13 +1223,9 @@ public class BattleSystem : MonoBehaviour
         int percent = Mathf.RoundToInt((isUp ? damageUpMultiplier : damageDownMultiplier) * 100f);
         string message = giver.unitName + "이(가) " + target.unitName + "의 공격력을 " + rounds +
             "라운드 동안 " + percent + "%로 " + (isUp ? "높였습니다" : "낮췄습니다");
+        Announce(message + "!", "(" + message + ")");
 
-        dialogueText.text = message + "!";
-        AddLog("(" + message + ")");
-
-        // The effect itself, packaged as a small function so the animation can
-        // trigger it at the exact moment it lands.
-        System.Action applyEffect = () =>
+        System.Action apply = () =>
         {
             if (isUp)
                 target.AddDamageUp(rounds);
@@ -1272,19 +1235,11 @@ public class BattleSystem : MonoBehaviour
             RefreshDamageEffectHUD(target);
         };
 
-        if (battleAnimator != null)
-        {
-            yield return battleAnimator.PlayDamageEffect(target, GetHUDFor(giver),
-                GetHUDFor(target), isUp, applyEffect);
-        }
-        else
-        {
-            // No animator assigned: just apply the effect right away.
-            applyEffect();
-        }
+        yield return AnimateOrApply(
+            () => battleAnimator.PlayDamageEffect(target, GetHUDFor(giver), GetHUDFor(target), isUp, apply),
+            apply);
 
-        // Pause so the player can read the message.
-        yield return new WaitForSeconds(battleAnimator != null ? 1f : 1.5f);
+        yield return ReadingPause();
     }
 
     // The damage an attack really deals: the card number times the attacker's
@@ -1320,10 +1275,7 @@ public class BattleSystem : MonoBehaviour
     // Runs at the end of each round.
     void TickDamageEffects()
     {
-        List<Unit> everyone = new List<Unit>(playerParty);
-        everyone.AddRange(enemyParty);
-
-        foreach (Unit unit in everyone)
+        foreach (Unit unit in AllUnits())
         {
             unit.TickDamageEffects();
             RefreshDamageEffectHUD(unit);
@@ -1342,16 +1294,10 @@ public class BattleSystem : MonoBehaviour
     // last one round, so this runs at the end of each round.
     void ClearAllShields()
     {
-        List<Unit> everyone = new List<Unit>(playerParty);
-        everyone.AddRange(enemyParty);
-
-        foreach (Unit unit in everyone)
+        foreach (Unit unit in AllUnits())
         {
             unit.ClearShield();
-
-            BattleHUD hud = GetHUDFor(unit);
-            if (hud != null)
-                hud.SetShield(0);
+            RefreshHUD(unit);
         }
     }
 
@@ -1363,8 +1309,7 @@ public class BattleSystem : MonoBehaviour
         if (playerWon)
         {
             state = BattleState.WON;
-            dialogueText.text = "전투에서 승리했습니다!";
-            AddLog("(모든 적을 물리쳤습니다 - 승리!)");
+            Announce("전투에서 승리했습니다!", "(모든 적을 물리쳤습니다 - 승리!)");
 
             // On the map: knocked-out members get back up with 1 HP, then the
             // artifacts' "battle won" moment runs (so a heal works on them too),
@@ -1392,8 +1337,7 @@ public class BattleSystem : MonoBehaviour
         else
         {
             state = BattleState.LOST;
-            dialogueText.text = "파티가 전멸했습니다.";
-            AddLog("(파티가 전멸했습니다 - 패배)");
+            Announce("파티가 전멸했습니다.", "(파티가 전멸했습니다 - 패배)");
         }
 
         // Show the end screen after a short pause (see ShowEndScreen below).

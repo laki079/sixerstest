@@ -25,7 +25,7 @@ public class Unit : MonoBehaviour
     public DeckPreset deckPreset;
 
     // Backup deck of plain attack cards, typed directly on this unit when no
-    // preset is assigned. (It can't hold special cards. Use a preset for those.)
+    // preset is assigned. (It can only hold empty frames. Use a preset for effects.)
     public List<int> startingDeck = new List<int> { 1, 2, 3, 4, 5, 6 };
 
     // ---------- ENEMY PERSONALITY ----------
@@ -78,7 +78,7 @@ public class Unit : MonoBehaviour
 
         // Use the preset if it has any frames in either of its lists.
         bool usePreset = deckPreset != null &&
-            (deckPreset.cards.Count > 0 || deckPreset.specialCards.Count > 0);
+            (deckPreset.cards.Count > 0 || deckPreset.effectCards.Count > 0);
 
         if (usePreset)
         {
@@ -88,8 +88,8 @@ public class Unit : MonoBehaviour
 
             // Frames that START with an effect. They are COPIED, so changing one
             // never changes the preset asset itself.
-            foreach (Card special in deckPreset.specialCards)
-                frames.Add(new Card(special.number, special.effect));
+            foreach (Card preset in deckPreset.effectCards)
+                frames.Add(new Card(preset.number, preset.effect));
         }
         else
         {
@@ -115,7 +115,7 @@ public class Unit : MonoBehaviour
 
     // Puts SPENT cards back into the hand. A card is "spent" if its frame is in
     // the deck but not in the hand right now. "allowed" decides, for each spent
-    // card, whether it may come back (special cards use this to leave some out).
+    // card, whether it may come back (effects like 리필 use this to leave some out).
     // Returns how many came back.
     // (System.Func<Card, bool> = "a function that takes a Card and answers true
     // or false". The caller passes it in as "c => ...".)
@@ -160,7 +160,7 @@ public class Unit : MonoBehaviour
         hand.Sort((a, b) => a.frameIndex.CompareTo(b.frameIndex));
     }
 
-    // Spends a card WITHOUT making it this round's play. Used by free special
+    // Spends a card WITHOUT making it this round's play. Used by free
     // cards. Like ChooseCard, an empty hand refills straight away.
     public bool SpendCard(Card card)
     {
@@ -254,8 +254,6 @@ public class Unit : MonoBehaviour
         return chosen;
     }
 
-    // ---------- HEALTH ----------
-
     // ---------- SHIELD ----------
     // Damage this unit will soak up before losing any HP. Shield cards add to it,
     // and BattleSystem clears it at the end of every round.
@@ -301,6 +299,8 @@ public class Unit : MonoBehaviour
         if (DamageUpRounds > 0) DamageUpRounds--;
         if (DamageDownRounds > 0) DamageDownRounds--;
     }
+
+    // ---------- HEALTH ----------
 
     // Subtracts HP. The shield soaks up damage first, and only what is left over
     // reaches HP. Returns true if this unit died. Damage equals the card number.

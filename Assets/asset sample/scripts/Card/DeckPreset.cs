@@ -13,7 +13,7 @@ using UnityEngine;
 // THE TWO LISTS
 //   Cards          Empty frames, just numbers. {6,6,6,5,5,4} = glass cannon.
 //                  An empty frame attacks for damage equal to its number.
-//   Special Cards  Frames that START with an effect inside: a Number and an
+//   Effect Cards   Frames that START with an effect inside: a Number and an
 //                  Effect asset (see Effects/CardEffect.cs). Its strength is
 //                  its number. An entry with no Effect is just an attack.
 // A unit's deck is both lists together. The deck can be any length.
@@ -22,7 +22,7 @@ using UnityEngine;
 // Effects won later are placed into frames on top of them. For ENEMIES this is
 // where you decide what is inside their frames.
 //
-// Example: Cards {1,2,3,4,5}  +  Special Cards [ number 4, a Heal effect ]
+// Example: Cards {1,2,3,4,5}  +  Effect Cards [ number 4, a Heal effect ]
 //          = six frames: five empty ones, and a "4" that heals 4.
 
 // This line adds the "Battle > Deck Preset" entry to Unity's Create menu.
@@ -38,5 +38,8 @@ public class DeckPreset : ScriptableObject
 
     // Frames that start with an effect. Starts empty.
     // Set each entry's Number and Effect in the Inspector.
-    public List<Card> specialCards = new List<Card>();
+    // [FormerlySerializedAs] tells Unity this list used to be called
+    // "specialCards", so presets you already filled in keep their frames.
+    [UnityEngine.Serialization.FormerlySerializedAs("specialCards")]
+    public List<Card> effectCards = new List<Card>();
 }

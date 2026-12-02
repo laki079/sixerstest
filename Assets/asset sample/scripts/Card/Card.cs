@@ -60,6 +60,12 @@ public class Card
         get { return effect != null && effect.TargetsAllies; }
     }
 
+    // True for a Self effect (리필, 도발...): it can only be aimed at its user.
+    public bool IsSelf
+    {
+        get { return effect != null && effect.target == EffectTarget.Self; }
+    }
+
     // True for a FREE card: an effect with Uses Turn off.
     public bool IsFree
     {
