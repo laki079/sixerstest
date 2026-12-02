@@ -69,7 +69,7 @@ public class Unit : MonoBehaviour
     // ---------- DECK / HAND ----------
 
     // The deck's FRAMES: fresh Card objects, one per frame, in deck order, with the
-    // player's loadout applied. A frame's number is its speed AND its strength;
+    // run's placed effects applied. A frame's number is its speed AND its strength;
     // its effect decides what that strength does (an empty frame, effect Attack,
     // deals damage).
     public List<Card> BuildFrames()

@@ -25,7 +25,7 @@ public class MapScreen : MonoBehaviour
 	[Header("What to show")]
 	public MapData map;
 
-	// Optional: the party (the same asset the Battle and Loadout scenes use).
+	// Optional: the party (the same asset the Battle scene uses).
 	// If set, each member's HP is shown in the top-left corner of the map.
 	public PartyData partyData;
 
@@ -35,9 +35,6 @@ public class MapScreen : MonoBehaviour
 	// The Battle scene. It must be in File > Build Profiles > Scene List.
 	public string battleSceneName = "SampleScene";
 
-	// The Loadout scene, opened by Loadout nodes. Also in the Scene List.
-	public string loadoutSceneName = "LoadoutScene";
-
 	[Header("Text")]
 	public string chooseText = "갈 곳을 선택하세요";
 	public string emptyRoomText = "아무것도 없는 방이다.";
@@ -45,7 +42,6 @@ public class MapScreen : MonoBehaviour
 	public string battleLabel = "전투";
 	public string bossLabel = "보스";
 	public string emptyLabel = "빈 방";
-	public string loadoutLabel = "정비";
 
 	[Header("Look")]
 	// Optional: a picture for the nodes, for example a white circle. Empty =
@@ -59,7 +55,6 @@ public class MapScreen : MonoBehaviour
 	// Node colors. "Available" nodes can be clicked; "locked" ones can't yet.
 	public Color battleColor = new Color(0.95f, 0.55f, 0.5f);
 	public Color emptyColor = new Color(0.7f, 0.75f, 0.85f);
-	public Color loadoutColor = new Color(0.55f, 0.9f, 0.6f);
 	public Color currentColor = new Color(1f, 0.85f, 0.4f);
 	public Color visitedColor = new Color(0.45f, 0.5f, 0.45f);
 	public Color lockedTint = new Color(0.45f, 0.45f, 0.5f);
@@ -207,16 +202,6 @@ public class MapScreen : MonoBehaviour
 			return;
 		}
 
-		// A Loadout node: step onto it and open the Loadout scene. Its button
-		// brings the player back here afterwards.
-		if (node.type == MapNodeType.Loadout)
-		{
-			RunMemory.MoveTo(index);
-			RunMemory.OpenLoadout();
-			SceneManager.LoadScene(loadoutSceneName);
-			return;
-		}
-
 		// An Empty node: step onto it and draw the map again.
 		RunMemory.MoveTo(index);
 		message = node.IsLast ? mapEndText : emptyRoomText;
@@ -348,11 +333,11 @@ public class MapScreen : MonoBehaviour
 				x += artifactIconSize + 6f;
 			}
 
-			// Then the special cards won this run (.Values = just the cards,
+			// Then the effects placed this run (.Values = just the effects,
 			// without their frame positions).
-			foreach (CardEffect special in RunMemory.SpecialCardsOf(memberIndex).Values)
+			foreach (CardEffect effect in RunMemory.PlacedEffectsOf(memberIndex).Values)
 			{
-				ArtifactIcon.CreateForEffect(parentRect, special, unit.unitName, activeFont,
+				ArtifactIcon.CreateForEffect(parentRect, effect, unit.unitName, activeFont,
 					artifactIconSize, new Vector2(x, iconY));
 				x += artifactIconSize + 6f;
 			}
@@ -417,9 +402,6 @@ public class MapScreen : MonoBehaviour
 			case MapNodeType.Empty:
 				return emptyLabel;
 
-			case MapNodeType.Loadout:
-				return loadoutLabel;
-
 			case MapNodeType.Battle:
 			default:
 				return node.IsLast ? bossLabel : battleLabel;
@@ -433,9 +415,6 @@ public class MapScreen : MonoBehaviour
 		{
 			case MapNodeType.Empty:
 				return emptyColor;
-
-			case MapNodeType.Loadout:
-				return loadoutColor;
 
 			case MapNodeType.Battle:
 			default:

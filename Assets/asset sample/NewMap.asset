@@ -15,7 +15,7 @@ MonoBehaviour:
   mapName: "1\uCE35"
   columns: 3
   nodes:
-  - type: 2
+  - type: 1
     enemySetup: {fileID: 0}
     row: 0
     column: 1

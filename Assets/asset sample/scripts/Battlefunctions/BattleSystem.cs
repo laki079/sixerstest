@@ -8,7 +8,7 @@ using UnityEngine.UI;
 // THE BIG PICTURE: how one battle works
 //
 //   1. SETUP      Spawn every unit into its slot and fill in the HUDs. Then put
-//                 on the card effects the player chose on the Loadout scene.
+//                 the effects placed during the run into the party's frames.
 //   2. SELECTION  Each party member, one after another, picks a card and
 //                 then a target (click an enemy for an Attack, an ally for
 //                 a Heal). Nothing happens yet.
@@ -86,7 +86,7 @@ public class BattleSystem : MonoBehaviour
     // Leave empty for no rewards.
     public RewardScreen rewardScreen;
 
-    // Optional: the party shared with the Loadout scene (see PartyData). If you
+    // Optional: the party shared with the Map scene (see PartyData). If you
     // assign one, its members are used INSTEAD of the Player Prefabs list above.
     // Using one asset in both scenes keeps the two scenes' parties in step.
     public PartyData partyData;
@@ -436,7 +436,7 @@ public class BattleSystem : MonoBehaviour
         if (RunMemory.InMapBattle)
         {
             // Effects won earlier in the run go into their frames.
-            RunMemory.ApplySpecialCards(playerParty);
+            RunMemory.ApplyPlacedEffects(playerParty);
 
             // Max HP bonuses from artifacts. The prefab starts at full HP, so
             // current HP goes up by the same amount.
@@ -1420,7 +1420,7 @@ public class BattleSystem : MonoBehaviour
                     // "as" is like a cast, but gives null instead of an error
                     // when the reward is the other kind.
                     Artifact artifact = reward as Artifact;
-                    CardEffect special = reward as CardEffect;
+                    CardEffect effect = reward as CardEffect;
 
                     if (artifact != null)
                     {
@@ -1429,11 +1429,21 @@ public class BattleSystem : MonoBehaviour
                             artifact.artifactName + "'을(를) 얻었습니다)");
                         ShowArtifactsOnHUDs(); // show the new icon
                     }
-                    else if (special != null)
+                    else if (effect != null)
                     {
-                        RunMemory.GiveSpecialCard(memberIndex, frameIndex, special);
-                        AddLog("(" + playerParty[memberIndex].unitName + "이(가) 효과 '" +
-                            special.DisplayName + "'을(를) 얻었습니다)");
+                        Unit member = playerParty[memberIndex];
+
+                        // Look at the frame BEFORE placing, to name the effect
+                        // that is about to be destroyed (null = it was an attack).
+                        List<Card> frames = member.BuildFrames();
+                        CardEffect old = frameIndex < frames.Count ? frames[frameIndex].effect : null;
+
+                        RunMemory.PlaceEffect(memberIndex, frameIndex, effect);
+                        AddLog("(" + member.unitName + "이(가) 효과 '" +
+                            effect.DisplayName + "'을(를) 얻었습니다)");
+
+                        if (old != null)
+                            AddLog("(기존 효과 '" + old.DisplayName + "'은(는) 사라졌습니다)");
                     }
                     done = true;
                 });
@@ -1467,9 +1477,10 @@ public class BattleSystem : MonoBehaviour
 
     // ---------- REWARDS ----------
 
-    // Up to 3 rewards from the current fight's Rewards (artifacts) and Special
-    // Card Rewards lists together, in random order, leaving out empty entries,
-    // repeats, and anything the party already owns.
+    // Up to 3 rewards from the current fight's Rewards (artifacts) and Effect
+    // Rewards lists together, in random order, leaving out empty entries,
+    // repeats, and artifacts the party already owns. (Effects may be won again:
+    // each copy goes into its own frame.)
     List<ScriptableObject> PickRewardOffers()
     {
         EnemySetup setup = CurrentSetup();
@@ -1489,13 +1500,13 @@ public class BattleSystem : MonoBehaviour
             .Distinct()
             .Cast<ScriptableObject>();
 
-        var specials = setup.specialCardRewards
-            .Where(s => s != null && !RunMemory.OwnsSpecialCard(s))
+        var effects = setup.effectRewards
+            .Where(e => e != null)
             .Distinct()
             .Cast<ScriptableObject>();
 
         return artifacts
-            .Concat(specials)
+            .Concat(effects)
             .OrderBy(r => Random.value)
             .Take(3)
             .ToList();

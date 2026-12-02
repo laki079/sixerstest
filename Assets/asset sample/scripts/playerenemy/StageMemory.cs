@@ -1,7 +1,7 @@
 // WHAT THIS FILE IS
 // Remembers which stage (which Enemy Setup in Battle System's Stages list) the
-// player is on. Like LoadoutMemory it is "static": shared by the whole game,
-// kept when a scene loads (Retry, the Loadout scene, the next battle), and
+// player is on. Like RunMemory it is "static": shared by the whole game,
+// kept when a scene loads (the next battle), and
 // forgotten when you stop the game, so every play starts at stage 1.
 
 using UnityEngine;

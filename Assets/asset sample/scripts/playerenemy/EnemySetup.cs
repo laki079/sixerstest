@@ -42,8 +42,13 @@ public class EnemySetup : ScriptableObject
 	// picks one. Empty = no reward. (The boss fight never gives one: the run ends.)
 	public List<Artifact> rewards = new List<Artifact>();
 
-	// Special cards this fight can give. They are offered TOGETHER with the
-	// artifacts above: up to 3 rewards in total, picked at random from both
-	// lists. A won special card replaces one frame of the chosen member's deck.
-	public List<CardEffect> specialCardRewards = new List<CardEffect>();
+	// Effects this fight can give (any kind: 치료, 방어, 리필, 도발...). They are
+	// offered TOGETHER with the artifacts above: up to 3 rewards in total, picked
+	// at random from both lists. A won effect is placed at once into one frame of
+	// any party member, destroying the effect that was there. Unlike artifacts,
+	// the party can win the same effect more than once (one frame per copy).
+	// [FormerlySerializedAs] tells Unity this field used to be called
+	// "specialCardRewards", so the lists you already filled in are kept.
+	[UnityEngine.Serialization.FormerlySerializedAs("specialCardRewards")]
+	public List<CardEffect> effectRewards = new List<CardEffect>();
 }

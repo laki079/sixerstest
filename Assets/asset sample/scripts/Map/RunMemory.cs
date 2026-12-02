@@ -4,9 +4,9 @@ using UnityEngine;
 // WHAT THIS FILE IS
 // Remembers the current RUN: where the player is on the map, where they have
 // been, which fight the Battle scene should start, the party's HP (it carries
-// over from one map battle to the next) and which member holds which artifact. Like LoadoutMemory it is
-// "static", so it survives scene changes (map -> battle -> map) and is
-// forgotten when the game stops, when the party is defeated and Retry is
+// over from one map battle to the next), which member holds which artifact and
+// which effects were placed into which frames. It is "static", so it survives
+// scene changes (map -> battle -> map) and is forgotten when the game stops, when the party is defeated and Retry is
 // pressed, or when Retry is pressed after clearing the map.
 public static class RunMemory
 {
@@ -27,10 +27,6 @@ public static class RunMemory
 	// True while a battle started from the map is being fought.
 	public static bool InMapBattle => BattleSetup != null;
 
-	// True while the Loadout scene was opened from a Loadout node, so its
-	// button should go back to the map instead of starting a battle.
-	public static bool AtLoadoutNode { get; private set; }
-
 	// Each party member's HP after the last won battle, in party order (member
 	// 1, 2, 3, matching PartyData). Empty = no battle won yet, so everyone
 	// starts with full HP.
@@ -43,14 +39,14 @@ public static class RunMemory
 	// Handed out when a member has no artifacts, so callers never get null.
 	private static readonly List<Artifact> noArtifacts = new List<Artifact>();
 
-	// The special cards won this run. specialCards[member][frame] = the special
-	// card that replaces that frame of that member's deck.
+	// The effects placed this run. placedEffects[member][frame] = the effect now
+	// inside that frame of that member's deck.
 	// A "Dictionary" looks things up by a key: here member position, then frame position.
-	private static Dictionary<int, Dictionary<int, CardEffect>> specialCards =
+	private static Dictionary<int, Dictionary<int, CardEffect>> placedEffects =
 		new Dictionary<int, Dictionary<int, CardEffect>>();
 
-	// Handed out when a member has no special cards, so callers never get null.
-	private static readonly Dictionary<int, CardEffect> noSpecialCards = new Dictionary<int, CardEffect>();
+	// Handed out when a member has no placed effects, so callers never get null.
+	private static readonly Dictionary<int, CardEffect> noPlacedEffects = new Dictionary<int, CardEffect>();
 
 	// Runs automatically every time the game starts (each press of Play), because
 	// domain reload is off in this project (see StageMemory for the details).
@@ -67,22 +63,9 @@ public static class RunMemory
 		visited.Clear();
 		BattleSetup = null;
 		BattleIsFinal = false;
-		AtLoadoutNode = false;
 		partyHP.Clear();
 		artifacts.Clear();
-		specialCards.Clear();
-	}
-
-	// The map opens the Loadout scene from a Loadout node.
-	public static void OpenLoadout()
-	{
-		AtLoadoutNode = true;
-	}
-
-	// The Loadout scene is done and the player goes back to the map.
-	public static void CloseLoadout()
-	{
-		AtLoadoutNode = false;
+		placedEffects.Clear();
 	}
 
 	// Steps onto a node.
@@ -190,49 +173,43 @@ public static class RunMemory
 		return total;
 	}
 
-	// ---------- SPECIAL CARDS ----------
+	// ---------- PLACED EFFECTS ----------
+	// Every run STARTS with the effects in the party's Deck Presets (Unit.BuildFrames
+	// puts those in). Only the CHANGES made during the run are stored here: an
+	// effect placed into a frame covers whatever was in that frame before, and
+	// the old effect is gone for good. A placement is final: nothing here can
+	// take an effect back out or move it.
 
-	// One member's won special cards: frame position -> special card. Only READ
-	// it; use GiveSpecialCard to add one.
-	public static Dictionary<int, CardEffect> SpecialCardsOf(int memberIndex)
+	// One member's placed effects: frame position -> effect. Only READ it; use
+	// PlaceEffect to add one.
+	public static Dictionary<int, CardEffect> PlacedEffectsOf(int memberIndex)
 	{
-		Dictionary<int, CardEffect> cards;
+		Dictionary<int, CardEffect> effects;
 
-		if (specialCards.TryGetValue(memberIndex, out cards))
-			return cards;
+		if (placedEffects.TryGetValue(memberIndex, out effects))
+			return effects;
 
-		return noSpecialCards;
+		return noPlacedEffects;
 	}
 
-	// True if anyone in the party already has this special card.
-	public static bool OwnsSpecialCard(CardEffect card)
+	// Puts an effect into one frame of one member's deck. Whatever was in that
+	// frame before (a preset effect or an earlier placed one) is destroyed.
+	public static void PlaceEffect(int memberIndex, int frameIndex, CardEffect effect)
 	{
-		foreach (Dictionary<int, CardEffect> memberCards in specialCards.Values)
-		{
-			if (memberCards.ContainsValue(card))
-				return true;
-		}
-		return false;
-	}
-
-	// Puts a special card into one frame of one member's deck (replacing what
-	// was there, even an earlier special card).
-	public static void GiveSpecialCard(int memberIndex, int frameIndex, CardEffect card)
-	{
-		if (card == null || memberIndex < 0 || frameIndex < 0)
+		if (effect == null || memberIndex < 0 || frameIndex < 0)
 			return;
 
-		if (!specialCards.ContainsKey(memberIndex))
-			specialCards[memberIndex] = new Dictionary<int, CardEffect>();
+		if (!placedEffects.ContainsKey(memberIndex))
+			placedEffects[memberIndex] = new Dictionary<int, CardEffect>();
 
-		specialCards[memberIndex][frameIndex] = card;
+		placedEffects[memberIndex][frameIndex] = effect;
 	}
 
-	// Puts the won special cards into the party's decks (at the start of a map battle).
-	public static void ApplySpecialCards(List<Unit> party)
+	// Puts the placed effects into the party's decks (at the start of a map battle).
+	public static void ApplyPlacedEffects(List<Unit> party)
 	{
 		for (int i = 0; i < party.Count; i++)
-			party[i].SetPlacedEffects(SpecialCardsOf(i));
+			party[i].SetPlacedEffects(PlacedEffectsOf(i));
 	}
 
 	// Puts the remembered HP back onto the party at the start of a battle.

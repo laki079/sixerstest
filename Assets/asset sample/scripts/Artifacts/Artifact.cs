@@ -49,7 +49,7 @@ public abstract class Artifact : ScriptableObject
 		return 0;
 	}
 
-	// Runs once when a battle begins, after HP and loadout are in place.
+	// Runs once when a battle begins, after HP and placed effects are in place.
 	//   holder = the party member who has this artifact
 	//   battle = the battle, for things like writing to the log
 	public virtual void OnBattleStart(Unit holder, BattleSystem battle)
