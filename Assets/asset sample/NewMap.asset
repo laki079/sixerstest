@@ -15,8 +15,8 @@ MonoBehaviour:
   mapName: "1\uCE35"
   columns: 3
   nodes:
-  - type: 1
-    enemySetup: {fileID: 0}
+  - type: 0
+    enemySetup: {fileID: 11400000, guid: 3c28891334bc84a4aaf096c10eb01060, type: 2}
     row: 0
     column: 1
     nextNodes: 0100000002000000i

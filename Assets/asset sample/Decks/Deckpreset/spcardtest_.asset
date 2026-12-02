@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 089aa2be01f2dbf48a1fc6585c3f66f1, type: 3}
   m_Name: spcardtest_
   m_EditorClassIdentifier: Assembly-CSharp::DeckPreset
-  cards: 0100000002000000030000000400000005000000i
+  cards: 01000000020000000c0000000400000005000000i
   specialCards:
   - number: 6
-    effect: {fileID: 11400000, guid: 0864600243fc8d0438cfa1876b95294f, type: 2}
+    effect: {fileID: 11400000, guid: 075533690016d204ba8fff9e9740a0d1, type: 2}
