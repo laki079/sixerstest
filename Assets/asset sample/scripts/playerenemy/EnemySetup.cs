@@ -45,5 +45,5 @@ public class EnemySetup : ScriptableObject
 	// Special cards this fight can give. They are offered TOGETHER with the
 	// artifacts above: up to 3 rewards in total, picked at random from both
 	// lists. A won special card replaces one frame of the chosen member's deck.
-	public List<SpecialCard> specialCardRewards = new List<SpecialCard>();
+	public List<CardEffect> specialCardRewards = new List<CardEffect>();
 }

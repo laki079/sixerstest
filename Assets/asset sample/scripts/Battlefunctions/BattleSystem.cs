@@ -127,13 +127,15 @@ public class BattleSystem : MonoBehaviour
     // It only becomes their real choice once they click a target.
     private Card pendingCard;
 
-    // True while a FREE special card is being played (see PlaySpecialNow).
+    // True while a FREE card is being played (see PlayEffectNow).
     // Undo and normal card picking wait until it is done.
     private bool playingSpecialNow;
 
-    // The party member who taunted this round (see the Taunt special card), or
-    // null. Enemies must aim their cards at them. Cleared at the end of every round.
-    private Unit tauntingUnit;
+    // Who taunted this round on each side (see the Taunt effect), or null.
+    // Cards from the other team aimed at that side go to them instead.
+    // Cleared at the end of every round.
+    private Unit partyTaunter;
+    private Unit enemyTaunter;
 
     // While PickCard is waiting, a click on a card in the hand is sent here
     // instead of starting a normal pick. null the rest of the time.
@@ -430,15 +432,10 @@ public class BattleSystem : MonoBehaviour
             yield break; // stop this coroutine
         }
 
-        // Put on the card effects the player chose on the Loadout scene (they are
-        // kept between scenes, and through a Retry). If nothing was chosen, every
-        // unit simply keeps the effects from its Deck Preset.
-        LoadoutMemory.ApplyTo(playerParty);
-
-        // On the map, artifacts and HP carry over.
+        // On the map, artifacts, placed effects and HP carry over.
         if (RunMemory.InMapBattle)
         {
-            // Special cards won earlier in the run replace their frames.
+            // Effects won earlier in the run go into their frames.
             RunMemory.ApplySpecialCards(playerParty);
 
             // Max HP bonuses from artifacts. The prefab starts at full HP, so
@@ -664,34 +661,29 @@ public class BattleSystem : MonoBehaviour
     }
 
     // Part 2 of a member's turn: light up the panels the picked card is allowed
-    // to target. An Attack can hit any living enemy. A Heal can go to any living
-    // ally, including the user.
+    // to target. An attack (or an Enemy effect) can go to any living enemy, an
+    // Ally effect to any living ally (the user included), a Self effect only to
+    // the user's own panel.
     void ShowTargetsFor(Unit member, Card card)
     {
         // Start from a clean slate, in case a different card was picked before.
         ClearTargeting();
 
-        // A special card has no target: the player confirms it by clicking (or
-        // dragging onto) their OWN panel, so only that panel lights up.
-        if (card.IsSpecial)
+        // A Self effect: the player confirms it by clicking (or dragging onto)
+        // their OWN panel, so only that panel lights up.
+        if (card.effect != null && card.effect.target == EffectTarget.Self)
         {
-            dialogueText.text = member.unitName + ", " + card.special.DisplayName
-                + " 사용: 자신을 선택하세요";
+            dialogueText.text = member.unitName + ", " + card.EffectName + " 사용: 자신을 선택하세요";
 
             int index = playerParty.IndexOf(member);
             playerHUDs[index].SetTargetable(true, () => OnTargetChosen(member, member));
             return;
         }
 
-        // Heal and Shield go to allies; Attack goes to enemies.
+        // Ally effects go to allies; attacks and Enemy effects go to enemies.
         if (card.TargetsAllies)
         {
-            if (card.effect == CardEffect.Shield)
-                dialogueText.text = member.unitName + ", 방어막을 씌울 대상을 선택하세요:";
-            else if (card.effect == CardEffect.DamageUp)
-                dialogueText.text = member.unitName + ", 강화할 대상을 선택하세요:";
-            else
-                dialogueText.text = member.unitName + ", 치료할 대상을 선택하세요:";
+            dialogueText.text = member.unitName + ", " + card.EffectName + " 대상을 선택하세요:";
 
             for (int i = 0; i < playerParty.Count; i++)
             {
@@ -706,9 +698,9 @@ public class BattleSystem : MonoBehaviour
         }
         else
         {
-            dialogueText.text = (card.effect == CardEffect.DamageDown)
-                ? member.unitName + ", 약화시킬 대상을 선택하세요:"
-                : member.unitName + ", 공격할 대상을 선택하세요:";
+            dialogueText.text = card.IsAttack
+                ? member.unitName + ", 공격할 대상을 선택하세요:"
+                : member.unitName + ", " + card.EffectName + " 대상을 선택하세요:";
 
             for (int i = 0; i < enemyParty.Count; i++)
             {
@@ -744,10 +736,10 @@ public class BattleSystem : MonoBehaviour
         if (state != BattleState.SELECTION || pendingCard == null || playingSpecialNow)
             return;
 
-        // A FREE special card happens right away, and the member keeps their turn.
-        if (pendingCard.IsSpecial && !pendingCard.special.usesTurn)
+        // A FREE card happens right away, and the member keeps their turn.
+        if (pendingCard.IsFree)
         {
-            StartCoroutine(PlaySpecialNow(member, pendingCard));
+            StartCoroutine(PlayEffectNow(member, target, pendingCard));
             return;
         }
 
@@ -767,10 +759,10 @@ public class BattleSystem : MonoBehaviour
         PromptNextPartyMemberSelection();
     }
 
-    // Plays a FREE special card (one with Uses Turn off) during selection:
-    // spend it, let it do its thing, then show the member's hand again so they
-    // can still pick their card for the round.
-    IEnumerator PlaySpecialNow(Unit member, Card card)
+    // Plays a FREE card (an effect with Uses Turn off) during selection: spend
+    // it, let the effect happen on the chosen target, then show the member's
+    // hand again so they can still pick their card for the round.
+    IEnumerator PlayEffectNow(Unit member, Unit target, Card card)
     {
         pendingCard = null;
 
@@ -782,28 +774,69 @@ public class BattleSystem : MonoBehaviour
         ClearTargeting();
         RefreshUndoButton();
 
-        AddLog(member.unitName + "이(가) " + card.special.DisplayName + " 사용!");
-        yield return card.special.Play(member, card, this);
+        yield return PlayCard(member, target, card);
 
         playingSpecialNow = false;
         PromptCardSelection(member); // the hand again, with any returned cards
         RefreshUndoButton();
     }
 
-    // For special cards: the living members of "unit"'s own team (unit included).
+    // Makes one card happen: an attack deals damage, an effect runs its Play.
+    // The strength is the card's number, changed by any artifacts. Used both
+    // when the round plays out and by free cards.
+    IEnumerator PlayCard(Unit actor, Unit target, Card card)
+    {
+        int strength = CardStrength(actor, card);
+        if (strength != card.number)
+            AddLog("(유물 효과: " + actor.unitName + "의 " + card.number
+                + "번 카드 세기 " + card.number + " → " + strength + ")");
+
+        if (card.IsAttack)
+        {
+            yield return ApplyAttack(actor, target, strength);
+        }
+        else
+        {
+            // Self effects (리필, 도발...) don't write their own "who did what"
+            // line, so announce them here.
+            if (card.effect.target == EffectTarget.Self)
+                AddLog(actor.unitName + "이(가) " + card.EffectName + " 사용!");
+
+            // "yield return" on another coroutine waits until that one is done.
+            yield return card.effect.Play(actor, target, strength, card, this);
+        }
+    }
+
+    // True if the unit is in the player's party (false for enemies).
+    public bool IsPartyMember(Unit unit)
+    {
+        return playerParty.Contains(unit);
+    }
+
+    // For effects: the living members of "unit"'s own team (unit included).
     public List<Unit> LivingAlliesOf(Unit unit)
     {
         return playerParty.Contains(unit) ? AlivePartyMembers() : AliveEnemies();
     }
 
-    // For the Taunt special card: for the rest of this round, every enemy card
-    // aimed at the party goes to "unit".
+    // For the Taunt effect: for the rest of this round, every card from the
+    // other team aimed at "unit"'s team goes to "unit" instead.
     public void SetTaunt(Unit unit)
     {
-        tauntingUnit = unit;
+        if (IsPartyMember(unit))
+            partyTaunter = unit;
+        else
+            enemyTaunter = unit;
     }
 
-    // For special cards: shows "choices" in the hand and waits until the player
+    // The living taunter on the team that "actor"'s attacks are aimed at, or null.
+    Unit TaunterAgainst(Unit actor)
+    {
+        Unit taunter = IsPartyMember(actor) ? enemyTaunter : partyTaunter;
+        return (taunter != null && !taunter.IsDead()) ? taunter : null;
+    }
+
+    // For effects: shows "choices" in the hand and waits until the player
     // clicks one, then hands it to "picked". Use it with "yield return".
     // (System.Action<Card> = "a function that takes a Card and returns nothing".)
     public IEnumerator PickCard(Unit user, List<Card> choices, string prompt, System.Action<Card> picked)
@@ -823,17 +856,21 @@ public class BattleSystem : MonoBehaviour
         picked(result);
     }
 
-    // How an enemy picks its target. The CARD decides who is allowed: an Attack
-    // goes to a living party member, a Heal or Shield goes to a living enemy
-    // (its own side). If the enemy has an Enemy Behavior assigned, that behavior picks
-    // among them (for example the Bully picks the one with the lowest HP).
-    // With no behavior, it picks randomly.
-    // TAUNT: if a living party member taunted this round, every enemy card aimed
-    // at the party must go to them.
+    // How an enemy picks its target. The CARD decides who is allowed: an attack
+    // or Enemy effect goes to a living party member, an Ally effect to a living
+    // enemy (its own side), a Self effect to itself. If the enemy has an Enemy
+    // Behavior assigned, that behavior picks among them (for example the Bully
+    // picks the one with the lowest HP). With no behavior, it picks randomly.
+    // TAUNT: if a party member already taunted (a free Taunt), cards aimed at
+    // the party go to them.
     Unit ChooseTargetFor(Unit enemy, Card card)
     {
-        if (!card.TargetsAllies && tauntingUnit != null && !tauntingUnit.IsDead())
-            return tauntingUnit;
+        if (card.effect != null && card.effect.target == EffectTarget.Self)
+            return enemy;
+
+        Unit taunter = TaunterAgainst(enemy);
+        if (!card.TargetsAllies && taunter != null)
+            return taunter;
 
         List<Unit> candidates = card.TargetsAllies
             ? AliveEnemies()
@@ -874,21 +911,11 @@ public class BattleSystem : MonoBehaviour
         // This list will hold every attack planned for this round.
         List<BattleAction> actions = new List<BattleAction>();
 
-        // Special cards played this round. They are kept OUT of "actions", so
-        // they never clash and are not sorted by number.
-        List<BattleAction> specialActions = new List<BattleAction>();
-
         // A) Each living party member plays the card they picked on the target they clicked.
         foreach (Unit member in playerParty)
         {
             if (member.IsDead())
                 continue;
-
-            if (member.ChosenCard.IsSpecial)
-            {
-                specialActions.Add(new BattleAction { actor = member, card = member.ChosenCard });
-                continue;
-            }
 
             actions.Add(new BattleAction
             {
@@ -899,20 +926,10 @@ public class BattleSystem : MonoBehaviour
             });
         }
 
-        // SPECIAL CARDS (the turn-using ones) happen first, the moment the round
-        // starts, in party order. This is BEFORE the enemies choose, so cards
-        // like Taunt can change what the enemies do.
-        foreach (BattleAction special in specialActions)
-        {
-            AddLog(special.actor.unitName + "이(가) " + special.card.special.DisplayName + " 사용!");
-            yield return special.card.special.Play(special.actor, special.card, this);
-            yield return new WaitForSeconds(0.5f);
-        }
-
         // The NUMBERS of the cards the party chose this round. Enemies are only
         // allowed to look at this if their behavior has "Can See Party Cards" on.
         List<int> partyCards = playerParty
-            .Where(u => !u.IsDead() && u.ChosenCard != null && !u.ChosenCard.IsSpecial)
+            .Where(u => !u.IsDead() && u.ChosenCard != null)
             .Select(u => u.ChosenCard.number)
             .ToList();
 
@@ -972,30 +989,29 @@ public class BattleSystem : MonoBehaviour
             if (action.actor.IsDead())
                 continue;
 
+            // TAUNT: a card aimed at the other team goes to that team's taunter,
+            // if someone there has taunted earlier this round.
+            if (!action.card.TargetsAllies)
+            {
+                Unit taunter = TaunterAgainst(action.actor);
+                if (taunter != null)
+                    action.target = taunter;
+            }
+
             // The target was already defeated earlier this round, so there's
             // nothing left to hit.
             if (action.target.IsDead())
             {
-                if (action.card.effect == CardEffect.Heal)
-                {
-                    dialogueText.text = action.actor.unitName + "의 치료 대상이 이미 쓰러졌습니다!";
-                    AddLog("(" + action.actor.unitName + "의 치료가 실패했습니다 - 대상이 이미 쓰러짐)");
-                }
-                else if (action.card.effect == CardEffect.Shield)
-                {
-                    dialogueText.text = action.actor.unitName + "의 방어막 대상이 이미 쓰러졌습니다!";
-                    AddLog("(" + action.actor.unitName + "의 방어막이 실패했습니다 - 대상이 이미 쓰러짐)");
-                }
-                else if (action.card.effect == CardEffect.DamageUp || action.card.effect == CardEffect.DamageDown)
-                {
-                    string effectName = CardEffectInfo.DisplayName(action.card.effect);
-                    dialogueText.text = action.actor.unitName + "의 " + effectName + " 대상이 이미 쓰러졌습니다!";
-                    AddLog("(" + action.actor.unitName + "의 " + effectName + "이(가) 실패했습니다 - 대상이 이미 쓰러짐)");
-                }
-                else
+                if (action.card.IsAttack)
                 {
                     dialogueText.text = action.actor.unitName + "의 공격이 대상을 찾지 못했습니다!";
                     AddLog("(" + action.actor.unitName + "의 공격이 빗나갔습니다 - 대상이 이미 쓰러짐)");
+                }
+                else
+                {
+                    string effectName = action.card.EffectName;
+                    dialogueText.text = action.actor.unitName + "의 " + effectName + " 대상이 이미 쓰러졌습니다!";
+                    AddLog("(" + action.actor.unitName + "의 " + effectName + "이(가) 실패했습니다 - 대상이 이미 쓰러짐)");
                 }
                 yield return new WaitForSeconds(1f);
                 continue; // skip to the next attack
@@ -1045,23 +1061,8 @@ public class BattleSystem : MonoBehaviour
                 continue; // no damage for a cancelled attack
             }
 
-            // The card's strength: its number, changed by any artifacts.
-            int strength = CardStrength(action.actor, action.card);
-            if (strength != action.card.number)
-                AddLog("(유물 효과: " + action.actor.unitName + "의 " + action.card.number
-                    + "번 카드 세기 " + action.card.number + " → " + strength + ")");
-
-            // Carry out the card: a Heal restores HP, a Shield gives a shield, and
-            // an Attack deals damage. The strength decides how much in each case.
-            // "yield return" on another coroutine waits until that one is done.
-            if (action.card.effect == CardEffect.Heal)
-                yield return ApplyHeal(action.actor, action.target, strength);
-            else if (action.card.effect == CardEffect.Shield)
-                yield return ApplyShield(action.actor, action.target, strength);
-            else if (action.card.effect == CardEffect.DamageUp || action.card.effect == CardEffect.DamageDown)
-                yield return ApplyDamageEffect(action.actor, action.target, action.card.effect, strength);
-            else
-                yield return ApplyAttack(action.actor, action.target, strength);
+            // Carry out the card: an attack deals damage, an effect does its thing.
+            yield return PlayCard(action.actor, action.target, action.card);
 
             // After every hit, check whether the battle just ended.
             if (AliveEnemies().Count == 0)
@@ -1082,7 +1083,8 @@ public class BattleSystem : MonoBehaviour
         ClearAllShields();
 
         // A taunt only lasts one round too.
-        tauntingUnit = null;
+        partyTaunter = null;
+        enemyTaunter = null;
 
         // Damage Up / Down count down by one round.
         TickDamageEffects();
@@ -1246,10 +1248,9 @@ public class BattleSystem : MonoBehaviour
     // Plays one Damage Up or Damage Down card: shows the message, plays the
     // animation, and starts the effect on the target. The card's number is how
     // many rounds it lasts (this round included).
-    IEnumerator ApplyDamageEffect(Unit giver, Unit target, CardEffect effect, int rounds)
+    // Plays one 강화 (isUp = true) or 약화 (isUp = false) effect for "rounds" rounds.
+    public IEnumerator ApplyDamageEffect(Unit giver, Unit target, bool isUp, int rounds)
     {
-        bool isUp = (effect == CardEffect.DamageUp);
-
         // Shown as a percentage: 1.5 becomes "150%". Mathf.RoundToInt turns a
         // decimal number into a whole number.
         int percent = Mathf.RoundToInt((isUp ? damageUpMultiplier : damageDownMultiplier) * 100f);
@@ -1419,7 +1420,7 @@ public class BattleSystem : MonoBehaviour
                     // "as" is like a cast, but gives null instead of an error
                     // when the reward is the other kind.
                     Artifact artifact = reward as Artifact;
-                    SpecialCard special = reward as SpecialCard;
+                    CardEffect special = reward as CardEffect;
 
                     if (artifact != null)
                     {
@@ -1431,7 +1432,7 @@ public class BattleSystem : MonoBehaviour
                     else if (special != null)
                     {
                         RunMemory.GiveSpecialCard(memberIndex, frameIndex, special);
-                        AddLog("(" + playerParty[memberIndex].unitName + "이(가) 특수 카드 '" +
+                        AddLog("(" + playerParty[memberIndex].unitName + "이(가) 효과 '" +
                             special.DisplayName + "'을(를) 얻었습니다)");
                     }
                     done = true;

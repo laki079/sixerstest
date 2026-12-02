@@ -52,24 +52,10 @@ public class HandDisplay : MonoBehaviour
     public float handScale = 1.5f;
 
     // The small text under the number, showing what is inside the frame.
-    // (A frame's strength is its number, so there is no separate amount to show.)
-    public string attackCaption = "ATK";
-    public string healCaption = "HEAL";
-
+    // A card with an effect shows the effect's name and Color (set on the
+    // effect asset). An empty frame (an attack) uses these two:
+    public string attackCaption = "공격";
     public Color attackCardColor = new Color(1f, 0.96f, 0.82f);
-    public Color healCardColor = new Color(0.6f, 1f, 0.7f);
-
-    // Shield cards get their own caption and color.
-    public string shieldCaption = "SHIELD";
-    public Color shieldCardColor = new Color(0.65f, 0.82f, 1f);
-
-    // Damage Up and Damage Down cards too.
-    public string damageUpCaption = "강화";
-    public Color damageUpCardColor = new Color(1f, 0.75f, 0.5f);
-    public string damageDownCaption = "약화";
-    public Color damageDownCardColor = new Color(0.8f, 0.68f, 1f);
-    // Special cards show their own name as the caption, and no number.
-    public Color specialCardColor = new Color(1f, 0.85f, 0.3f);   // gold
 
     // ---------- THE FAN ----------
     // The distances below are measured in CARD SIZES, not pixels, so the layout
@@ -279,34 +265,9 @@ public class HandDisplay : MonoBehaviour
             : BuildDefaultCard();
 
         // Pick the caption and color that match what is inside the frame.
-        string caption = attackCaption;
-        Color tint = attackCardColor;
+        string caption = card.IsAttack ? attackCaption : card.effect.DisplayName;
+        Color tint = card.IsAttack ? attackCardColor : card.effect.color;
 
-        if (card.IsSpecial)
-        {
-            caption = card.special.DisplayName;
-            tint = specialCardColor;
-        }
-        else if (card.effect == CardEffect.Heal)
-        {
-            caption = healCaption;
-            tint = healCardColor;
-        }
-        else if (card.effect == CardEffect.Shield)
-        {
-            caption = shieldCaption;
-            tint = shieldCardColor;
-        }
-        else if (card.effect == CardEffect.DamageUp)
-        {
-            caption = damageUpCaption;
-            tint = damageUpCardColor;
-        }
-        else if (card.effect == CardEffect.DamageDown)
-        {
-            caption = damageDownCaption;
-            tint = damageDownCardColor;
-        }
         view.Setup(card, this, caption, tint);
 
         // Cards are positioned from their middle, measured from the hand's origin.
@@ -349,14 +310,15 @@ public class HandDisplay : MonoBehaviour
         view.numberText = CreateLabel(go.transform, "Number", numberFontSize, new Vector2(0f, 0.35f), new Vector2(1f, 1f));
         view.captionText = CreateLabel(go.transform, "Caption", captionFontSize, new Vector2(0f, 0f), new Vector2(1f, 0.35f));
 
-        // A picture in the same spot as the number, used by special cards that
-        // have an Icon. It stays hidden on normal cards (see CardView.Setup).
+        // A picture in the middle of the card, used by effects that have an
+        // Icon. It stays hidden otherwise (see CardView.Setup, which also moves
+        // the number into the top-left corner when the picture is shown).
         GameObject iconObject = new GameObject("Icon", typeof(RectTransform), typeof(Image));
         iconObject.transform.SetParent(go.transform, false);
 
         RectTransform iconRect = (RectTransform)iconObject.transform;
-        iconRect.anchorMin = new Vector2(0.12f, 0.38f);
-        iconRect.anchorMax = new Vector2(0.88f, 0.94f);
+        iconRect.anchorMin = new Vector2(0.18f, 0.34f);
+        iconRect.anchorMax = new Vector2(0.82f, 0.82f);
         iconRect.offsetMin = Vector2.zero;
         iconRect.offsetMax = Vector2.zero;
 

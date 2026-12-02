@@ -47,18 +47,4 @@ public static class LoadoutMemory
 	{
 		return saved.TryGetValue(memberIndex, out effects);
 	}
-
-	// Puts the remembered choices onto the real party in the Battle scene.
-	// Does nothing for anyone with no remembered choices, so they keep the
-	// effects from their Deck Preset.
-	public static void ApplyTo(List<Unit> party)
-	{
-		for (int i = 0; i < party.Count; i++)
-		{
-			List<CardEffect> effects;
-
-			if (saved.TryGetValue(i, out effects))
-				party[i].SetLoadout(effects);
-		}
-	}
 }

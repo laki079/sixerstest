@@ -3,14 +3,14 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 // WHAT THIS FILE IS
-// One small icon for an ARTIFACT or a SPECIAL CARD. It shows the Icon picture,
+// One small icon for an ARTIFACT or an EFFECT. It shows the Icon picture,
 // or (if there is none) a coloured square with a letter: the first letter of
-// an artifact's name, or ★ for a special card. While the mouse is over it, a
+// an artifact's name, or ★ for an effect. While the mouse is over it, a
 // box with the name, the holder and the description appears (see
 // ArtifactTooltip). Used by the map and the battle screen.
 //
 // You don't add this by hand: call ArtifactIcon.Create (artifacts) or
-// ArtifactIcon.CreateForSpecialCard from code.
+// ArtifactIcon.CreateForEffect from code.
 //
 // IPointerEnterHandler / IPointerExitHandler are "interfaces": promises that
 // this class has OnPointerEnter and OnPointerExit. The EventSystem (the same
@@ -21,8 +21,8 @@ public class ArtifactIcon : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
 	// The color of the square when an artifact has no Icon picture.
 	public static readonly Color FallbackColor = new Color(0.95f, 0.82f, 0.45f);
 
-	// The same for a special card (a stronger gold, like special cards in the hand).
-	public static readonly Color SpecialCardFallbackColor = new Color(1f, 0.85f, 0.3f);
+	// The same for an effect (a stronger gold).
+	public static readonly Color EffectFallbackColor = new Color(1f, 0.85f, 0.3f);
 
 	// What the hover box shows, already put together.
 	private string tooltipText;
@@ -45,13 +45,13 @@ public class ArtifactIcon : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
 			tooltip, font, size, position);
 	}
 
-	// Makes a special card icon inside "parent" (same inputs as Create).
-	public static ArtifactIcon CreateForSpecialCard(RectTransform parent, SpecialCard card, string holderName,
+	// Makes an effect icon inside "parent" (same inputs as Create).
+	public static ArtifactIcon CreateForEffect(RectTransform parent, CardEffect card, string holderName,
 		Font font, float size, Vector2 position)
 	{
-		string tooltip = "<b>★ " + card.DisplayName + "</b>  (" + holderName + ", 특수 카드)\n" + card.description;
+		string tooltip = "<b>★ " + card.DisplayName + "</b>  (" + holderName + ", 효과)\n" + card.description;
 
-		return Build(parent, "Special " + card.DisplayName, card.icon, SpecialCardFallbackColor, "★",
+		return Build(parent, "Special " + card.DisplayName, card.icon, EffectFallbackColor, "★",
 			tooltip, font, size, position);
 	}
 

@@ -5,12 +5,13 @@ using UnityEngine.UI;
 // =====================================================================
 // WHAT THIS FILE IS
 // The reward panel shown after winning a battle on the map. A reward is
-// either an ARTIFACT or a SPECIAL CARD. It works in up to three parts:
+// either an ARTIFACT or an EFFECT. It works in up to three parts:
 //   1. "보상을 선택하세요": up to 3 reward cards (name, description, and
-//      whether it is a 유물 or a 특수 카드). Click one, or 건너뛰기 to take nothing.
+//      whether it is a 유물 or a 효과). Click one, or 건너뛰기 to take nothing.
 //   2. "...을(를) 누가 가질까요?": one button per party member. 뒤로 = back to part 1.
-//   3. Special cards only: "어느 카드와 바꿀까요?": that member's frames. Click
-//      the frame the special card replaces. 뒤로 = back to part 2.
+//   3. Effects only: "어느 카드와 바꿀까요?": that member's frames. Click the
+//      frame the effect goes into (an effect already there is lost).
+//      뒤로 = back to part 2.
 // When the player is done, it disappears and tells Battle System, which then
 // shows the normal end screen. Battle System decides WHICH rewards to offer.
 //
@@ -29,7 +30,7 @@ public class RewardScreen : MonoBehaviour
 	public string chooseMemberText = "을(를) 누가 가질까요?";
 	public string chooseFrameText = "어느 카드와 바꿀까요?";
 	public string artifactTypeText = "유물";
-	public string specialCardTypeText = "특수 카드";
+	public string effectTypeText = "효과";
 	public string skipText = "건너뛰기";
 	public string backText = "뒤로";
 
@@ -40,7 +41,7 @@ public class RewardScreen : MonoBehaviour
 	public Vector2 frameButtonSize = new Vector2(220f, 150f);
 	public Color overlayColor = new Color(0f, 0f, 0f, 0.8f);
 	public Color cardColor = new Color(0.95f, 0.88f, 0.65f);
-	public Color specialCardColor = new Color(1f, 0.85f, 0.3f);
+	public Color attackFrameColor = new Color(1f, 0.96f, 0.82f); // an empty frame in part 3
 	public Color memberColor = new Color(0.75f, 0.85f, 1f);
 	public Color smallButtonColor = new Color(0.7f, 0.7f, 0.7f);
 	public Color darkTextColor = new Color(0.12f, 0.1f, 0.08f);
@@ -48,7 +49,7 @@ public class RewardScreen : MonoBehaviour
 	// ---------- PRIVATE ----------
 	private Font activeFont;
 	private GameObject panelRoot;          // everything we built, so it can be removed
-	// The rewards being offered. Artifact and SpecialCard are both kinds of
+	// The rewards being offered. Artifact and CardEffect are both kinds of
 	// ScriptableObject, so one list can hold either; "is" tells them apart.
 	private List<ScriptableObject> offers;
 	private List<Unit> party;              // who can receive one
@@ -73,27 +74,27 @@ public class RewardScreen : MonoBehaviour
 	}
 
 	// ---------- READING A REWARD (artifact or special card) ----------
-	// "(SpecialCard)reward" is a "cast": it tells C# "I know this is a
-	// SpecialCard", so its fields can be used. The "is" check makes sure first.
+	// "(CardEffect)reward" is a "cast": it tells C# "I know this is a
+	// CardEffect", so its fields can be used. The "is" check makes sure first.
 
 	string RewardName(ScriptableObject reward)
 	{
-		if (reward is SpecialCard)
-			return ((SpecialCard)reward).DisplayName;
+		if (reward is CardEffect)
+			return ((CardEffect)reward).DisplayName;
 		return ((Artifact)reward).artifactName;
 	}
 
 	string RewardDescription(ScriptableObject reward)
 	{
-		if (reward is SpecialCard)
-			return ((SpecialCard)reward).description;
+		if (reward is CardEffect)
+			return ((CardEffect)reward).description;
 		return ((Artifact)reward).description;
 	}
 
 	Sprite RewardIcon(ScriptableObject reward)
 	{
-		if (reward is SpecialCard)
-			return ((SpecialCard)reward).icon;
+		if (reward is CardEffect)
+			return ((CardEffect)reward).icon;
 		return ((Artifact)reward).icon;
 	}
 
@@ -123,10 +124,12 @@ public class RewardScreen : MonoBehaviour
 	// kind of reward it is along the bottom.
 	void CreateRewardCard(RectTransform parent, ScriptableObject reward, Vector2 position, System.Action onClick)
 	{
-		bool isSpecial = reward is SpecialCard;
+		// "as" gives the effect, or null when the reward is an artifact.
+		CardEffect effect = reward as CardEffect;
+		bool isEffect = effect != null;
 
 		GameObject card = CreateButton(parent, "Card", "", position, cardSize,
-			isSpecial ? specialCardColor : cardColor, onClick);
+			isEffect ? effect.color : cardColor, onClick);
 		RectTransform cardRect = (RectTransform)card.transform;
 
 		// With an icon, the text starts lower to make room for it.
@@ -168,7 +171,7 @@ public class RewardScreen : MonoBehaviour
 
 		// The kind of reward, in a strip 15 to 55 pixels above the card's bottom
 		// edge. (offsetMax is measured from the TOP edge, hence "- cardSize.y".)
-		Text typeText = CreateStretchedText(cardRect, "Type", isSpecial ? specialCardTypeText : artifactTypeText,
+		Text typeText = CreateStretchedText(cardRect, "Type", isEffect ? effectTypeText : artifactTypeText,
 			fontSize - 8, new Vector2(15f, 15f), new Vector2(-15f, 55f - cardSize.y));
 		typeText.color = darkTextColor;
 	}
@@ -189,9 +192,9 @@ public class RewardScreen : MonoBehaviour
 			Unit member = party[i];
 			int memberIndex = i; // a copy, so each button remembers its OWN member
 
-			// An artifact is given straight away; a special card still needs a frame.
+			// An artifact is given straight away; an effect still needs a frame.
 			System.Action onClick;
-			if (reward is SpecialCard)
+			if (reward is CardEffect)
 				onClick = () => ShowFrameChoice(reward, memberIndex);
 			else
 				onClick = () => Finish(reward, memberIndex, -1);
@@ -205,7 +208,7 @@ public class RewardScreen : MonoBehaviour
 			smallButtonColor, ShowRewardChoice);
 	}
 
-	// ---------- PART 3 (special cards only): PICK WHICH FRAME IT REPLACES ----------
+	// ---------- PART 3 (effects only): PICK WHICH FRAME IT GOES INTO ----------
 
 	void ShowFrameChoice(ScriptableObject reward, int memberIndex)
 	{
@@ -215,7 +218,7 @@ public class RewardScreen : MonoBehaviour
 		CreateText(root, "Title", member.unitName + ", " + chooseFrameText, fontSize + 10,
 			new Vector2(0f, 250f), new Vector2(1600f, 100f));
 
-		// The member's deck as it is now (loadout and earlier special cards included).
+		// The member's deck as it is now (effects placed earlier included).
 		List<Card> frames = member.BuildFrames();
 
 		for (int i = 0; i < frames.Count; i++)
@@ -225,12 +228,9 @@ public class RewardScreen : MonoBehaviour
 			Card frame = frames[i];
 			int frameIndex = i; // a copy, so each button remembers its OWN frame
 
-			// A frame shows its number and effect; a special card shows ★ and its name.
-			// "\n" starts a new line.
-			string label = frame.IsSpecial
-				? "★\n" + frame.special.DisplayName
-				: frame.number + "\n" + CardEffectInfo.DisplayName(frame.effect);
-			Color color = frame.IsSpecial ? specialCardColor : CardEffectInfo.Tint(frame.effect);
+			// A frame shows its number and what is inside. "\n" starts a new line.
+			string label = frame.number + "\n" + frame.EffectName;
+			Color color = frame.IsAttack ? attackFrameColor : frame.effect.color;
 
 			CreateButton(root, "Frame", label, new Vector2(x, 20f), frameButtonSize,
 				color, () => Finish(reward, memberIndex, frameIndex));

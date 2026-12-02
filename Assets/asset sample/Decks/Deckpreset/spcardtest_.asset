@@ -14,6 +14,5 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DeckPreset
   cards: 0100000002000000030000000400000005000000i
   specialCards:
-  - number: 0
-    effect: 0
-    special: {fileID: 11400000, guid: 0864600243fc8d0438cfa1876b95294f, type: 2}
+  - number: 6
+    effect: {fileID: 11400000, guid: 0864600243fc8d0438cfa1876b95294f, type: 2}

@@ -38,22 +38,25 @@ The developer is learning Unity and C# while building it, so this file also reco
 ## Game rules (the source of truth)
 - A card is a FRAME with a number 1-6 (decks can use other numbers). The number is both its SPEED
   (lower resolves first) and its STRENGTH.
-- The frame's effect decides what the strength does: `Attack` (empty frame) deals damage = number;
-  `Heal` restores HP = number to a living ally; `Shield` gives a shield = number to a living ally;
-  `DamageUp` (강화) makes an ally's attacks deal x1.5 and `DamageDown` (약화) makes an enemy's attacks
-  deal x0.5, each for `number` rounds (the round it is played counts). Both on one unit = x0.75.
-  Damage rounds half up. Replaying keeps the longer duration (no adding). Multipliers live on `BattleSystem`.
-  New `CardEffect` values must go at the END of the enum (Unity saves enums by position).
+- The frame's EFFECT (an asset, see "Effects" below) decides what the strength does. Empty frame =
+  attack for damage = number. Heal restores HP = number to a living ally; Shield gives a shield = number
+  to a living ally; DamageUp (강화) makes an ally's attacks deal x1.5 and DamageDown (약화) makes an
+  enemy's attacks deal x0.5, each for `number` rounds (the round it is played counts). Both on one unit =
+  x0.75. Damage rounds half up. Replaying keeps the longer duration (no adding). Multipliers live on
+  `BattleSystem`. EVERY effect (also 리필, 도발...) is played at its number's speed and clashes on it.
 - Shields soak up damage before HP, stack with each other, and ALL expire at the end of every round.
 - Same number: if two or more cards (either team, even teammates) share a number, ALL of them whiff
   (do nothing) but are still spent.
 - A card is spent the moment it is chosen. A hand is the whole deck; when it empties it refills instantly.
 - Resolution: sort every chosen card by number ascending. A unit knocked out earlier in the round does not
   act. An action aimed at a unit already down fizzles.
-- Party members pick CARD FIRST, then a target (click or drag): enemies for Attack, allies (including
-  self) for Heal/Shield. Enemies choose after the party has committed: card first, then a target.
-- Before a fight the player sets each frame's effect on the Loadout scene. Choices persist through
-  scene changes via `LoadoutMemory` (in memory only, forgotten when the game stops).
+- Party members pick CARD FIRST, then a target (click or drag): enemies for an attack or an Enemy
+  effect, living allies (including self) for an Ally effect, only their own panel for a Self effect.
+  Enemies choose after the party has committed: card first, then a target.
+- REDESIGN IN PROGRESS (agreed): effects are PLACED for good, not chosen freely. The party's Deck
+  Presets give the starting effects; more come from battle rewards (and later shops/treasure nodes),
+  placed at once into a frame of any member (an effect already there is destroyed). Loadout nodes,
+  the Loadout scene and `LoadoutMemory` are being REMOVED (step 3). The Loadout scene is read-only now.
 - MAP (the main game flow): the game starts on `MapScene`. A hand-made `MapData` asset holds nodes in
   rows (row 0 at the bottom). At the start any row-0 node can be entered; after that only the current
   node's `nextNodes`. Node types: `Battle` (fights its Enemy Setup; a win returns to the map), `Empty`
@@ -67,16 +70,17 @@ The developer is learning Unity and C# while building it, so this file also reco
   from the map always start at full HP.
 - Stages (older, fallback when a battle is NOT started from the map, e.g. Play in SampleScene to test):
   `BattleSystem.stages` are fought in order; a win offers "다음 전투".
-- Enemies have no loadout. Their frames come from their Deck Preset.
+- Enemies' frames come from their Deck Preset (same effect assets as the party). For enemies every
+  effect is their play for the round (no free cards).
 
 ## Scripts
 - `BattleSystem` - the battle state machine (START/SELECTION/RESOLVE/WON/LOST), spawning into slots,
   selection flow, `ResolveRound`, Apply* methods, `ClearAllShields`, `EndBattle`.
-- `Unit` - stats, deck/hand (`BuildFrames`, `SetLoadout`, `ChooseCard`), shield, `TakeDamage`, `Heal`.
-- `Card` - `CardEffect` enum (Attack, Heal, Shield), the `Card` class, `CardEffectInfo` (names and colors).
-  To add an effect: extend the enum and `CardEffectInfo`, handle it in `BattleSystem`, add a hand
-  caption/color in `HandDisplay`, and add animation/HUD pieces if it needs them.
-- `DeckPreset` (ScriptableObject) - `cards` (empty frames) and `specialCards` (frames starting with an effect).
+- `Unit` - stats, deck/hand (`BuildFrames`, `SetPlacedEffects`, `ChooseCard`), shield, `TakeDamage`, `Heal`.
+- `Card` - number + `effect` (a `CardEffect` asset; null = attack), `frameIndex`, helpers `IsAttack`,
+  `TargetsAllies`, `IsFree`, `EffectName`. To add an effect: write a new `CardEffect` kind (see Effects).
+- `DeckPreset` (ScriptableObject) - `cards` (empty frames) and `specialCards` (number + effect asset;
+  the field keeps its old name so saved presets still load).
 - `PartyData` (ScriptableObject) - the party's prefabs, shared by the Battle and Loadout scenes.
 - `LoadoutScene` / `LoadoutMemory` - the Loadout scene UI (built by code) and the cross-scene memory.
 - `EnemyBehavior` (ScriptableObject) - enemy personalities: card strategy (Random, Highest, LowWhenHurt,
@@ -133,39 +137,33 @@ The developer is learning Unity and C# while building it, so this file also reco
   children of the name Text and move when 강화/약화 tags change it; assumes a left-aligned name).
   Hover uses EventSystem pointer events, not `PointerInput`.
 
-## Special cards (agreed design)
-- A special card takes a place in a party member's deck but has NO number. It is played by clicking/
-  dragging onto the member's own panel. It never clashes and is never sorted. Party only.
-- Each ASSET has a `usesTurn` checkbox (Inspector "Uses Turn"); a kind only sets the starting value in
-  its constructor (RefillHand/TakeBack start off). Every kind has ONE moment, `Play` (abstract coroutine),
-  and must work both ways. FREE (off): `BattleSystem.PlaySpecialNow` runs it right away during
-  selection, then the member still picks a normal card (undo is blocked meanwhile; the free card itself
-  can't be undone). Turn-using (on): it is the member's play; `Play` runs at round start in party
-  order, BEFORE the enemies choose their cards/targets and before card 1. `PickCard` also works then
-  (OnCardSelected checks the pick callback before the state). Public battle helpers for kinds:
-  `ApplyHeal`, `ApplyShield`, `LivingAlliesOf`, `SetTaunt`, `AddLogLine`, `PickCard`.
-- Built like artifacts: `SpecialCard` (abstract ScriptableObject in `scripts/SpecialCards/`, name,
-  description, icon, usesTurn) with the moment `Play`. One script per kind
-  (Create > Battle > Special Card > ...). `Card.special` holds it (null = normal frame); `Card.frameIndex`
-  is the deck position. Unit helpers: `SpendCard`, `SpentCards`, `ReturnCard`, `ReturnSpentCards(allowed)`.
-  `BattleSystem.PickCard` shows a list of cards in the hand and waits for a click.
-- Read a special card's name through `SpecialCard.DisplayName` (Card Name, or the asset's file name when
-  Card Name is empty or the old default "특수 카드"). In the hand, its Icon replaces the number
-  (`CardView.iconImage`); no icon = ★.
-- Kinds (starting Uses Turn in brackets): RefillHand [off] (all spent cards back except itself),
-  TakeBack [off] (the player picks ONE spent card to get back; not itself and not a RefillHand card),
-  PartyCare [on] (Heal or Shield
-  every living ally by `amount`), Taunt [on] (this round every enemy card aimed at the party targets the
-  user, who also gets `shieldAmount` shield; `BattleSystem.tauntingUnit`, cleared at round end).
-- Steps: 1 (DONE): system + 2 kinds, testable by setting `Special` on a Deck Preset's Special Cards entry.
-  2 (DONE): `EnemySetup.specialCardRewards` is offered TOGETHER with `rewards` (artifacts): up to 3 total,
-  random, not already owned. `RewardScreen` takes `List<ScriptableObject>` (part 3 for special cards:
-  pick the frame to replace, 뒤로 back). `RunMemory` keeps member -> frame -> SpecialCard
-  (`GiveSpecialCard`, `SpecialCardsOf`, `ApplySpecialCards`); map battles apply it via `Unit.SetSpecialCards`.
-  3 (DONE): `LoadoutScene` shows special card frames (Deck Preset or won) as gold "★ name", locked
-  (button not interactable). The map shows won special cards after the artifact icons
-  (`ArtifactIcon.CreateForSpecialCard`: icon, or gold square with ★; tooltip says 특수 카드).
-  Not shown on the battle HUD (they are in the hand already).
+## Effects (agreed design; replaces the old "special cards" and loadout effects)
+- ONE kind of thing: an effect asset. `CardEffect` (abstract ScriptableObject in `scripts/Effects/`) with
+  `cardName` (read `DisplayName`: Card Name, or the file name if empty/old default "특수 카드"),
+  `description`, `icon`, `color`, `target` (`EffectTarget` Enemy/Ally/Self), `usesTurn`, and ONE moment:
+  `Play(user, target, strength, played, battle)` (abstract coroutine). One script per kind, menu
+  Create > Battle > Effect > ...; a kind's constructor only sets STARTING Inspector values.
+- Kinds: HealEffect, ShieldEffect, DamageUpEffect, DamageDownEffect (basic), RefillHandCard [free]
+  (all spent cards back except the played frame), TakeBackCard [free] (player picks ONE spent card, not
+  the played frame and not a RefillHand one; enemies get a random one), PartyCareCard (Heal or Shield
+  every living ally of the user by the strength), TauntCard (sets the user's side taunter; cards from
+  the other team aimed at that side and resolving LATER this round go to the taunter; shield = strength).
+  The four old "...Card" files keep their names so existing assets keep working.
+- Every card: number = speed, strength (via `BattleSystem.CardStrength`, artifacts) and clash, for ALL
+  effects. `BattleSystem.PlayCard` plays any card (attack, or `effect.Play`; Self effects get a
+  "X이(가) 이름 사용!" log line). FREE (party only, `usesTurn` off): `PlayEffectNow` runs it right away
+  on the chosen target during selection, then the member still picks a card (undo blocked meanwhile;
+  the free card can't be undone). Enemies always treat effects as their play.
+- Taunt: `partyTaunter` / `enemyTaunter`, applied in the play-out loop (and in `ChooseTargetFor` for a
+  free party taunt), cleared at round end. Public helpers for kinds: `ApplyHeal`, `ApplyShield`,
+  `ApplyDamageEffect(giver, target, isUp, rounds)`, `LivingAlliesOf`, `IsPartyMember`, `SetTaunt`,
+  `AddLogLine`, `PickCard`. Unit helpers: `SpendCard`, `SpentCards`, `ReturnCard`, `ReturnSpentCards`.
+- Hand: caption = effect name (or `HandDisplay.attackCaption`), color = effect color. An effect icon
+  shows in the middle and the number moves to the top-left corner (`CardView`).
+- Steps: 1 (DONE, untested): the effect system above. 2: `RunMemory` placed effects (start from the
+  party presets), one `EnemySetup` effect rewards list, placing a reward overwrites (old effect lost).
+  Still named `SpecialCardsOf`/`GiveSpecialCard`/`specialCardRewards` until step 2. 3: remove Loadout
+  node type, Loadout scene, `LoadoutMemory`, the end screen's loadout button.
 
 ## Map: agreed next steps (in this order)
 - Step 2 (DONE): party HP carries over; knocked-out members come back with 1 HP.

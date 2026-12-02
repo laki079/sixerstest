@@ -5,17 +5,12 @@ using UnityEngine.UI;
 
 // =====================================================================
 // WHAT THIS FILE IS
-// The whole logic of the Loadout SCENE: the screen where the player decides what
-// goes inside each card frame before a fight. Every party member gets a column
-// listing their frames (1, 2, 3...). Clicking a frame cycles its effect: empty
-// (attack), heal, shield, then back to empty. In the real game this scene is
-// opened from a Loadout node on the map, and its button ("지도로") saves the
-// cards and returns to the map. Opened any other way (for testing), the
-// button ("전투 시작") loads the Battle scene.
-//
-// A frame's number (its speed and strength) never changes here. Only the effect
-// inside it does. A SPECIAL card frame (from a Deck Preset, or won on the map)
-// is shown in gold as "★ name" and is LOCKED: it can't be clicked.
+// The whole logic of the Loadout SCENE. BEING REMOVED: effects are now placed
+// for good when they are won, so this screen only SHOWS each member's frames
+// (number and effect) and can't change anything. In the game this scene is
+// opened from a Loadout node on the map, and its button ("지도로") returns to
+// the map. Opened any other way (for testing), the button ("전투 시작") loads
+// the Battle scene.
 //
 // WHERE THE CHOICES GO
 // When you press start they are saved into LoadoutMemory, which survives the
@@ -56,14 +51,13 @@ public class LoadoutScene : MonoBehaviour
 	public Vector2 frameSize = new Vector2(240f, 60f);
 	public int fontSize = 30;
 	public Color backgroundColor = new Color(0.1f, 0.12f, 0.16f, 1f);
-	public Color specialCardColor = new Color(1f, 0.85f, 0.3f);   // locked special card frames
+	public Color attackColor = new Color(1f, 0.96f, 0.82f);   // an empty frame (attack)
 
 	// ---------- WHAT WE READ FROM THE PARTY ----------
 	// One entry per party member, all in the same order.
 	private List<string> names = new List<string>();               // their names
 	private List<List<int>> numbers = new List<List<int>>();       // each frame's number
-	private List<List<CardEffect>> choices = new List<List<CardEffect>>(); // each frame's chosen effect
-	private List<List<SpecialCard>> specials = new List<List<SpecialCard>>(); // each frame's special card (null = none)
+	private List<List<CardEffect>> choices = new List<List<CardEffect>>(); // each frame's effect (null = attack)
 
 	private Font activeFont;
 
@@ -107,7 +101,6 @@ public class LoadoutScene : MonoBehaviour
 		names.Clear();
 		numbers.Clear();
 		choices.Clear();
-		specials.Clear();
 
 		foreach (GameObject prefab in partyData.memberPrefabs)
 		{
@@ -127,38 +120,24 @@ public class LoadoutScene : MonoBehaviour
 
 			List<int> frameNumbers = new List<int>();
 			List<CardEffect> frameEffects = new List<CardEffect>();
-			List<SpecialCard> frameSpecials = new List<SpecialCard>();
 
 			foreach (Card frame in frames)
 			{
 				frameNumbers.Add(frame.number);
 				frameEffects.Add(frame.effect);
-				frameSpecials.Add(frame.special); // from the Deck Preset, or null
 			}
 
-			// Special cards won on the map replace their frames. names.Count is
-			// this member's position (they haven't been added to the list yet).
-			foreach (KeyValuePair<int, SpecialCard> pair in RunMemory.SpecialCardsOf(names.Count))
+			// Effects won on the map replace their frames. names.Count is this
+			// member's position (they haven't been added to the list yet).
+			foreach (KeyValuePair<int, CardEffect> pair in RunMemory.SpecialCardsOf(names.Count))
 			{
-				if (pair.Key < frameSpecials.Count)
-					frameSpecials[pair.Key] = pair.Value;
-			}
-
-			// If the player chose effects before (for example before a Retry),
-			// start from those instead. names.Count is this member's position,
-			// because they haven't been added to the list yet.
-			List<CardEffect> remembered;
-
-			if (LoadoutMemory.TryGet(names.Count, out remembered))
-			{
-				for (int f = 0; f < frameEffects.Count && f < remembered.Count; f++)
-					frameEffects[f] = remembered[f];
+				if (pair.Key < frameEffects.Count)
+					frameEffects[pair.Key] = pair.Value;
 			}
 
 			names.Add(unit.unitName);
 			numbers.Add(frameNumbers);
 			choices.Add(frameEffects);
-			specials.Add(frameSpecials);
 		}
 	}
 
@@ -180,10 +159,6 @@ public class LoadoutScene : MonoBehaviour
 
 	void BuildScreen(RectTransform parent)
 	{
-		// Every effect the player can pick, in order. Adding a new effect to
-		// CardEffect adds it to this cycle automatically.
-		CardEffect[] allEffects = (CardEffect[])System.Enum.GetValues(typeof(CardEffect));
-
 		// A solid background that fills the screen.
 		GameObject background = new GameObject("Background", typeof(RectTransform), typeof(Image));
 		background.transform.SetParent(parent, false);
@@ -228,48 +203,21 @@ public class LoadoutScene : MonoBehaviour
 
 			for (int f = 0; f < numbers[i].Count; f++)
 			{
-				// Copies, so each button remembers its OWN member and frame
-				// even though the loop keeps moving on.
-				int memberIndex = i;
-				int frameIndex = f;
-				int number = numbers[i][f];
-
 				FrameView view = CreateFrameButton(column);
 
-				// A special card frame is locked: gold, its name, and no clicking.
-				SpecialCard special = specials[i][f];
-				if (special != null)
-				{
-					view.label.text = "★ " + special.DisplayName;
-					view.image.color = specialCardColor;
+				// READ-ONLY for now: effects can no longer be changed here (this
+				// screen is being removed). Each frame shows its number and effect.
+				CardEffect effect = choices[i][f];
+				view.label.text = numbers[i][f] + "   " + (effect != null ? effect.DisplayName : "공격");
+				view.image.color = (effect != null) ? effect.color : attackColor;
 
-					// "interactable = false" switches the button off. A switched-off
-					// button is normally drawn greyed out; making its "disabled"
-					// color white keeps the gold as it is.
-					ColorBlock colors = view.button.colors;
-					colors.disabledColor = Color.white;
-					view.button.colors = colors;
-					view.button.interactable = false;
-					continue; // skip the normal click-to-change setup below
-				}
-
-				// Redraws the button to match its current effect.
-				System.Action refresh = () =>
-				{
-					CardEffect effect = choices[memberIndex][frameIndex];
-					view.label.text = number + "   " + CardEffectInfo.DisplayName(effect);
-					view.image.color = CardEffectInfo.Tint(effect);
-				};
-				refresh();
-
-				// Clicking moves to the next effect (and wraps back to the first).
-				view.button.onClick.AddListener(() =>
-				{
-					CardEffect current = choices[memberIndex][frameIndex];
-					int next = (System.Array.IndexOf(allEffects, current) + 1) % allEffects.Length;
-					choices[memberIndex][frameIndex] = allEffects[next];
-					refresh();
-				});
+				// "interactable = false" switches the button off. A switched-off
+				// button is normally drawn greyed out; making its "disabled"
+				// color white keeps the real color.
+				ColorBlock colors = view.button.colors;
+				colors.disabledColor = Color.white;
+				view.button.colors = colors;
+				view.button.interactable = false;
 			}
 		}
 

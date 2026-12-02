@@ -40,13 +40,9 @@ public class Unit : MonoBehaviour
     // When a card is played it is removed from here.
     private List<Card> hand = new List<Card>();
 
-    // The effect the player chose for each frame on the loadout screen (frame 0,
-    // frame 1, and so on, in deck order). Empty until the player has chosen.
-    private List<CardEffect> loadout;
-
-    // Special cards won on the map: frame position -> the special card that
-    // replaces that frame. Empty when there are none.
-    private Dictionary<int, SpecialCard> specialFrames = new Dictionary<int, SpecialCard>();
+    // Effects placed during the run (won on the map): frame position -> the
+    // effect now inside that frame. Empty when there are none.
+    private Dictionary<int, CardEffect> placedEffects = new Dictionary<int, CardEffect>();
 
     // A copy of the hand from just BEFORE the last card was chosen, so the
     // choice can be undone. null when there is nothing to undo.
@@ -90,14 +86,10 @@ public class Unit : MonoBehaviour
             foreach (int number in deckPreset.cards)
                 frames.Add(new Card(number));
 
-            // Special cards are frames that START with an effect. They are COPIED,
-            // so changing one never changes the preset asset itself.
+            // Frames that START with an effect. They are COPIED, so changing one
+            // never changes the preset asset itself.
             foreach (Card special in deckPreset.specialCards)
-            {
-                Card copy = new Card(special.number, special.effect);
-                copy.special = special.special; // a special card, if one is set
-                frames.Add(copy);
-            }
+                frames.Add(new Card(special.number, special.effect));
         }
         else
         {
@@ -105,18 +97,12 @@ public class Unit : MonoBehaviour
                 frames.Add(new Card(number));
         }
 
-        // Apply the player's choices: frame number i gets the i-th chosen effect.
-        if (loadout != null)
-        {
-            for (int i = 0; i < frames.Count && i < loadout.Count; i++)
-                frames[i].effect = loadout[i];
-        }
-
-        // Swap in the special cards won on the map.
-        foreach (KeyValuePair<int, SpecialCard> pair in specialFrames)
+        // Put in the effects placed during the run (won on the map). They
+        // replace whatever the preset had in those frames.
+        foreach (KeyValuePair<int, CardEffect> pair in placedEffects)
         {
             if (pair.Key < frames.Count)
-                frames[pair.Key].special = pair.Value;
+                frames[pair.Key].effect = pair.Value;
         }
 
         // Remember each card's place in the deck, so spent cards can be found
@@ -189,19 +175,11 @@ public class Unit : MonoBehaviour
         return true;
     }
 
-    // Stores the player's loadout (one effect per frame) and refills the hand
-    // so the new effects take effect straight away.
-    public void SetLoadout(List<CardEffect> effects)
+    // Stores the effects placed during the run (frame position -> effect) and
+    // refills the hand so they show up straight away.
+    public void SetPlacedEffects(Dictionary<int, CardEffect> effects)
     {
-        loadout = new List<CardEffect>(effects);
-        ResetHand();
-    }
-
-    // Stores the special cards won on the map (frame position -> special card)
-    // and refills the hand so they show up straight away.
-    public void SetSpecialCards(Dictionary<int, SpecialCard> cards)
-    {
-        specialFrames = new Dictionary<int, SpecialCard>(cards);
+        placedEffects = new Dictionary<int, CardEffect>(effects);
         ResetHand();
     }
 
