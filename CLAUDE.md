@@ -85,7 +85,15 @@ The developer is learning Unity and C# while building it, so this file also reco
 - `UIBuilder` (static) - shared pieces for code-built screens: `CreateText`, `CreateImage`,
   `CreateButton`, `Stretch`/`Fill`/`PlaceAt`/`SetAnchors`, `FontOrDefault`, `FindCanvasRoot`. Used by
   MapScreen, RewardScreen, HandDisplay, ArtifactIcon, ArtifactTooltip, TargetArrow. Use it for new UI.
-- `PartyData` (ScriptableObject) - the party's prefabs, shared by the Battle and Map scenes.
+- `PartyData` (ScriptableObject) - `roster` (every pickable character) and `memberPrefabs` (the DEFAULT
+  party, used when none was picked, e.g. Play in SampleScene). Shared by the Battle and Map scenes.
+- `PartySelectScreen` (in `Map/`, on the Map scene's Canvas, set in `MapScreen.partySelect`) - code-built
+  screen at the start of every run: a card per roster character (picture from the prefab's
+  SpriteRenderer, name, max HP, deck line, `Unit.description`). Click order = slot order, click again to
+  remove, "출발" only when `partySize` (3) are picked. Result goes to `RunMemory.SetParty`; everything
+  then reads `RunMemory.PartyPrefabs(partyData)` (picked party, else default). Retry/defeat = pick again.
+- Characters: six player prefabs in `playerenemy/Playercharacter/` (Jungian archetypes: 페르소나, 그림자,
+  애니마, 트릭스터, 노인, 어머니). All art is placeholder and will be replaced by the developer's own.
 - `EnemyBehavior` (ScriptableObject) - enemy personalities: card strategy (Random, Highest, LowWhenHurt,
   MatchPartyCard) and target strategy (Random, LowestHP), plus a `canSeePartyCards` switch.
 - `BattleHUD` - per-unit panel (name, level, HP, shield text, highlight colors, target picking).
@@ -103,8 +111,8 @@ The developer is learning Unity and C# while building it, so this file also reco
 - `MapScreen` - the Map scene UI (built by code): nodes, lines, clicking, and the party's HP, artifact
   and placed-effect icons in the top-left (needs `partyData`; names/max HP from the prefabs, HP from RunMemory).
 - `RunMemory` - static run state: current node, visited nodes, the battle to start (`BattleSetup`,
-  `BattleIsFinal`, `InMapBattle`), party HP (`SavePartyHP`, `ApplyPartyHP`), artifacts and placed
-  effects. EndScreen's "지도로" button returns to the map.
+  `BattleIsFinal`, `InMapBattle`), the picked party (`HasChosenParty`, `SetParty`, `PartyPrefabs`),
+  party HP (`SavePartyHP`, `ApplyPartyHP`), artifacts and placed effects. EndScreen's "지도로" button returns to the map.
 
 ## Gotchas learned the hard way
 - Read the mouse ONLY through `PointerInput`. It works with the old Input Manager and the new Input

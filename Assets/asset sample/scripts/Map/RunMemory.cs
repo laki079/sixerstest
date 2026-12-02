@@ -27,6 +27,10 @@ public static class RunMemory
 	// True while a battle started from the map is being fought.
 	public static bool InMapBattle => BattleSetup != null;
 
+	// The party picked on the party select screen, in standing order (prefabs).
+	// Empty = nobody picked yet, so the Party Data's default party is used.
+	private static List<GameObject> chosenParty = new List<GameObject>();
+
 	// Each party member's HP after the last won battle, in party order (member
 	// 1, 2, 3, matching PartyData). Empty = no battle won yet, so everyone
 	// starts with full HP.
@@ -63,6 +67,7 @@ public static class RunMemory
 		visited.Clear();
 		BattleSetup = null;
 		BattleIsFinal = false;
+		chosenParty.Clear();
 		partyHP.Clear();
 		artifacts.Clear();
 		placedEffects.Clear();
@@ -93,6 +98,28 @@ public static class RunMemory
 	{
 		BattleSetup = null;
 		BattleIsFinal = false;
+	}
+
+	// ---------- WHO IS IN THE PARTY ----------
+
+	// True once the player has picked a party this run.
+	public static bool HasChosenParty => chosenParty.Count > 0;
+
+	// Remembers the picked party (a copy of the list, in standing order).
+	public static void SetParty(List<GameObject> party)
+	{
+		chosenParty = new List<GameObject>(party);
+	}
+
+	// The party prefabs to use: the picked party, or else the Party Data's
+	// default party (Member Prefabs). Everything that counts party positions
+	// (HP, artifacts, placed effects) goes by THIS list's order.
+	public static List<GameObject> PartyPrefabs(PartyData data)
+	{
+		if (HasChosenParty)
+			return chosenParty;
+
+		return data != null ? data.memberPrefabs : new List<GameObject>();
 	}
 
 	// ---------- PARTY HP ----------

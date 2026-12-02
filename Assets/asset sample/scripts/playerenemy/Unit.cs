@@ -18,6 +18,11 @@ public class Unit : MonoBehaviour
     public int maxHP;
     public int currentHP;
 
+    // A short Korean description, shown on the party select screen.
+    // [TextArea] gives it a bigger, multi-line box in the Inspector.
+    [TextArea]
+    public string description = "";
+
     // ---------- DECK SETTINGS ----------
     // Drag a DeckPreset asset here to give this unit a reusable deck
     // (for example six 3s, or a deck with a Heal card). If this is left

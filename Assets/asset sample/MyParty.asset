@@ -12,6 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bc9d4be48b678b04ebc0043e0d9d2cb1, type: 3}
   m_Name: MyParty
   m_EditorClassIdentifier: Assembly-CSharp::PartyData
+  roster:
+  - {fileID: 5674484368629161613, guid: 10021f1ffb851ee42a2f9e2ce33428b7, type: 3}
+  - {fileID: 5674484368629161613, guid: de29e2bd8024f22419fe3cce1db42167, type: 3}
+  - {fileID: 5674484368629161613, guid: a9ca846e336fd124d87fedb520e35d2f, type: 3}
+  - {fileID: 5674484368629161613, guid: 9ba74b88cbbc9e244942e2cb3854e23f, type: 3}
+  - {fileID: 5674484368629161613, guid: 3b855fc25af36fe40b26130610531942, type: 3}
+  - {fileID: 5674484368629161613, guid: 670212507a5796b49abcf255253ad040, type: 3}
   memberPrefabs:
   - {fileID: 5674484368629161613, guid: 10021f1ffb851ee42a2f9e2ce33428b7, type: 3}
   - {fileID: 5674484368629161613, guid: a9ca846e336fd124d87fedb520e35d2f, type: 3}

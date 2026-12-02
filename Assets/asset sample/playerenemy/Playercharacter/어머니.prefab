@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1 &4981899072982617694
+--- !u!1 &3202903264755406535
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -8,38 +8,38 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 4477593015289677461}
-  - component: {fileID: 1906871761323553837}
+  - component: {fileID: 114407146031377855}
+  - component: {fileID: 5278908099129773171}
   m_Layer: 0
-  m_Name: image3_0
+  m_Name: istockphoto-2185906667-612x612_0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &4477593015289677461
+--- !u!4 &114407146031377855
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4981899072982617694}
+  m_GameObject: {fileID: 3202903264755406535}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0.0069, y: 0.9955, z: 0}
-  m_LocalScale: {x: 0.08518009, y: 0.06534266, z: 1}
+  m_LocalPosition: {x: 0.03, y: 0.6, z: 0}
+  m_LocalScale: {x: 0.21079768, y: 0.18835789, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 3973862563508761831}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!212 &1906871761323553837
+--- !u!212 &5278908099129773171
 SpriteRenderer:
   serializedVersion: 3
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4981899072982617694}
+  m_GameObject: {fileID: 3202903264755406535}
   m_Enabled: 1
   m_CastShadows: 0
   m_ReceiveShadows: 0
@@ -81,12 +81,12 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 1636318925241012259, guid: af401b57af5a92040b3ab97d679d40f6, type: 3}
+  m_Sprite: {fileID: 8135081660651563395, guid: 8f9b6d3f9f1ea7d44ad6d21c16c91314, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
-  m_Size: {x: 23.390001, y: 30.37585}
+  m_Size: {x: 6.12, y: 6.12}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
@@ -103,7 +103,7 @@ GameObject:
   - component: {fileID: 3973862563508761831}
   - component: {fileID: 4363536997099518543}
   m_Layer: 0
-  m_Name: Player 3
+  m_Name: "\uC5B4\uBA38\uB2C8"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -122,7 +122,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 4477593015289677461}
+  - {fileID: 114407146031377855}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &4363536997099518543
@@ -137,10 +137,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 475d8d7ed9646504888a5702b5d7ed33, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  unitName: "\uC544\uC774"
+  unitName: "\uC5B4\uBA38\uB2C8"
   unitLevel: 999
   maxHP: 18
   currentHP: 18
-  deckPreset: {fileID: 11400000, guid: 9255bab266eb38544beec1460e4b86ba, type: 2}
-  startingDeck: 
+  description: "\uC544\uBC84\uC9C0\uB294 \uC65C \uC5C6\uB098\uC5EC"
+  deckPreset: {fileID: 11400000, guid: 9dd188c64694b6648b41e5e0c86e5b8b, type: 2}
+  startingDeck: 010000000200000003000000040000000500000013000000i
   enemyBehavior: {fileID: 0}

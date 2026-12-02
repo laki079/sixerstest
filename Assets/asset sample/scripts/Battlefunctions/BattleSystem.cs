@@ -408,8 +408,15 @@ public class BattleSystem : MonoBehaviour
     // "yield return ..." is a point where it can wait.
     IEnumerator SetupBattle()
     {
-        // Use the shared party if there is one, otherwise the list on this object.
-        List<GameObject> partyPrefabs = (partyData != null) ? partyData.memberPrefabs : playerPrefabs;
+        // Who fights: the party picked at the start of the run, or else the
+        // shared default party (Party Data), or else the list on this object.
+        List<GameObject> partyPrefabs;
+        if (RunMemory.HasChosenParty)
+            partyPrefabs = RunMemory.PartyPrefabs(partyData);
+        else if (partyData != null)
+            partyPrefabs = partyData.memberPrefabs;
+        else
+            partyPrefabs = playerPrefabs;
 
         SpawnSide(partyPrefabs, playerSlots, playerParty, playerHUDs, "Player");
 

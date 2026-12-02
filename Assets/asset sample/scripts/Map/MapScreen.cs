@@ -29,6 +29,11 @@ public class MapScreen : MonoBehaviour
 	// If set, each member's HP is shown in the top-left corner of the map.
 	public PartyData partyData;
 
+	// Optional: the party select screen (see PartySelectScreen). If set, and
+	// Party Data has a Roster, every run starts by picking the party there.
+	// Empty = the Party Data's default party (Member Prefabs) is used.
+	public PartySelectScreen partySelect;
+
 	// The font for the text. Drag your Hangul-capable font here.
 	public Font font;
 
@@ -106,6 +111,19 @@ public class MapScreen : MonoBehaviour
 		CheckMap();
 
 		message = IsAtEnd() ? mapEndText : chooseText;
+
+		// A new run with no party yet: pick the party first, THEN show the map.
+		// ("party => { ... }" runs later, when the player presses 출발.)
+		if (partySelect != null && partyData != null && partyData.roster.Count > 0 && !RunMemory.HasChosenParty)
+		{
+			partySelect.Show(partyData.roster, party =>
+			{
+				RunMemory.SetParty(party);
+				Refresh();
+			});
+			return;
+		}
+
 		Refresh();
 	}
 
@@ -283,7 +301,8 @@ public class MapScreen : MonoBehaviour
 		// BattleSystem count it: empty entries and prefabs without a Unit are skipped.
 		int memberIndex = 0;
 
-		foreach (GameObject prefab in partyData.memberPrefabs)
+		// The picked party, or the default one if nobody was picked.
+		foreach (GameObject prefab in RunMemory.PartyPrefabs(partyData))
 		{
 			if (prefab == null)
 				continue;

@@ -348,6 +348,7 @@ GameObject:
   - component: {fileID: 885397520}
   - component: {fileID: 885397519}
   - component: {fileID: 885397518}
+  - component: {fileID: 885397523}
   m_Layer: 5
   m_Name: Canvas
   m_TagString: Untagged
@@ -369,16 +370,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MapScreen
   map: {fileID: 11400000, guid: 8083328f05752be409abdf8a4d4c3745, type: 2}
   partyData: {fileID: 11400000, guid: c7654dd963ac06f4c8f6c3a8865f16db, type: 2}
+  partySelect: {fileID: 885397523}
   font: {fileID: 12800000, guid: 37f6834cc5403af41a9d02869b5d31f2, type: 3}
   battleSceneName: SampleScene
-  loadoutSceneName: LoadoutScene
   chooseText: "\uAC08 \uACF3\uC744 \uC120\uD0DD\uD558\uC138\uC694"
   emptyRoomText: "\uC544\uBB34\uAC83\uB3C4 \uC5C6\uB294 \uBC29\uC774\uB2E4."
   mapEndText: "\uC9C0\uB3C4\uC758 \uB05D\uC5D0 \uB3C4\uCC29\uD588\uC2B5\uB2C8\uB2E4!"
   battleLabel: "\uC804\uD22C"
   bossLabel: "\uBCF4\uC2A4"
   emptyLabel: "\uBE48 \uBC29"
-  loadoutLabel: "\uC815\uBE44"
   nodeSprite: {fileID: -2413806693520163455, guid: 94964e68d6aeb264c8fb77737fd0f247, type: 3}
   nodeSize: 90
   lineThickness: 6
@@ -386,7 +386,6 @@ MonoBehaviour:
   backgroundColor: {r: 0.1, g: 0.12, b: 0.16, a: 1}
   battleColor: {r: 0.95, g: 0.55, b: 0.5, a: 1}
   emptyColor: {r: 0.7, g: 0.75, b: 0.85, a: 1}
-  loadoutColor: {r: 0.55, g: 0.9, b: 0.6, a: 1}
   currentColor: {r: 1, g: 0.85, b: 0.4, a: 1}
   visitedColor: {r: 0.45, g: 0.5, b: 0.45, a: 1}
   lockedTint: {r: 0.45, g: 0.45, b: 0.5, a: 1}
@@ -481,6 +480,33 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0, y: 0}
+--- !u!114 &885397523
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 885397517}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c0e54df1ab9b814db15cc2cff21893b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PartySelectScreen
+  font: {fileID: 12800000, guid: 37f6834cc5403af41a9d02869b5d31f2, type: 3}
+  partySize: 3
+  titleText: "\uD30C\uD2F0\uB97C \uC120\uD0DD\uD558\uC138\uC694"
+  startText: "\uCD9C\uBC1C"
+  hpText: HP
+  fontSize: 30
+  cardSize: {x: 560, y: 300}
+  pictureSize: 200
+  backgroundColor: {r: 0.1, g: 0.12, b: 0.16, a: 1}
+  cardColor: {r: 0.85, g: 0.85, b: 0.9, a: 1}
+  pickedColor: {r: 1, g: 0.85, b: 0.4, a: 1}
+  badgeColor: {r: 0.2, g: 0.15, b: 0.1, a: 1}
+  startColor: {r: 0.6, g: 0.95, b: 0.6, a: 1}
+  disabledColor: {r: 0.45, g: 0.45, b: 0.5, a: 1}
+  darkTextColor: {r: 0.12, g: 0.1, b: 0.08, a: 1}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

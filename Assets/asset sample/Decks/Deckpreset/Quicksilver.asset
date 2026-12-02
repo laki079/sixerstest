@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 089aa2be01f2dbf48a1fc6585c3f66f1, type: 3}
   m_Name: Quicksilver
   m_EditorClassIdentifier: Assembly-CSharp::DeckPreset
-  cards: 1300000002000000010000000200000001000000i
-  specialCards:
+  cards: 0100000002000000010000000200000001000000i
+  effectCards:
   - number: 4
     effect: {fileID: 11400000, guid: 0864600243fc8d0438cfa1876b95294f, type: 2}

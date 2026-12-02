@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 82ae792555ef73945b8e497c1d8cdd34, type: 3}
   m_Name: "\uAC15\uD654"
   m_EditorClassIdentifier: Assembly-CSharp::DamageUpEffect
-  cardName: 
+  cardName: "\uAC15\uD654"
   description: 
   icon: {fileID: 7694274623512311378, guid: 89a7c0d15f1910d4795359f27bd86795, type: 3}
   color: {r: 1, g: 0.75, b: 0.5, a: 1}
