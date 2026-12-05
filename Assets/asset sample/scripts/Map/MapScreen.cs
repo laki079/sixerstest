@@ -11,7 +11,7 @@ using UnityEngine.UI;
 //   - At the start, any node in the bottom row can be picked.
 //   - After that, only the nodes listed in the current node's "Next Nodes".
 // A Battle node loads the Battle scene with that node's Enemy Setup. Winning
-// brings the player back here. A Rest node opens the rest room (the party
+// brings the player back here. A Rest node loads the Rest scene (the party
 // talks, then heals; see RestRoom). An Empty node does nothing yet.
 // Where the player is (and has been) is kept in RunMemory.
 //
@@ -35,15 +35,14 @@ public class MapScreen : MonoBehaviour
 	// Empty = the Party Data's default party (Member Prefabs) is used.
 	public PartySelectScreen partySelect;
 
-	// Optional: the rest room (see RestRoom), opened by Rest nodes. Empty =
-	// a Rest node just shows a message and nobody heals.
-	public RestRoom restRoom;
-
 	// The font for the text. Drag your Hangul-capable font here.
 	public Font font;
 
 	// The Battle scene. It must be in File > Build Profiles > Scene List.
 	public string battleSceneName = "SampleScene";
+
+	// The Rest scene (see RestRoom), loaded by Rest nodes. Also in the Scene List.
+	public string restSceneName = "RestScene";
 
 	[Header("Text")]
 	public string chooseText = "갈 곳을 선택하세요";
@@ -52,9 +51,7 @@ public class MapScreen : MonoBehaviour
 	public string battleLabel = "전투";
 	public string bossLabel = "보스";
 	public string emptyLabel = "빈 방";
-	public string restLabel = "휴식";
-	public string restDoneText = "파티가 휴식을 마쳤습니다.";
-	public string exitText = "게임 종료";
+	public string restLabel = "휴식";	public string exitText = "게임 종료";
 
 	[Header("Look")]
 	// Optional: a picture for the nodes, for example a white circle. Empty =
@@ -225,21 +222,16 @@ public class MapScreen : MonoBehaviour
 			return;
 		}
 
-		// A Rest node: step onto it, then the rest room plays (talk, then heal).
-		// The map is drawn again when the player clicks back to it.
-		if (node.type == MapNodeType.Rest && restRoom != null)
+		// A Rest node: step onto it and load the Rest scene (see RestRoom),
+		// which loads the map again when the party is done.
+		if (node.type == MapNodeType.Rest)
 		{
 			RunMemory.MoveTo(index);
-			restRoom.Show(RunMemory.PartyPrefabs(partyData), () =>
-			{
-				message = node.IsLast ? mapEndText : restDoneText;
-				Refresh();
-			});
+			SceneManager.LoadScene(restSceneName);
 			return;
 		}
 
-		// An Empty node (or a Rest node with no Rest Room set): step onto it
-		// and draw the map again.
+		// An Empty node: step onto it and draw the map again.
 		RunMemory.MoveTo(index);
 		message = node.IsLast ? mapEndText : emptyRoomText;
 		Refresh();

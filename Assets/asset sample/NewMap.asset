@@ -25,8 +25,8 @@ MonoBehaviour:
     row: 1
     column: 2
     nextNodes: 03000000i
-  - type: 0
-    enemySetup: {fileID: 11400000, guid: 3c28891334bc84a4aaf096c10eb01060, type: 2}
+  - type: 2
+    enemySetup: {fileID: 0}
     row: 1
     column: 0
     nextNodes: 03000000i

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 // =====================================================================
@@ -16,16 +17,27 @@ using UnityEngine.UI;
 // RestConversation). If every fitting one was seen, a seen one may repeat.
 // If none fits at all, the party just heals.
 //
-// SETUP IN THE EDITOR (in the Map scene)
-//   - Add THIS component to the Map scene's Canvas (or any object inside it).
-//   - Drag your Korean font into Font.
+// It lives in its OWN scene (RestScene), so more things can be added to the
+// rest room later. The map loads that scene when a Rest node is entered; the
+// room starts by itself and loads the map again at the end.
+//
+// SETUP IN THE EDITOR (in the Rest scene)
+//   - Add THIS component to the Rest scene's Canvas (or any object inside it).
+//   - Drag your Korean font into Font, and MyParty into Party Data.
 //   - Drag your Rest Conversation assets into Conversations.
-//   - Drag the object into Map Screen's "Rest Room" field.
+//   - The scene must be in File > Build Profiles > Scene List.
 // The screen is built by code each time it changes (see UIBuilder).
 // =====================================================================
 public class RestRoom : MonoBehaviour
 {
 	public Font font;
+
+	// The party (the same asset the Map and Battle scenes use). The party
+	// picked this run comes from RunMemory; this is only the fallback.
+	public PartyData partyData;
+
+	// The scene to go back to at the end. It must be in the Scene List.
+	public string mapSceneName = "MapScene";
 
 	// How much each member heals: this percent of their max HP (rounded up).
 	[Range(0, 100)] public int healPercent = 30;
@@ -57,6 +69,13 @@ public class RestRoom : MonoBehaviour
 	private int lineIndex;                 // which line is showing
 	private string healResult;             // the heal page's text, once healed
 	private System.Action onDone;
+
+	// Start() runs once when the scene opens: show the room for the run's
+	// party, and go back to the map when the player is done.
+	void Start()
+	{
+		Show(RunMemory.PartyPrefabs(partyData), () => SceneManager.LoadScene(mapSceneName));
+	}
 
 	// Shows the rest room.
 	//   party = the party prefabs, in party order (empty entries are skipped)

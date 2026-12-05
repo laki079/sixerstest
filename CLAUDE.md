@@ -24,7 +24,7 @@ The developer is learning Unity and C# while building it, so this file also reco
   BattleHUD, BattleAnimator, EndScreen), `Card/` (Card, CardView, DeckPreset, HandDisplay,
   PointerInput, TargetArrow), `playerenemy/` (Unit, EnemyBehavior, EnemySetup, PartyData, StageMemory),
   `Map/` (MapData, MapScreen, RunMemory), `Artifacts/`, `Effects/` and `UI/` (UIBuilder). Scenes: `MapScene` (where the
-  game starts) and `SampleScene` (battle). Both must be in File > Build Profiles > Scene List, with
+  game starts), `SampleScene` (battle) and `RestScene` (rest room). All must be in File > Build Profiles > Scene List, with
   MapScene first. (The Loadout scene was removed.)
 - Game resolution is locked to 16:9 (reference 1920x1080). Fullscreen letterboxing is postponed.
 - The project's Korean font is `Assets/asset sample/Fonts/NanumSquareRoundB.ttf` (Nanum, SIL OFL).
@@ -135,7 +135,8 @@ The developer is learning Unity and C# while building it, so this file also reco
   column, nextNodes by list index).
 - `MapScreen` - the Map scene UI (built by code): nodes, lines, clicking, and the party's HP, artifact
   and placed-effect icons in the top-left (needs `partyData`; names/max HP from the prefabs, HP from RunMemory).
-- `RestRoom` (in `Map/`, on the Map Canvas, set in `MapScreen.restRoom`) - code-built rest screen for Rest nodes:
+- `RestRoom` (in `Map/`, on the Canvas of its OWN scene `RestScene`, loaded by a Rest node via
+  `MapScreen.restSceneName`; starts itself in `Start`, loads `mapSceneName` at the end; needs `partyData`) - code-built rest screen:
   picks a random `RestConversation` (asset, Create > Battle > Rest Conversation; `speakers` = prefabs, an EMPTY
   entry = any other member; `lines` with `speaker` 1-based, 0 = narrator; `{1}` `{2}` = speaker names) whose
   speakers are all in the party, unseen this run first (`RunMemory.HasSeen`/`MarkSeen`). Pictures of the cast in
