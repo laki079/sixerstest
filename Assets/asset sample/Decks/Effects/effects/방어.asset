@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0dad6f60affa133478358812d12a613b, type: 3}
+  m_Name: "\uBC29\uC5B4"
+  m_EditorClassIdentifier: Assembly-CSharp::ShieldEffect
+  cardName: 
+  description: "\uBC29\uD328"
+  icon: {fileID: 8957324059118975939, guid: f59e278818c50ec448182e023bc44434, type: 3}
+  color: {r: 0.65, g: 0.82, b: 1, a: 1}
+  target: 1
+  usesTurn: 1

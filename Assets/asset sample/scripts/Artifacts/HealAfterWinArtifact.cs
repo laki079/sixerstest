@@ -22,6 +22,6 @@ public class HealAfterWinArtifact : Artifact
 		battle.RefreshHUD(holder);
 
 		if (healed > 0)
-			battle.AddLogLine("(" + holder.unitName + "이(가) " + artifactName + "(으)로 " + healed + " 회복했습니다)");
+			battle.AddLog("(" + holder.unitName + "이(가) " + artifactName + "(으)로 " + healed + " 회복했습니다)");
 	}
 }

@@ -23,10 +23,6 @@ public class EndScreen : MonoBehaviour
     // to the start of the map (like stopping and pressing Play again).
     public Button retryButton;
 
-    // Optional: a button that goes back to the Loadout scene to change the cards,
-    // then continues on the SAME stage. Leave it empty if you don't want one.
-    public Button loadoutButton;
-
     // Optional: a "다음 전투" button that goes on to the next stage. It only
     // appears after a WIN when Battle System has another stage left.
     public Button nextButton;
@@ -36,7 +32,6 @@ public class EndScreen : MonoBehaviour
     public Button mapButton;
 
     // Scene names. They must be in File > Build Profiles > Scene List.
-    public string loadoutSceneName = "LoadoutScene";
     public string mapSceneName = "MapScene";
 
     // The scene Retry starts the new game in.
@@ -53,10 +48,6 @@ public class EndScreen : MonoBehaviour
         // Run Restart() whenever the Retry button is clicked.
         if (retryButton != null)
             retryButton.onClick.AddListener(Restart);
-
-        // Run OpenLoadout() whenever the loadout button is clicked (if there is one).
-        if (loadoutButton != null)
-            loadoutButton.onClick.AddListener(OpenLoadout);
 
         // Run NextStage() whenever the Next button is clicked (if there is one).
         if (nextButton != null)
@@ -95,22 +86,12 @@ public class EndScreen : MonoBehaviour
         // The map button only shows after a map battle is won (and it wasn't the boss).
         if (mapButton != null)
             mapButton.gameObject.SetActive(fromMap && playerWon && !allCleared);
-
-        // On the map, cards can only be changed at Loadout nodes, so hide this button.
-        if (loadoutButton != null)
-            loadoutButton.gameObject.SetActive(!fromMap);
     }
 
     // Hides the panel.
     public void Hide()
     {
         gameObject.SetActive(false);
-    }
-
-    // Goes back to the Loadout scene so the player can change their cards.
-    void OpenLoadout()
-    {
-        SceneManager.LoadScene(loadoutSceneName);
     }
 
     // Moves on to the next stage and loads the battle again. Battle System reads
@@ -129,18 +110,17 @@ public class EndScreen : MonoBehaviour
     }
 
     // Retry: starts the whole game over, exactly like stopping and pressing Play
-    // again. All progress (map position, stage, card loadout) is forgotten, and
-    // the Restart Scene (the map) opens.
+    // again. All progress (map position, stage, artifacts, placed effects) is
+    // forgotten, and the Restart Scene (the map) opens.
     void Restart()
     {
         RunMemory.Reset();
         StageMemory.Reset();
-        LoadoutMemory.Clear();
         SceneManager.LoadScene(restartSceneName);
     }
 
     // Loads the current (battle) scene again. Everything (HP, decks, units) is
-    // rebuilt from scratch; the stage and loadout memories are kept.
+    // rebuilt from scratch; the stage memory is kept.
     void ReloadBattle()
     {
         Scene current = SceneManager.GetActiveScene();

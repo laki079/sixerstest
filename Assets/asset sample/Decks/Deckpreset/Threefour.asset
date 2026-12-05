@@ -12,4 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 089aa2be01f2dbf48a1fc6585c3f66f1, type: 3}
   m_Name: Threefour
   m_EditorClassIdentifier: Assembly-CSharp::DeckPreset
-  cards: 040000000400000004000000040000000400000004000000i
+  cards: 03000000050000000700000009000000i
+  effectCards:
+  - number: 7
+    effect: {fileID: 11400000, guid: 65769e365697bb847b573e05267d9966, type: 2}
+  - number: 8
+    effect: {fileID: 11400000, guid: ec65b72d9ae2d6f43b91214c45e43eee, type: 2}

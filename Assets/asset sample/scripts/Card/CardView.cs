@@ -19,7 +19,7 @@ public class CardView :
     public Text numberText;   // the big number
     public Text captionText;  // the small text under it, like "ATK" or "HEAL +5"
     public Image frame;       // the card's background (tinted by card type)
-    public Image iconImage;   // OPTIONAL: a special card's Icon, shown instead of the number
+    public Image iconImage;   // OPTIONAL: the effect's Icon, shown in the middle of the card
 
     // How quickly the card glides to its target. Higher = snappier.
     public float followSpeed = 14f;
@@ -45,23 +45,31 @@ public class CardView :
         this.card = card;
         this.owner = owner;
 
-        // A special card has no number. It shows its Icon if it has one, or a
-        // star if it doesn't. Normal cards show their number and no icon.
-        bool showIcon = card.IsSpecial && card.special.icon != null && iconImage != null;
+        // Every card shows its number. A card whose effect has an Icon also shows
+        // the picture in the middle, and the number moves to the top-left corner
+        // (smaller) to make room.
+        bool showIcon = card.effect != null && card.effect.icon != null && iconImage != null;
 
         if (iconImage != null)
         {
             iconImage.gameObject.SetActive(showIcon);
             if (showIcon)
-                iconImage.sprite = card.special.icon;
+                iconImage.sprite = card.effect.icon;
         }
 
         if (numberText != null)
         {
+            numberText.text = card.number.ToString();
+
             if (showIcon)
-                numberText.text = "";
-            else
-                numberText.text = card.IsSpecial ? "★" : card.number.ToString();
+            {
+                RectTransform numberRect = numberText.rectTransform;
+                numberRect.anchorMin = new Vector2(0.03f, 0.74f);
+                numberRect.anchorMax = new Vector2(0.38f, 0.99f);
+                numberRect.offsetMin = Vector2.zero;
+                numberRect.offsetMax = Vector2.zero;
+                numberText.fontSize = Mathf.RoundToInt(numberText.fontSize * 0.5f);
+            }
         }
 
         if (captionText != null)

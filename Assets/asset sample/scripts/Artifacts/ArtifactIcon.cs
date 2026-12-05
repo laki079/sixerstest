@@ -3,14 +3,14 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 // WHAT THIS FILE IS
-// One small icon for an ARTIFACT or a SPECIAL CARD. It shows the Icon picture,
+// One small icon for an ARTIFACT or an EFFECT. It shows the Icon picture,
 // or (if there is none) a coloured square with a letter: the first letter of
-// an artifact's name, or ★ for a special card. While the mouse is over it, a
+// an artifact's name, or ★ for an effect. While the mouse is over it, a
 // box with the name, the holder and the description appears (see
 // ArtifactTooltip). Used by the map and the battle screen.
 //
 // You don't add this by hand: call ArtifactIcon.Create (artifacts) or
-// ArtifactIcon.CreateForSpecialCard from code.
+// ArtifactIcon.CreateForEffect from code.
 //
 // IPointerEnterHandler / IPointerExitHandler are "interfaces": promises that
 // this class has OnPointerEnter and OnPointerExit. The EventSystem (the same
@@ -21,8 +21,8 @@ public class ArtifactIcon : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
 	// The color of the square when an artifact has no Icon picture.
 	public static readonly Color FallbackColor = new Color(0.95f, 0.82f, 0.45f);
 
-	// The same for a special card (a stronger gold, like special cards in the hand).
-	public static readonly Color SpecialCardFallbackColor = new Color(1f, 0.85f, 0.3f);
+	// The same for an effect (a stronger gold).
+	public static readonly Color EffectFallbackColor = new Color(1f, 0.85f, 0.3f);
 
 	// What the hover box shows, already put together.
 	private string tooltipText;
@@ -45,32 +45,31 @@ public class ArtifactIcon : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
 			tooltip, font, size, position);
 	}
 
-	// Makes a special card icon inside "parent" (same inputs as Create).
-	public static ArtifactIcon CreateForSpecialCard(RectTransform parent, SpecialCard card, string holderName,
+	// Makes an effect icon inside "parent" (same inputs as Create).
+	public static ArtifactIcon CreateForEffect(RectTransform parent, CardEffect effect, string holderName,
 		Font font, float size, Vector2 position)
 	{
-		string tooltip = "<b>★ " + card.DisplayName + "</b>  (" + holderName + ", 특수 카드)\n" + card.description;
+		string tooltip = "<b>" + effect.DisplayName + "</b>  (" + holderName + ", 효과)\n" + effect.description;
 
-		return Build(parent, "Special " + card.DisplayName, card.icon, SpecialCardFallbackColor, "★",
+		return Build(parent, "Effect " + effect.DisplayName, effect.icon, EffectFallbackColor, "★",
 			tooltip, font, size, position);
 	}
 
-	// The shared part: builds the icon object.
+	// The shared part: builds the icon object (pieces from UIBuilder).
 	static ArtifactIcon Build(RectTransform parent, string objectName, Sprite sprite, Color fallbackColor,
 		string fallbackLetter, string tooltip, Font font, float size, Vector2 position)
 	{
-		GameObject go = new GameObject(objectName, typeof(RectTransform), typeof(Image));
-		go.transform.SetParent(parent, false);
+		// With a picture the square is white (= the picture's own colors).
+		Image image = UIBuilder.CreateImage(parent, objectName, sprite != null ? Color.white : fallbackColor);
+		image.raycastTarget = true; // needed so the mouse "hits" it
+		GameObject go = image.gameObject;
 
-		RectTransform rt = (RectTransform)go.transform;
+		RectTransform rt = image.rectTransform;
 		rt.anchorMin = new Vector2(0f, 1f);
 		rt.anchorMax = new Vector2(0f, 1f);
 		rt.pivot = new Vector2(0f, 1f);
 		rt.sizeDelta = new Vector2(size, size);
 		rt.anchoredPosition = position;
-
-		Image image = go.GetComponent<Image>();
-		image.raycastTarget = true; // needed so the mouse "hits" it
 
 		if (sprite != null)
 		{
@@ -79,25 +78,11 @@ public class ArtifactIcon : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
 		}
 		else
 		{
-			image.color = fallbackColor;
-
 			// The letter in the middle of the square.
-			GameObject letterObject = new GameObject("Letter", typeof(RectTransform), typeof(Text));
-			letterObject.transform.SetParent(go.transform, false);
-
-			RectTransform letterRect = (RectTransform)letterObject.transform;
-			letterRect.anchorMin = Vector2.zero;
-			letterRect.anchorMax = Vector2.one;
-			letterRect.offsetMin = Vector2.zero;
-			letterRect.offsetMax = Vector2.zero;
-
-			Text letter = letterObject.GetComponent<Text>();
-			letter.font = font;
-			letter.fontSize = Mathf.RoundToInt(size * 0.55f);
-			letter.alignment = TextAnchor.MiddleCenter;
+			Text letter = UIBuilder.CreateText(go.transform, "Letter", fallbackLetter, font,
+				Mathf.RoundToInt(size * 0.55f));
+			UIBuilder.Fill(letter.rectTransform);
 			letter.color = new Color(0.15f, 0.1f, 0.05f);
-			letter.text = fallbackLetter;
-			letter.raycastTarget = false;
 		}
 
 		ArtifactIcon icon = go.AddComponent<ArtifactIcon>();

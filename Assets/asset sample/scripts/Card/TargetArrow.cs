@@ -65,10 +65,7 @@ public class TargetArrow : MonoBehaviour
 	// Makes one little UI image that can't block mouse clicks.
 	Image CreatePiece(string pieceName, Sprite sprite)
 	{
-		GameObject go = new GameObject(pieceName, typeof(RectTransform), typeof(Image));
-		go.transform.SetParent(root, false);
-
-		Image image = go.GetComponent<Image>();
+		Image image = UIBuilder.CreateImage(root, pieceName, Color.white);
 		image.sprite = sprite;
 
 		// IMPORTANT: if the arrow could catch clicks, it would block the

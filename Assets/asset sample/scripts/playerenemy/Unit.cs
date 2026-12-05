@@ -18,6 +18,11 @@ public class Unit : MonoBehaviour
     public int maxHP;
     public int currentHP;
 
+    // A short Korean description, shown on the party select screen.
+    // [TextArea] gives it a bigger, multi-line box in the Inspector.
+    [TextArea]
+    public string description = "";
+
     // ---------- DECK SETTINGS ----------
     // Drag a DeckPreset asset here to give this unit a reusable deck
     // (for example six 3s, or a deck with a Heal card). If this is left
@@ -25,7 +30,7 @@ public class Unit : MonoBehaviour
     public DeckPreset deckPreset;
 
     // Backup deck of plain attack cards, typed directly on this unit when no
-    // preset is assigned. (It can't hold special cards. Use a preset for those.)
+    // preset is assigned. (It can only hold empty frames. Use a preset for effects.)
     public List<int> startingDeck = new List<int> { 1, 2, 3, 4, 5, 6 };
 
     // ---------- ENEMY PERSONALITY ----------
@@ -40,13 +45,9 @@ public class Unit : MonoBehaviour
     // When a card is played it is removed from here.
     private List<Card> hand = new List<Card>();
 
-    // The effect the player chose for each frame on the loadout screen (frame 0,
-    // frame 1, and so on, in deck order). Empty until the player has chosen.
-    private List<CardEffect> loadout;
-
-    // Special cards won on the map: frame position -> the special card that
-    // replaces that frame. Empty when there are none.
-    private Dictionary<int, SpecialCard> specialFrames = new Dictionary<int, SpecialCard>();
+    // Effects placed during the run (won on the map): frame position -> the
+    // effect now inside that frame. Empty when there are none.
+    private Dictionary<int, CardEffect> placedEffects = new Dictionary<int, CardEffect>();
 
     // A copy of the hand from just BEFORE the last card was chosen, so the
     // choice can be undone. null when there is nothing to undo.
@@ -73,7 +74,7 @@ public class Unit : MonoBehaviour
     // ---------- DECK / HAND ----------
 
     // The deck's FRAMES: fresh Card objects, one per frame, in deck order, with the
-    // player's loadout applied. A frame's number is its speed AND its strength;
+    // run's placed effects applied. A frame's number is its speed AND its strength;
     // its effect decides what that strength does (an empty frame, effect Attack,
     // deals damage).
     public List<Card> BuildFrames()
@@ -82,7 +83,7 @@ public class Unit : MonoBehaviour
 
         // Use the preset if it has any frames in either of its lists.
         bool usePreset = deckPreset != null &&
-            (deckPreset.cards.Count > 0 || deckPreset.specialCards.Count > 0);
+            (deckPreset.cards.Count > 0 || deckPreset.effectCards.Count > 0);
 
         if (usePreset)
         {
@@ -90,14 +91,10 @@ public class Unit : MonoBehaviour
             foreach (int number in deckPreset.cards)
                 frames.Add(new Card(number));
 
-            // Special cards are frames that START with an effect. They are COPIED,
-            // so changing one never changes the preset asset itself.
-            foreach (Card special in deckPreset.specialCards)
-            {
-                Card copy = new Card(special.number, special.effect);
-                copy.special = special.special; // a special card, if one is set
-                frames.Add(copy);
-            }
+            // Frames that START with an effect. They are COPIED, so changing one
+            // never changes the preset asset itself.
+            foreach (Card preset in deckPreset.effectCards)
+                frames.Add(new Card(preset.number, preset.effect));
         }
         else
         {
@@ -105,18 +102,12 @@ public class Unit : MonoBehaviour
                 frames.Add(new Card(number));
         }
 
-        // Apply the player's choices: frame number i gets the i-th chosen effect.
-        if (loadout != null)
-        {
-            for (int i = 0; i < frames.Count && i < loadout.Count; i++)
-                frames[i].effect = loadout[i];
-        }
-
-        // Swap in the special cards won on the map.
-        foreach (KeyValuePair<int, SpecialCard> pair in specialFrames)
+        // Put in the effects placed during the run (won on the map). They
+        // replace whatever the preset had in those frames.
+        foreach (KeyValuePair<int, CardEffect> pair in placedEffects)
         {
             if (pair.Key < frames.Count)
-                frames[pair.Key].special = pair.Value;
+                frames[pair.Key].effect = pair.Value;
         }
 
         // Remember each card's place in the deck, so spent cards can be found
@@ -129,7 +120,7 @@ public class Unit : MonoBehaviour
 
     // Puts SPENT cards back into the hand. A card is "spent" if its frame is in
     // the deck but not in the hand right now. "allowed" decides, for each spent
-    // card, whether it may come back (special cards use this to leave some out).
+    // card, whether it may come back (effects like 리필 use this to leave some out).
     // Returns how many came back.
     // (System.Func<Card, bool> = "a function that takes a Card and answers true
     // or false". The caller passes it in as "c => ...".)
@@ -174,7 +165,7 @@ public class Unit : MonoBehaviour
         hand.Sort((a, b) => a.frameIndex.CompareTo(b.frameIndex));
     }
 
-    // Spends a card WITHOUT making it this round's play. Used by free special
+    // Spends a card WITHOUT making it this round's play. Used by free
     // cards. Like ChooseCard, an empty hand refills straight away.
     public bool SpendCard(Card card)
     {
@@ -189,19 +180,11 @@ public class Unit : MonoBehaviour
         return true;
     }
 
-    // Stores the player's loadout (one effect per frame) and refills the hand
-    // so the new effects take effect straight away.
-    public void SetLoadout(List<CardEffect> effects)
+    // Stores the effects placed during the run (frame position -> effect) and
+    // refills the hand so they show up straight away.
+    public void SetPlacedEffects(Dictionary<int, CardEffect> effects)
     {
-        loadout = new List<CardEffect>(effects);
-        ResetHand();
-    }
-
-    // Stores the special cards won on the map (frame position -> special card)
-    // and refills the hand so they show up straight away.
-    public void SetSpecialCards(Dictionary<int, SpecialCard> cards)
-    {
-        specialFrames = new Dictionary<int, SpecialCard>(cards);
+        placedEffects = new Dictionary<int, CardEffect>(effects);
         ResetHand();
     }
 
@@ -276,8 +259,6 @@ public class Unit : MonoBehaviour
         return chosen;
     }
 
-    // ---------- HEALTH ----------
-
     // ---------- SHIELD ----------
     // Damage this unit will soak up before losing any HP. Shield cards add to it,
     // and BattleSystem clears it at the end of every round.
@@ -323,6 +304,8 @@ public class Unit : MonoBehaviour
         if (DamageUpRounds > 0) DamageUpRounds--;
         if (DamageDownRounds > 0) DamageDownRounds--;
     }
+
+    // ---------- HEALTH ----------
 
     // Subtracts HP. The shield soaks up damage first, and only what is left over
     // reaches HP. Returns true if this unit died. Damage equals the card number.

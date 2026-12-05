@@ -25,18 +25,20 @@ public class MapScreen : MonoBehaviour
 	[Header("What to show")]
 	public MapData map;
 
-	// Optional: the party (the same asset the Battle and Loadout scenes use).
+	// Optional: the party (the same asset the Battle scene uses).
 	// If set, each member's HP is shown in the top-left corner of the map.
 	public PartyData partyData;
+
+	// Optional: the party select screen (see PartySelectScreen). If set, and
+	// Party Data has a Roster, every run starts by picking the party there.
+	// Empty = the Party Data's default party (Member Prefabs) is used.
+	public PartySelectScreen partySelect;
 
 	// The font for the text. Drag your Hangul-capable font here.
 	public Font font;
 
 	// The Battle scene. It must be in File > Build Profiles > Scene List.
 	public string battleSceneName = "SampleScene";
-
-	// The Loadout scene, opened by Loadout nodes. Also in the Scene List.
-	public string loadoutSceneName = "LoadoutScene";
 
 	[Header("Text")]
 	public string chooseText = "갈 곳을 선택하세요";
@@ -45,7 +47,6 @@ public class MapScreen : MonoBehaviour
 	public string battleLabel = "전투";
 	public string bossLabel = "보스";
 	public string emptyLabel = "빈 방";
-	public string loadoutLabel = "정비";
 
 	[Header("Look")]
 	// Optional: a picture for the nodes, for example a white circle. Empty =
@@ -59,7 +60,6 @@ public class MapScreen : MonoBehaviour
 	// Node colors. "Available" nodes can be clicked; "locked" ones can't yet.
 	public Color battleColor = new Color(0.95f, 0.55f, 0.5f);
 	public Color emptyColor = new Color(0.7f, 0.75f, 0.85f);
-	public Color loadoutColor = new Color(0.55f, 0.9f, 0.6f);
 	public Color currentColor = new Color(1f, 0.85f, 0.4f);
 	public Color visitedColor = new Color(0.45f, 0.5f, 0.45f);
 	public Color lockedTint = new Color(0.45f, 0.45f, 0.5f);
@@ -95,19 +95,15 @@ public class MapScreen : MonoBehaviour
 			return;
 		}
 
-		activeFont = (font != null) ? font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+		activeFont = UIBuilder.FontOrDefault(font);
 
-		Canvas canvas = GetComponentInParent<Canvas>();
-		if (canvas == null)
-			canvas = FindAnyObjectByType<Canvas>();
+		canvasRect = UIBuilder.FindCanvasRoot(this);
 
-		if (canvas == null)
+		if (canvasRect == null)
 		{
 			Debug.LogError("MapScreen: no Canvas found. Add one (GameObject > UI > Canvas).");
 			return;
 		}
-
-		canvasRect = (RectTransform)canvas.rootCanvas.transform;
 
 		if (font == null)
 			Debug.LogWarning("MapScreen: no Font assigned. Unity's built-in font has no Korean letters, so the text will be blank.");
@@ -115,6 +111,19 @@ public class MapScreen : MonoBehaviour
 		CheckMap();
 
 		message = IsAtEnd() ? mapEndText : chooseText;
+
+		// A new run with no party yet: pick the party first, THEN show the map.
+		// ("party => { ... }" runs later, when the player presses 출발.)
+		if (partySelect != null && partyData != null && partyData.roster.Count > 0 && !RunMemory.HasChosenParty)
+		{
+			partySelect.Show(partyData.roster, party =>
+			{
+				RunMemory.SetParty(party);
+				Refresh();
+			});
+			return;
+		}
+
 		Refresh();
 	}
 
@@ -207,16 +216,6 @@ public class MapScreen : MonoBehaviour
 			return;
 		}
 
-		// A Loadout node: step onto it and open the Loadout scene. Its button
-		// brings the player back here afterwards.
-		if (node.type == MapNodeType.Loadout)
-		{
-			RunMemory.MoveTo(index);
-			RunMemory.OpenLoadout();
-			SceneManager.LoadScene(loadoutSceneName);
-			return;
-		}
-
 		// An Empty node: step onto it and draw the map again.
 		RunMemory.MoveTo(index);
 		message = node.IsLast ? mapEndText : emptyRoomText;
@@ -231,10 +230,9 @@ public class MapScreen : MonoBehaviour
 		if (screenRoot != null)
 			Destroy(screenRoot);
 
-		screenRoot = new GameObject("MapScreen", typeof(RectTransform), typeof(Image));
-		screenRoot.transform.SetParent(canvasRect, false);
-		Stretch((RectTransform)screenRoot.transform, 0f, 0f, 0f, 0f);
-		screenRoot.GetComponent<Image>().color = backgroundColor;
+		Image background = UIBuilder.CreateImage(canvasRect, "MapScreen", backgroundColor);
+		screenRoot = background.gameObject;
+		UIBuilder.Fill(background.rectTransform);
 
 		CreateText(screenRoot.transform, "Title", map.mapName, fontSize + 14,
 			new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -120f), new Vector2(0f, -30f));
@@ -248,7 +246,7 @@ public class MapScreen : MonoBehaviour
 		GameObject area = new GameObject("MapArea", typeof(RectTransform));
 		area.transform.SetParent(screenRoot.transform, false);
 		RectTransform areaRect = (RectTransform)area.transform;
-		Stretch(areaRect, sideMargin, bottomMargin, sideMargin, topMargin);
+		UIBuilder.Stretch(areaRect, new Vector2(sideMargin, bottomMargin), new Vector2(-sideMargin, -topMargin));
 		areaRect.pivot = Vector2.zero;
 
 		// Make Unity work out the sizes right now, so areaRect.rect is correct
@@ -303,7 +301,8 @@ public class MapScreen : MonoBehaviour
 		// BattleSystem count it: empty entries and prefabs without a Unit are skipped.
 		int memberIndex = 0;
 
-		foreach (GameObject prefab in partyData.memberPrefabs)
+		// The picked party, or the default one if nobody was picked.
+		foreach (GameObject prefab in RunMemory.PartyPrefabs(partyData))
 		{
 			if (prefab == null)
 				continue;
@@ -348,11 +347,11 @@ public class MapScreen : MonoBehaviour
 				x += artifactIconSize + 6f;
 			}
 
-			// Then the special cards won this run (.Values = just the cards,
+			// Then the effects placed this run (.Values = just the effects,
 			// without their frame positions).
-			foreach (SpecialCard special in RunMemory.SpecialCardsOf(memberIndex).Values)
+			foreach (CardEffect effect in RunMemory.PlacedEffectsOf(memberIndex).Values)
 			{
-				ArtifactIcon.CreateForSpecialCard(parentRect, special, unit.unitName, activeFont,
+				ArtifactIcon.CreateForEffect(parentRect, effect, unit.unitName, activeFont,
 					artifactIconSize, new Vector2(x, iconY));
 				x += artifactIconSize + 6f;
 			}
@@ -366,8 +365,10 @@ public class MapScreen : MonoBehaviour
 	{
 		MapNode node = map.nodes[index];
 
-		GameObject go = new GameObject("Node " + index, typeof(RectTransform), typeof(Image), typeof(Button));
-		go.transform.SetParent(parent, false);
+		// A copy of the loop number, so each button remembers its OWN node.
+		int nodeIndex = index;
+		Button button = UIBuilder.CreateButton(parent, "Node " + index, Color.white, () => OnNodeClicked(nodeIndex));
+		GameObject go = button.gameObject;
 
 		RectTransform rt = (RectTransform)go.transform;
 		rt.anchorMin = Vector2.zero;
@@ -395,13 +396,7 @@ public class MapScreen : MonoBehaviour
 			image.color = typeColor * lockedTint; // multiplying two colors darkens it
 
 		// Only available nodes can be clicked.
-		Button button = go.GetComponent<Button>();
-		button.targetGraphic = image;
 		button.interactable = isAvailable;
-
-		// A copy of the loop number, so each button remembers its OWN node.
-		int nodeIndex = index;
-		button.onClick.AddListener(() => OnNodeClicked(nodeIndex));
 
 		Text label = CreateText(go.transform, "Label", NodeLabel(node), fontSize - 6,
 			Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
@@ -417,9 +412,6 @@ public class MapScreen : MonoBehaviour
 			case MapNodeType.Empty:
 				return emptyLabel;
 
-			case MapNodeType.Loadout:
-				return loadoutLabel;
-
 			case MapNodeType.Battle:
 			default:
 				return node.IsLast ? bossLabel : battleLabel;
@@ -434,9 +426,6 @@ public class MapScreen : MonoBehaviour
 			case MapNodeType.Empty:
 				return emptyColor;
 
-			case MapNodeType.Loadout:
-				return loadoutColor;
-
 			case MapNodeType.Battle:
 			default:
 				return battleColor;
@@ -447,12 +436,12 @@ public class MapScreen : MonoBehaviour
 	// right length and turned to the right angle.
 	void CreateLine(RectTransform parent, Vector2 from, Vector2 to, Color color)
 	{
-		GameObject go = new GameObject("Line", typeof(RectTransform), typeof(Image));
-		go.transform.SetParent(parent, false);
+		Image image = UIBuilder.CreateImage(parent, "Line", color);
+		image.raycastTarget = false; // lines never catch clicks
 
 		Vector2 difference = to - from;
 
-		RectTransform rt = (RectTransform)go.transform;
+		RectTransform rt = image.rectTransform;
 		rt.anchorMin = Vector2.zero;
 		rt.anchorMax = Vector2.zero;
 		// Pivot on the left middle, so the line grows from "from" towards "to".
@@ -464,46 +453,15 @@ public class MapScreen : MonoBehaviour
 		// Mathf.Rad2Deg turns that into degrees, which rotations use.
 		float angle = Mathf.Atan2(difference.y, difference.x) * Mathf.Rad2Deg;
 		rt.localRotation = Quaternion.Euler(0f, 0f, angle);
-
-		Image image = go.GetComponent<Image>();
-		image.color = color;
-		image.raycastTarget = false; // lines never catch clicks
 	}
 
-	// Makes a RectTransform fill its parent, minus a margin on each side.
-	void Stretch(RectTransform rt, float left, float bottom, float right, float top)
-	{
-		rt.anchorMin = Vector2.zero;
-		rt.anchorMax = Vector2.one;
-		rt.offsetMin = new Vector2(left, bottom);
-		rt.offsetMax = new Vector2(-right, -top);
-	}
-
-	// Makes one centred Text. The anchors and offsets say where it goes inside its parent.
+	// Makes one centred Text (see UIBuilder). The anchors and offsets say where
+	// it goes inside its parent.
 	Text CreateText(Transform parent, string objectName, string content, int size,
 		Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax)
 	{
-		GameObject go = new GameObject(objectName, typeof(RectTransform), typeof(Text));
-		go.transform.SetParent(parent, false);
-
-		RectTransform rt = (RectTransform)go.transform;
-		rt.anchorMin = anchorMin;
-		rt.anchorMax = anchorMax;
-		rt.offsetMin = offsetMin;
-		rt.offsetMax = offsetMax;
-
-		Text text = go.GetComponent<Text>();
-		text.font = activeFont;
-		text.fontSize = size;
-		text.text = content;
-		text.alignment = TextAnchor.MiddleCenter;
-		text.color = Color.white;
-		text.horizontalOverflow = HorizontalWrapMode.Overflow;
-		text.verticalOverflow = VerticalWrapMode.Overflow;
-
-		// Let the button underneath catch the mouse, not the text.
-		text.raycastTarget = false;
-
+		Text text = UIBuilder.CreateText(parent, objectName, content, activeFont, size);
+		UIBuilder.SetAnchors(text.rectTransform, anchorMin, anchorMax, offsetMin, offsetMax);
 		return text;
 	}
 }
