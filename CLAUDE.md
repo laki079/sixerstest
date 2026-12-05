@@ -24,7 +24,7 @@ The developer is learning Unity and C# while building it, so this file also reco
   BattleHUD, BattleAnimator, EndScreen), `Card/` (Card, CardView, DeckPreset, HandDisplay,
   PointerInput, TargetArrow), `playerenemy/` (Unit, EnemyBehavior, EnemySetup, PartyData, StageMemory),
   `Map/` (MapData, MapScreen, RunMemory), `Artifacts/`, `Effects/` and `UI/` (UIBuilder). Scenes: `MapScene` (where the
-  game starts) and `SampleScene` (battle). Both must be in File > Build Profiles > Scene List, with
+  game starts), `SampleScene` (battle) and `RestScene` (rest room). All must be in File > Build Profiles > Scene List, with
   MapScene first. (The Loadout scene was removed.)
 - Game resolution is locked to 16:9 (reference 1920x1080). Fullscreen letterboxing is postponed.
 - The project's Korean font is `Assets/asset sample/Fonts/NanumSquareRoundB.ttf` (Nanum, SIL OFL).
@@ -60,8 +60,8 @@ The developer is learning Unity and C# while building it, so this file also reco
   of any member (an effect already there is destroyed). There is no loadout screen and no unequipping.
 - MAP (the main game flow): the game starts on `MapScene`. A hand-made `MapData` asset holds nodes in
   rows (row 0 at the bottom). At the start any row-0 node can be entered; after that only the current
-  node's `nextNodes`. Node types: `Battle` (fights its Enemy Setup; a win returns to the map) and
-  `Empty` (placeholder, nothing happens yet; lore rooms, shops, treasure will come). A battle node with
+  node's `nextNodes`. Node types: `Battle` (fights its Enemy Setup; a win returns to the map),
+  `Rest` (the party talks in a visual-novel box, then heals; see RestRoom) and `Empty` (placeholder, nothing happens yet; lore rooms, shops, treasure will come). A battle node with
   no next nodes is the boss: winning it clears the run. Defeat or Retry = ALL progress lost, back to the
   start of the map (like stopping and pressing Play). `RunMemory` holds the run.
 - Party HP carries over between map battles (saved by party position on a WIN, put back when the next
@@ -76,7 +76,9 @@ The developer is learning Unity and C# while building it, so this file also reco
 - `BattleSystem` - the battle state machine (START/SELECTION/RESOLVE/WON/LOST), spawning into slots,
   selection flow, `ResolveRound`, Apply* methods (all use `AnimateOrApply` + `ReadingPause`),
   `ClearAllShields`, `EndBattle`. Small helpers: `AddLog` (public), `Announce` (main box + log),
-  `AllUnits`, `RefreshHUD`.
+  `AllUnits`, `RefreshHUD`. DEV ONLY (remove before release): `showDevWinButton` makes a
+  "[개발] 즉시 승리" corner button (`CreateDevWinButton`/`DevWin`), usable only in SELECTION; it knocks
+  out every enemy and calls the normal `EndBattle(true)` (rewards, HP saving and end screen still run).
 - `Unit` - stats, deck/hand (`BuildFrames`, `SetPlacedEffects`, `ChooseCard`), shield, `TakeDamage`, `Heal`.
 - `Card` - number + `effect` (a `CardEffect` asset; null = attack), `frameIndex`, helpers `IsAttack`,
   `TargetsAllies`, `IsSelf`, `IsFree`, `EffectName`. To add an effect: write a new `CardEffect` kind (see Effects).
@@ -94,25 +96,58 @@ The developer is learning Unity and C# while building it, so this file also reco
   then reads `RunMemory.PartyPrefabs(partyData)` (picked party, else default). Retry/defeat = pick again.
 - Characters: six player prefabs in `playerenemy/Playercharacter/` (Jungian archetypes: 페르소나, 그림자,
   애니마, 트릭스터, 노인, 어머니). All art is placeholder and will be replaced by the developer's own.
+  Each has its own Deck Preset named after them in `Decks/Deckpreset/` (first-pass balance, tune freely):
+  페르소나 HP22 defender 1 3 4 5 + 2방어 + 6도발; 그림자 HP16 hitter 4 5 6 6 7 + 3약화; 애니마 HP16 buffer
+  1 2 4 5 + 3강화 + 6치료; 트릭스터 HP16 tricks 1 2 3 5 + 4약화 + 6서치; 노인 HP14 slow/strong 2 7 8 9 +
+  5강화 + 1리필; 어머니 HP18 healer 1 2 3 + 4치료 + 5방어 + 6전체회복.
+- Special abilities (in progress, one character at a time): `CharacterAbility` (abstract ScriptableObject in
+  `scripts/Abilities/`, menu Create > Battle > Ability > ...) set in `Unit.ability` on the prefab; always on,
+  every battle, enemies may have one. Moments: `OnRoundStart`, `DamageDealtMultiplier`, `DamageTakenMultiplier`,
+  `ShownName` (shown INSTEAD of the unit's name on the HUD, "" = normal name; also used in log notes). Abilities must keep NO per-battle state in their fields (one
+  asset may sit on many units); use `BattleSystem.RoundNumber` (1 = first round). Ability multipliers join
+  강화/약화 in `ModifiedDamage`, rounded once. Active abilities (a button) are planned: the user wants both
+  kinds. Assets live in `Assets/asset sample/Abilities/`. Done: 애니마 `FormChangeAbility` (forms alternate
+  each round, first form in round 1): 애니마 form deals/takes x0.5 (tank), 애니무스 form deals/takes x1.5. Her HUD
+  name becomes the form name in the form's color (blue 애니마 / red 애니무스). Form pictures: a prefab CHILD
+  named exactly like a form is switched on in that form and off in the others (애니마 prefab has children
+  "애니마" and "애니무스"; 애니무스 starts inactive so round 1 / the party select show 애니마).
+  Done: 트릭스터 `RevealCardAbility` "간파": an enemy hit by her attack card (moment `OnAttackHit`, called in
+  `ApplyAttack`; whiffed cards never hit) is marked via `BattleSystem.RevealNextRound`. At the start of the
+  NEXT round only, `RevealMarkedEnemies` makes it pick card AND target early (it can't see party cards), stores
+  it in `earlyEnemyChoices` (used by `ResolveRound`), logs it and shows a `MiniCard` (static, `Card/`) above the
+  enemy's HUD (`revealedCardSize`/`revealedCardOffset`). Cleared next round start and in `EndBattle`.
 - `EnemyBehavior` (ScriptableObject) - enemy personalities: card strategy (Random, Highest, LowWhenHurt,
   MatchPartyCard) and target strategy (Random, LowestHP), plus a `canSeePartyCards` switch.
 - `BattleHUD` - per-unit panel (name, level, HP, shield text, highlight colors, target picking).
 - `HandDisplay`, `CardView`, `TargetArrow`, `PointerInput` - the fanned hand, hover/click/drag play,
   and the curved target arrow.
 - `BattleAnimator` - code-made animations: attack lunge, heal, shield, clash, death.
-- `EndScreen` - victory/defeat panel with Retry, a "지도로" button after a won map battle, and an
-  optional "다음 전투" (next stage) button shown after a win when another stage is left.
+- `EndScreen` - victory/defeat panel with Retry, a "지도로" button after a won map battle, an optional
+  "다음 전투" (next stage) button shown after a win when another stage is left, and an optional
+  `exitButton` ("게임 종료", always shown).
+- `GameQuit` (static, `UI/`) - `Quit()`: `Application.Quit` in a build, stops Play mode in the Editor.
+  Used by "게임 종료" on the map, the party select screen (top-right, `UIBuilder.CreateCornerButton`) and EndScreen.
 - `EnemySetup` (ScriptableObject) - one stage's enemies: per entry a prefab plus optional Deck Preset and
   Enemy Behavior overrides. `BattleSystem.stages` lists them in order (used instead of `enemyPrefabs`).
 - `StageMemory` - static current stage number for the Stages fallback.
-- `MapData` (ScriptableObject) - the hand-made map: `MapNodeType` (Battle = 0, Empty = 1; add new types
-  at the END. Loadout = 2 was removed, so a new type will reuse 2), `MapNode` (type, enemySetup, row,
+- `MapData` (ScriptableObject) - the hand-made map: `MapNodeType` (Battle = 0, Empty = 1, Rest = 2 (reused the
+  removed Loadout number); add new types at the END), `MapNode` (type, enemySetup, row,
   column, nextNodes by list index).
-- `MapScreen` - the Map scene UI (built by code): nodes, lines, clicking, and the party's HP, artifact
+- `MapScreen` - the Map scene UI (built by code): nodes, lines, clicking (the map is a vertical ScrollRect
+  between the margins: rows `rowSpacing` apart, `mapPadding` top/bottom, short maps centred, opens with the
+  current node in view, scroll kept on rebuild), and the party's HP, artifact
   and placed-effect icons in the top-left (needs `partyData`; names/max HP from the prefabs, HP from RunMemory).
+- `RestRoom` (in `Map/`, on the Canvas of its OWN scene `RestScene`, loaded by a Rest node via
+  `MapScreen.restSceneName`; starts itself in `Start`, loads `mapSceneName` at the end; needs `partyData`) - code-built rest screen:
+  picks a random `RestConversation` (asset, Create > Battle > Rest Conversation; `speakers` = prefabs, an EMPTY
+  entry = any other member; `lines` with `speaker` 1-based, 0 = narrator; `{1}` `{2}` = speaker names) whose
+  speakers are all in the party, unseen this run first (`RunMemory.HasSeen`/`MarkSeen`). Pictures of the cast in
+  a row (speaker lit, others dimmed), click the box to advance, then heals every member `healPercent` (30) of
+  max HP (incl. artifact bonus, rounded up), shows "이름 a → b", click returns to the map. Samples in
+  `Assets/asset sample/Conversations/`. No conversation fits = just heal.
 - `RunMemory` - static run state: current node, visited nodes, the battle to start (`BattleSetup`,
   `BattleIsFinal`, `InMapBattle`), the picked party (`HasChosenParty`, `SetParty`, `PartyPrefabs`),
-  party HP (`SavePartyHP`, `ApplyPartyHP`), artifacts and placed effects. EndScreen's "지도로" button returns to the map.
+  party HP (`SavePartyHP`, `ApplyPartyHP`, `SetPartyHP`), artifacts, placed effects and seen rest conversations. EndScreen's "지도로" button returns to the map.
 
 ## Gotchas learned the hard way
 - Read the mouse ONLY through `PointerInput`. It works with the old Input Manager and the new Input
@@ -131,6 +166,9 @@ The developer is learning Unity and C# while building it, so this file also reco
 - Party order matters: `RunMemory` saves HP, artifacts and placed effects by position (member 1, 2, 3),
   matching `PartyData` order.
 - `LoadScene` by name only works for scenes in the Build Profiles list.
+- `MapScreen` places nodes/lines in PIXELS from the Canvas size, so it rebuilds itself in `Update` when the
+  Canvas size changes (builds can change window size in the first frames). Code-built screens that place
+  things by pixel size need the same care.
 - Enter Play Mode Options are ON with domain reload OFF, so `static` values survive between Play
   sessions in the Editor. Every static memory (`RunMemory`, `StageMemory`) must reset itself in a
   `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]` method.

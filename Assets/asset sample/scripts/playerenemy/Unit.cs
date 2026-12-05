@@ -23,6 +23,11 @@ public class Unit : MonoBehaviour
     [TextArea]
     public string description = "";
 
+    // ---------- SPECIAL ABILITY ----------
+    // Drag an Ability asset here (Create > Battle > Ability > ...) to give this
+    // character a special ability. Leave it empty for none.
+    public CharacterAbility ability;
+
     // ---------- DECK SETTINGS ----------
     // Drag a DeckPreset asset here to give this unit a reusable deck
     // (for example six 3s, or a deck with a Heal card). If this is left

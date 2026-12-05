@@ -142,6 +142,6 @@ MonoBehaviour:
   maxHP: 18
   currentHP: 18
   description: "\uC544\uBC84\uC9C0\uB294 \uC65C \uC5C6\uB098\uC5EC"
-  deckPreset: {fileID: 11400000, guid: 9dd188c64694b6648b41e5e0c86e5b8b, type: 2}
+  deckPreset: {fileID: 11400000, guid: b84ed709661d7fef95453cd81a0060bb, type: 2}
   startingDeck: 010000000200000003000000040000000500000013000000i
   enemyBehavior: {fileID: 0}

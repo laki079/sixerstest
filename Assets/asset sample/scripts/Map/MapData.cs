@@ -10,8 +10,9 @@ using UnityEngine;
 //
 // HOW TO USE IT
 // Right-click in the Project window > Create > Battle > Map. Then add nodes:
-//   Type         Battle = a fight; Empty = nothing happens yet (a placeholder
-//                for lore rooms, shops, treasure and so on, coming later)
+//   Type         Battle = a fight; Rest = the party talks, then heals;
+//                Empty = nothing happens yet (a placeholder for lore rooms,
+//                shops, treasure and so on, coming later)
 //   Enemy Setup  the fight, for Battle nodes
 //   Row          0 = bottom row, 1 = the row above it, ...
 //   Column       0 = left edge, up to "Columns - 1" on the right
@@ -22,12 +23,13 @@ using UnityEngine;
 
 // What kind of node it is. New kinds always go at the END of this list
 // (Unity saves an enum by its position: 0 = Battle, 1 = Empty, so moving one
-// would change every saved node). A third kind, Loadout, was removed; the map's
-// Loadout nodes were turned into Empty ones by hand first.
+// would change every saved node). An old third kind, Loadout, was removed;
+// Rest now uses its number (2).
 public enum MapNodeType
 {
 	Battle,
-	Empty
+	Empty,
+	Rest     // = 2: the party talks, then heals (see RestRoom)
 }
 
 // One node on the map.

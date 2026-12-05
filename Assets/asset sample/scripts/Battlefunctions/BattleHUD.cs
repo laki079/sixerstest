@@ -73,6 +73,13 @@ public class BattleHUD : MonoBehaviour
     // removed without losing it.
     private string baseName;
 
+    // What the name line shows: a name given by the ability (like a form,
+    // "" = the normal name) and the Damage Up / Down rounds. Kept so either can
+    // change without losing the other.
+    private string abilityName = "";
+    private int shownUpRounds;
+    private int shownDownRounds;
+
     // The artifact icons shown after the name, so they can be moved when the
     // name text changes (for example when a "강화2" tag is added).
     private List<ArtifactIcon> artifactIcons = new List<ArtifactIcon>();
@@ -195,12 +202,16 @@ public class BattleHUD : MonoBehaviour
     // like "대충돌 강화2". 0 = not shown.
     // The <color=...> tags are "rich text": legacy Text can color part of a
     // line this way, as long as Rich Text is ticked on the Text (it is by default).
+    // An ability can replace the name itself (see SetShownName).
     public void SetDamageEffects(int upRounds, int downRounds)
     {
         if (nameText == null)
             return;
 
-        string text = baseName;
+        shownUpRounds = upRounds;
+        shownDownRounds = downRounds;
+
+        string text = string.IsNullOrEmpty(abilityName) ? baseName : abilityName;
 
         if (upRounds > 0)
             text += " <color=" + damageUpTagColor + ">강화" + upRounds + "</color>";
@@ -212,6 +223,15 @@ public class BattleHUD : MonoBehaviour
 
         // The name got longer or shorter, so move the artifact icons to match.
         PlaceArtifactIcons();
+    }
+
+    // Shows a name given by the unit's ability INSTEAD of its own name (see
+    // CharacterAbility.ShownName), for example the current form. "" = the
+    // normal name again.
+    public void SetShownName(string shownName)
+    {
+        abilityName = shownName;
+        SetDamageEffects(shownUpRounds, shownDownRounds); // redraw the name line
     }
 
     // Makes the panel clickable as an attack target (and tints it green).

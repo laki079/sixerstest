@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b057e00ae31ae0d6b2b14e063029cf43, type: 3}
+  m_Name: 별빛 (아무나 셋)
+  m_EditorClassIdentifier: Assembly-CSharp::RestConversation
+  speakers:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  lines:
+  - speaker: 0
+    text: "셋은 말없이 밤하늘을 올려다본다."
+  - speaker: 2
+    text: "여기까지 오는 길, 생각보다 길었네."
+  - speaker: 3
+    text: "앞으로는 더 길겠지."
+  - speaker: 1
+    text: "그래도 함께라면 갈 수 있어."

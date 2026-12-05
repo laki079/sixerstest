@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b057e00ae31ae0d6b2b14e063029cf43, type: 3}
+  m_Name: 모닥불 (아무나 둘)
+  m_EditorClassIdentifier: Assembly-CSharp::RestConversation
+  speakers:
+  - {fileID: 0}
+  - {fileID: 0}
+  lines:
+  - speaker: 0
+    text: "작은 모닥불이 타닥타닥 소리를 낸다."
+  - speaker: 1
+    text: "{2}, 다친 데는 괜찮아?"
+  - speaker: 2
+    text: "조금 쉬면 괜찮아질 거야. 고마워, {1}."
+  - speaker: 1
+    text: "그럼 오늘은 여기서 쉬어 가자."
