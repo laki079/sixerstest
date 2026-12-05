@@ -133,7 +133,9 @@ The developer is learning Unity and C# while building it, so this file also reco
 - `MapData` (ScriptableObject) - the hand-made map: `MapNodeType` (Battle = 0, Empty = 1, Rest = 2 (reused the
   removed Loadout number); add new types at the END), `MapNode` (type, enemySetup, row,
   column, nextNodes by list index).
-- `MapScreen` - the Map scene UI (built by code): nodes, lines, clicking, and the party's HP, artifact
+- `MapScreen` - the Map scene UI (built by code): nodes, lines, clicking (the map is a vertical ScrollRect
+  between the margins: rows `rowSpacing` apart, `mapPadding` top/bottom, short maps centred, opens with the
+  current node in view, scroll kept on rebuild), and the party's HP, artifact
   and placed-effect icons in the top-left (needs `partyData`; names/max HP from the prefabs, HP from RunMemory).
 - `RestRoom` (in `Map/`, on the Canvas of its OWN scene `RestScene`, loaded by a Rest node via
   `MapScreen.restSceneName`; starts itself in `Start`, loads `mapSceneName` at the end; needs `partyData`) - code-built rest screen:
@@ -164,6 +166,9 @@ The developer is learning Unity and C# while building it, so this file also reco
 - Party order matters: `RunMemory` saves HP, artifacts and placed effects by position (member 1, 2, 3),
   matching `PartyData` order.
 - `LoadScene` by name only works for scenes in the Build Profiles list.
+- `MapScreen` places nodes/lines in PIXELS from the Canvas size, so it rebuilds itself in `Update` when the
+  Canvas size changes (builds can change window size in the first frames). Code-built screens that place
+  things by pixel size need the same care.
 - Enter Play Mode Options are ON with domain reload OFF, so `static` values survive between Play
   sessions in the Editor. Every static memory (`RunMemory`, `StageMemory`) must reset itself in a
   `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]` method.

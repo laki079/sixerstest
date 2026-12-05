@@ -87,11 +87,26 @@ public class MapScreen : MonoBehaviour
 	public float bottomMargin = 150f;
 	public float topMargin = 180f;
 
+	// The map scrolls up and down inside that space (mouse wheel, or drag it).
+	// Rows are always this far apart, however many rows the map has, so a big
+	// map gets taller and you scroll; a small one sits in the middle.
+	public float rowSpacing = 190f;
+
+	// Empty space at the top and bottom of the scrolling map, so the first and
+	// last nodes (and the bigger boss node) are never cut off at the edge.
+	public float mapPadding = 90f;
+
+	// How far one turn of the mouse wheel scrolls.
+	public float scrollSpeed = 40f;
+
 	// ---------- PRIVATE ----------
+	private ScrollRect scrollRect;   // the scrolling map area
+	private float savedScroll = -1f; // its scroll position (-1 = not scrolled yet)
 	private Font activeFont;
 	private RectTransform canvasRect;
 	private GameObject screenRoot;   // everything we built, so Refresh can rebuild it
 	private string message;          // the line of text under the map
+	private Vector2 builtForSize;    // the Canvas size the map was last built for
 
 	void Start()
 	{
@@ -131,6 +146,21 @@ public class MapScreen : MonoBehaviour
 		}
 
 		Refresh();
+	}
+
+	// Update() runs every frame. The nodes and lines are placed in PIXELS
+	// worked out from the Canvas size, so if that size changes after the map
+	// was built (in a build, the game window can still change size during the
+	// first frames, or when switching fullscreen), the map would no longer fit.
+	// So: if the size changed, build the map again.
+	void Update()
+	{
+		// screenRoot == null: the map isn't shown yet (e.g. party select is open).
+		if (screenRoot == null || canvasRect == null)
+			return;
+
+		if (canvasRect.rect.size != builtForSize)
+			Refresh();
 	}
 
 	// ---------- WHERE CAN THE PLAYER GO? ----------
@@ -242,6 +272,10 @@ public class MapScreen : MonoBehaviour
 	// Throws away the old screen and builds it again from the current state.
 	void Refresh()
 	{
+		// Keep the scroll position when the map is built again.
+		if (scrollRect != null)
+			savedScroll = scrollRect.verticalNormalizedPosition;
+
 		if (screenRoot != null)
 			Destroy(screenRoot);
 
@@ -260,31 +294,70 @@ public class MapScreen : MonoBehaviour
 		UIBuilder.CreateCornerButton(screenRoot.transform, "Exit", exitText, activeFont, fontSize - 6,
 			new Vector2(220f, 70f), emptyColor, new Color(0.12f, 0.1f, 0.1f), GameQuit.Quit);
 
-		// The area the nodes are spread over. Its pivot is the bottom-left
-		// corner, so a node at (0, 0) sits in that corner.
-		GameObject area = new GameObject("MapArea", typeof(RectTransform));
-		area.transform.SetParent(screenRoot.transform, false);
-		RectTransform areaRect = (RectTransform)area.transform;
-		UIBuilder.Stretch(areaRect, new Vector2(sideMargin, bottomMargin), new Vector2(-sideMargin, -topMargin));
-		areaRect.pivot = Vector2.zero;
+		// THE SCROLLING MAP
+		// "Viewport" = the window you look through (between the margins). Things
+		// outside it are cut off (RectMask2D). "Content" = the whole map, which
+		// can be taller than the window; the ScrollRect moves it up and down.
+		Image viewportImage = UIBuilder.CreateImage(screenRoot.transform, "MapViewport", Color.clear);
+		viewportImage.gameObject.AddComponent<RectMask2D>();
+		RectTransform viewport = viewportImage.rectTransform;
+		UIBuilder.Stretch(viewport, new Vector2(sideMargin, bottomMargin), new Vector2(-sideMargin, -topMargin));
+		// (The clear Image is there so dragging on an empty spot scrolls too.)
 
-		// Make Unity work out the sizes right now, so areaRect.rect is correct
+		// Make Unity work out the sizes right now, so viewport.rect is correct
 		// (normally it only does this just before drawing the frame).
 		Canvas.ForceUpdateCanvases();
-		Vector2 areaSize = areaRect.rect.size;
+		float viewWidth = viewport.rect.width;
+		float viewHeight = viewport.rect.height;
+		builtForSize = canvasRect.rect.size; // see Update
 
-		// Where every node goes, in pixels inside the area.
-		List<Vector2> positions = new List<Vector2>();
 		int rows = map.RowCount;
 		int columns = Mathf.Max(1, map.columns);
 
+		// How tall the map is: the rows plus padding, but at least the window.
+		float usedHeight = (rows - 1) * rowSpacing + 2f * mapPadding;
+		float contentHeight = Mathf.Max(usedHeight, viewHeight);
+		// A short map sits in the middle of the window.
+		float bottomY = mapPadding + (contentHeight - usedHeight) / 2f;
+
+		// The content: as wide as the window, "contentHeight" tall, measured up
+		// from its bottom-left corner (pivot first, THEN the size, so nothing moves).
+		GameObject area = new GameObject("MapContent", typeof(RectTransform));
+		area.transform.SetParent(viewport, false);
+		RectTransform areaRect = (RectTransform)area.transform;
+		areaRect.pivot = Vector2.zero;
+		areaRect.anchorMin = Vector2.zero;
+		areaRect.anchorMax = new Vector2(1f, 0f);
+		areaRect.sizeDelta = new Vector2(0f, contentHeight);
+		areaRect.anchoredPosition = Vector2.zero;
+
+		scrollRect = viewportImage.gameObject.AddComponent<ScrollRect>();
+		scrollRect.viewport = viewport;
+		scrollRect.content = areaRect;
+		scrollRect.horizontal = false;
+		scrollRect.vertical = true;
+		scrollRect.movementType = ScrollRect.MovementType.Clamped; // no bouncing past the ends
+		scrollRect.scrollSensitivity = scrollSpeed;
+
+		// Where every node goes, in pixels inside the content.
+		List<Vector2> positions = new List<Vector2>();
+
 		foreach (MapNode node in map.nodes)
 		{
-			float x = (node.column + 0.5f) / columns * areaSize.x;
-			// With one row, put it in the middle. Otherwise spread bottom to top.
-			float y = (rows == 1) ? areaSize.y * 0.5f : (float)node.row / (rows - 1) * areaSize.y;
+			float x = (node.column + 0.5f) / columns * viewWidth;
+			float y = bottomY + node.row * rowSpacing;
 			positions.Add(new Vector2(x, y));
 		}
+
+		// Scroll position: where it was, or (the first time) so that the node
+		// the party stands on is in the middle of the window. 0 = bottom, 1 = top.
+		float scrollRange = contentHeight - viewHeight;
+		if (savedScroll < 0f)
+		{
+			float focusY = map.IsValidIndex(RunMemory.CurrentNode) ? positions[RunMemory.CurrentNode].y : 0f;
+			savedScroll = scrollRange > 0f ? Mathf.Clamp01((focusY - viewHeight / 2f) / scrollRange) : 0f;
+		}
+		scrollRect.verticalNormalizedPosition = savedScroll;
 
 		List<int> available = AvailableNodes();
 
