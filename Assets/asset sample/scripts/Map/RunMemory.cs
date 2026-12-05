@@ -71,6 +71,7 @@ public static class RunMemory
 		partyHP.Clear();
 		artifacts.Clear();
 		placedEffects.Clear();
+		seenConversations.Clear();
 	}
 
 	// Steps onto a node.
@@ -147,6 +148,31 @@ public static class RunMemory
 
 		hp = 0;
 		return false;
+	}
+
+	// Replaces the remembered HP of the whole party, in party order (used by
+	// the rest room after healing).
+	public static void SetPartyHP(List<int> hp)
+	{
+		partyHP = new List<int>(hp);
+	}
+
+	// ---------- REST ROOM CONVERSATIONS ----------
+
+	// The conversations already played this run (so they aren't repeated).
+	// A HashSet is a list that can't hold the same thing twice and is quick
+	// to ask "is this in it?".
+	private static HashSet<RestConversation> seenConversations = new HashSet<RestConversation>();
+
+	public static bool HasSeen(RestConversation conversation)
+	{
+		return seenConversations.Contains(conversation);
+	}
+
+	public static void MarkSeen(RestConversation conversation)
+	{
+		if (conversation != null)
+			seenConversations.Add(conversation);
 	}
 
 	// ---------- ARTIFACTS ----------

@@ -11,7 +11,8 @@ using UnityEngine.UI;
 //   - At the start, any node in the bottom row can be picked.
 //   - After that, only the nodes listed in the current node's "Next Nodes".
 // A Battle node loads the Battle scene with that node's Enemy Setup. Winning
-// brings the player back here. An Empty node does nothing yet.
+// brings the player back here. A Rest node opens the rest room (the party
+// talks, then heals; see RestRoom). An Empty node does nothing yet.
 // Where the player is (and has been) is kept in RunMemory.
 //
 // SETUP IN THE EDITOR (in the Map scene)
@@ -34,6 +35,10 @@ public class MapScreen : MonoBehaviour
 	// Empty = the Party Data's default party (Member Prefabs) is used.
 	public PartySelectScreen partySelect;
 
+	// Optional: the rest room (see RestRoom), opened by Rest nodes. Empty =
+	// a Rest node just shows a message and nobody heals.
+	public RestRoom restRoom;
+
 	// The font for the text. Drag your Hangul-capable font here.
 	public Font font;
 
@@ -47,6 +52,8 @@ public class MapScreen : MonoBehaviour
 	public string battleLabel = "전투";
 	public string bossLabel = "보스";
 	public string emptyLabel = "빈 방";
+	public string restLabel = "휴식";
+	public string restDoneText = "파티가 휴식을 마쳤습니다.";
 	public string exitText = "게임 종료";
 
 	[Header("Look")]
@@ -61,6 +68,7 @@ public class MapScreen : MonoBehaviour
 	// Node colors. "Available" nodes can be clicked; "locked" ones can't yet.
 	public Color battleColor = new Color(0.95f, 0.55f, 0.5f);
 	public Color emptyColor = new Color(0.7f, 0.75f, 0.85f);
+	public Color restColor = new Color(0.55f, 0.9f, 0.6f);
 	public Color currentColor = new Color(1f, 0.85f, 0.4f);
 	public Color visitedColor = new Color(0.45f, 0.5f, 0.45f);
 	public Color lockedTint = new Color(0.45f, 0.45f, 0.5f);
@@ -217,7 +225,21 @@ public class MapScreen : MonoBehaviour
 			return;
 		}
 
-		// An Empty node: step onto it and draw the map again.
+		// A Rest node: step onto it, then the rest room plays (talk, then heal).
+		// The map is drawn again when the player clicks back to it.
+		if (node.type == MapNodeType.Rest && restRoom != null)
+		{
+			RunMemory.MoveTo(index);
+			restRoom.Show(RunMemory.PartyPrefabs(partyData), () =>
+			{
+				message = node.IsLast ? mapEndText : restDoneText;
+				Refresh();
+			});
+			return;
+		}
+
+		// An Empty node (or a Rest node with no Rest Room set): step onto it
+		// and draw the map again.
 		RunMemory.MoveTo(index);
 		message = node.IsLast ? mapEndText : emptyRoomText;
 		Refresh();
@@ -417,6 +439,9 @@ public class MapScreen : MonoBehaviour
 			case MapNodeType.Empty:
 				return emptyLabel;
 
+			case MapNodeType.Rest:
+				return restLabel;
+
 			case MapNodeType.Battle:
 			default:
 				return node.IsLast ? bossLabel : battleLabel;
@@ -430,6 +455,9 @@ public class MapScreen : MonoBehaviour
 		{
 			case MapNodeType.Empty:
 				return emptyColor;
+
+			case MapNodeType.Rest:
+				return restColor;
 
 			case MapNodeType.Battle:
 			default:

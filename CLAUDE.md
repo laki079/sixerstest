@@ -60,8 +60,8 @@ The developer is learning Unity and C# while building it, so this file also reco
   of any member (an effect already there is destroyed). There is no loadout screen and no unequipping.
 - MAP (the main game flow): the game starts on `MapScene`. A hand-made `MapData` asset holds nodes in
   rows (row 0 at the bottom). At the start any row-0 node can be entered; after that only the current
-  node's `nextNodes`. Node types: `Battle` (fights its Enemy Setup; a win returns to the map) and
-  `Empty` (placeholder, nothing happens yet; lore rooms, shops, treasure will come). A battle node with
+  node's `nextNodes`. Node types: `Battle` (fights its Enemy Setup; a win returns to the map),
+  `Rest` (the party talks in a visual-novel box, then heals; see RestRoom) and `Empty` (placeholder, nothing happens yet; lore rooms, shops, treasure will come). A battle node with
   no next nodes is the boss: winning it clears the run. Defeat or Retry = ALL progress lost, back to the
   start of the map (like stopping and pressing Play). `RunMemory` holds the run.
 - Party HP carries over between map battles (saved by party position on a WIN, put back when the next
@@ -130,14 +130,21 @@ The developer is learning Unity and C# while building it, so this file also reco
 - `EnemySetup` (ScriptableObject) - one stage's enemies: per entry a prefab plus optional Deck Preset and
   Enemy Behavior overrides. `BattleSystem.stages` lists them in order (used instead of `enemyPrefabs`).
 - `StageMemory` - static current stage number for the Stages fallback.
-- `MapData` (ScriptableObject) - the hand-made map: `MapNodeType` (Battle = 0, Empty = 1; add new types
-  at the END. Loadout = 2 was removed, so a new type will reuse 2), `MapNode` (type, enemySetup, row,
+- `MapData` (ScriptableObject) - the hand-made map: `MapNodeType` (Battle = 0, Empty = 1, Rest = 2 (reused the
+  removed Loadout number); add new types at the END), `MapNode` (type, enemySetup, row,
   column, nextNodes by list index).
 - `MapScreen` - the Map scene UI (built by code): nodes, lines, clicking, and the party's HP, artifact
   and placed-effect icons in the top-left (needs `partyData`; names/max HP from the prefabs, HP from RunMemory).
+- `RestRoom` (in `Map/`, on the Map Canvas, set in `MapScreen.restRoom`) - code-built rest screen for Rest nodes:
+  picks a random `RestConversation` (asset, Create > Battle > Rest Conversation; `speakers` = prefabs, an EMPTY
+  entry = any other member; `lines` with `speaker` 1-based, 0 = narrator; `{1}` `{2}` = speaker names) whose
+  speakers are all in the party, unseen this run first (`RunMemory.HasSeen`/`MarkSeen`). Pictures of the cast in
+  a row (speaker lit, others dimmed), click the box to advance, then heals every member `healPercent` (30) of
+  max HP (incl. artifact bonus, rounded up), shows "이름 a → b", click returns to the map. Samples in
+  `Assets/asset sample/Conversations/`. No conversation fits = just heal.
 - `RunMemory` - static run state: current node, visited nodes, the battle to start (`BattleSetup`,
   `BattleIsFinal`, `InMapBattle`), the picked party (`HasChosenParty`, `SetParty`, `PartyPrefabs`),
-  party HP (`SavePartyHP`, `ApplyPartyHP`), artifacts and placed effects. EndScreen's "지도로" button returns to the map.
+  party HP (`SavePartyHP`, `ApplyPartyHP`, `SetPartyHP`), artifacts, placed effects and seen rest conversations. EndScreen's "지도로" button returns to the map.
 
 ## Gotchas learned the hard way
 - Read the mouse ONLY through `PointerInput`. It works with the old Input Manager and the new Input
