@@ -31,6 +31,10 @@ public class EndScreen : MonoBehaviour
     // after WINNING a battle that was started from the map (not the boss).
     public Button mapButton;
 
+    // Optional: a "게임 종료" button that closes the game (see GameQuit).
+    // It shows after every battle, won or lost.
+    public Button exitButton;
+
     // Scene names. They must be in File > Build Profiles > Scene List.
     public string mapSceneName = "MapScene";
 
@@ -56,6 +60,10 @@ public class EndScreen : MonoBehaviour
         // Run BackToMap() whenever the map button is clicked (if there is one).
         if (mapButton != null)
             mapButton.onClick.AddListener(BackToMap);
+
+        // Run GameQuit.Quit() whenever the exit button is clicked (if there is one).
+        if (exitButton != null)
+            exitButton.onClick.AddListener(GameQuit.Quit);
     }
 
     // Shows the panel with the right title.

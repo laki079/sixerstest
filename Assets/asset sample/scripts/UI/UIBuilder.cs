@@ -69,6 +69,27 @@ public static class UIBuilder
 		return button;
 	}
 
+	// A button with a label, pinned to the TOP-RIGHT corner of its parent with
+	// a 30-pixel gap (used for "게임 종료").
+	public static Button CreateCornerButton(Transform parent, string objectName, string label, Font font,
+		int fontSize, Vector2 size, Color color, Color textColor, System.Action onClick)
+	{
+		Button button = CreateButton(parent, objectName, color, onClick);
+
+		RectTransform rt = (RectTransform)button.transform;
+		rt.anchorMin = new Vector2(1f, 1f);
+		rt.anchorMax = new Vector2(1f, 1f);
+		rt.pivot = new Vector2(1f, 1f);
+		rt.sizeDelta = size;
+		rt.anchoredPosition = new Vector2(-30f, -30f);
+
+		Text text = CreateText(button.transform, "Label", label, font, fontSize);
+		Fill(text.rectTransform);
+		text.color = textColor;
+
+		return button;
+	}
+
 	// Makes "rt" fill its parent, minus the given offsets. offsetMin is the
 	// gap at the left/bottom, offsetMax at the right/top (usually negative or 0),
 	// like the Left/Bottom and Right/Top numbers on a stretched Rect Transform.

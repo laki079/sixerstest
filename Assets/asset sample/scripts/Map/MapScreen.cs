@@ -47,6 +47,7 @@ public class MapScreen : MonoBehaviour
 	public string battleLabel = "전투";
 	public string bossLabel = "보스";
 	public string emptyLabel = "빈 방";
+	public string exitText = "게임 종료";
 
 	[Header("Look")]
 	// Optional: a picture for the nodes, for example a white circle. Empty =
@@ -240,6 +241,10 @@ public class MapScreen : MonoBehaviour
 			new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 40f), new Vector2(0f, 100f));
 
 		CreatePartyHP(screenRoot.transform);
+
+		// "게임 종료" in the top-right corner closes the game (see GameQuit).
+		UIBuilder.CreateCornerButton(screenRoot.transform, "Exit", exitText, activeFont, fontSize - 6,
+			new Vector2(220f, 70f), emptyColor, new Color(0.12f, 0.1f, 0.1f), GameQuit.Quit);
 
 		// The area the nodes are spread over. Its pivot is the bottom-left
 		// corner, so a node at (0, 0) sits in that corner.

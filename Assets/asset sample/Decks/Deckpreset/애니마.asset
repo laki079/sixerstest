@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 089aa2be01f2dbf48a1fc6585c3f66f1, type: 3}
+  m_Name: 애니마
+  m_EditorClassIdentifier: Assembly-CSharp::DeckPreset
+  cards: 01000000020000000400000005000000i
+  effectCards:
+  - number: 3
+    effect: {fileID: 11400000, guid: 075533690016d204ba8fff9e9740a0d1, type: 2}
+  - number: 6
+    effect: {fileID: 11400000, guid: 65769e365697bb847b573e05267d9966, type: 2}

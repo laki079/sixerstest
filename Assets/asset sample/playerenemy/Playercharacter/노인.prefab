@@ -47,10 +47,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   unitName: "\uB178\uC778"
   unitLevel: 999
-  maxHP: 18
-  currentHP: 18
+  maxHP: 14
+  currentHP: 14
   description: "\uB178\uC778 yes \uC544\uC6C3"
-  deckPreset: {fileID: 11400000, guid: 9dd188c64694b6648b41e5e0c86e5b8b, type: 2}
+  deckPreset: {fileID: 11400000, guid: 0f6cb32c4ba881685d4c0ff2f65c1772, type: 2}
   startingDeck: 010000000200000003000000040000000500000013000000i
   enemyBehavior: {fileID: 0}
 --- !u!1 &7975764841930537635

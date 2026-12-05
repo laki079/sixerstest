@@ -76,7 +76,9 @@ The developer is learning Unity and C# while building it, so this file also reco
 - `BattleSystem` - the battle state machine (START/SELECTION/RESOLVE/WON/LOST), spawning into slots,
   selection flow, `ResolveRound`, Apply* methods (all use `AnimateOrApply` + `ReadingPause`),
   `ClearAllShields`, `EndBattle`. Small helpers: `AddLog` (public), `Announce` (main box + log),
-  `AllUnits`, `RefreshHUD`.
+  `AllUnits`, `RefreshHUD`. DEV ONLY (remove before release): `showDevWinButton` makes a
+  "[개발] 즉시 승리" corner button (`CreateDevWinButton`/`DevWin`), usable only in SELECTION; it knocks
+  out every enemy and calls the normal `EndBattle(true)` (rewards, HP saving and end screen still run).
 - `Unit` - stats, deck/hand (`BuildFrames`, `SetPlacedEffects`, `ChooseCard`), shield, `TakeDamage`, `Heal`.
 - `Card` - number + `effect` (a `CardEffect` asset; null = attack), `frameIndex`, helpers `IsAttack`,
   `TargetsAllies`, `IsSelf`, `IsFree`, `EffectName`. To add an effect: write a new `CardEffect` kind (see Effects).
@@ -94,14 +96,21 @@ The developer is learning Unity and C# while building it, so this file also reco
   then reads `RunMemory.PartyPrefabs(partyData)` (picked party, else default). Retry/defeat = pick again.
 - Characters: six player prefabs in `playerenemy/Playercharacter/` (Jungian archetypes: 페르소나, 그림자,
   애니마, 트릭스터, 노인, 어머니). All art is placeholder and will be replaced by the developer's own.
+  Each has its own Deck Preset named after them in `Decks/Deckpreset/` (first-pass balance, tune freely):
+  페르소나 HP22 defender 1 3 4 5 + 2방어 + 6도발; 그림자 HP16 hitter 4 5 6 6 7 + 3약화; 애니마 HP16 buffer
+  1 2 4 5 + 3강화 + 6치료; 트릭스터 HP16 tricks 1 2 3 5 + 4약화 + 6서치; 노인 HP14 slow/strong 2 7 8 9 +
+  5강화 + 1리필; 어머니 HP18 healer 1 2 3 + 4치료 + 5방어 + 6전체회복.
 - `EnemyBehavior` (ScriptableObject) - enemy personalities: card strategy (Random, Highest, LowWhenHurt,
   MatchPartyCard) and target strategy (Random, LowestHP), plus a `canSeePartyCards` switch.
 - `BattleHUD` - per-unit panel (name, level, HP, shield text, highlight colors, target picking).
 - `HandDisplay`, `CardView`, `TargetArrow`, `PointerInput` - the fanned hand, hover/click/drag play,
   and the curved target arrow.
 - `BattleAnimator` - code-made animations: attack lunge, heal, shield, clash, death.
-- `EndScreen` - victory/defeat panel with Retry, a "지도로" button after a won map battle, and an
-  optional "다음 전투" (next stage) button shown after a win when another stage is left.
+- `EndScreen` - victory/defeat panel with Retry, a "지도로" button after a won map battle, an optional
+  "다음 전투" (next stage) button shown after a win when another stage is left, and an optional
+  `exitButton` ("게임 종료", always shown).
+- `GameQuit` (static, `UI/`) - `Quit()`: `Application.Quit` in a build, stops Play mode in the Editor.
+  Used by "게임 종료" on the map, the party select screen (top-right, `UIBuilder.CreateCornerButton`) and EndScreen.
 - `EnemySetup` (ScriptableObject) - one stage's enemies: per entry a prefab plus optional Deck Preset and
   Enemy Behavior overrides. `BattleSystem.stages` lists them in order (used instead of `enemyPrefabs`).
 - `StageMemory` - static current stage number for the Stages fallback.

@@ -139,9 +139,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   unitName: "\uD2B8\uB9AD\uC2A4\uD130"
   unitLevel: 999
-  maxHP: 18
-  currentHP: 18
+  maxHP: 16
+  currentHP: 16
   description: "\uB09C \uB85C\uADF8\uAC00 \uC544\uB2C8\uC57C"
-  deckPreset: {fileID: 11400000, guid: 9255bab266eb38544beec1460e4b86ba, type: 2}
+  deckPreset: {fileID: 11400000, guid: 70573242af79f015e203fd4a041b2bc5, type: 2}
   startingDeck: 
   enemyBehavior: {fileID: 0}

@@ -104,6 +104,15 @@ public class BattleSystem : MonoBehaviour
     public float damageUpMultiplier = 1.5f;
     public float damageDownMultiplier = 0.5f;
 
+    // ---------- DEVELOPER ONLY (remove before release) ----------
+    // A "[개발] 즉시 승리" button in the top-right corner that wins the battle
+    // at once, to test the map and rewards quickly. Untick to hide it.
+    // TO REMOVE FOR GOOD: delete this field, the DEV ONLY section near the
+    // end of this file, and the CreateDevWinButton() line in Start().
+    [Header("Developer only")]
+    public bool showDevWinButton = true;
+    private Button devWinButton;
+
     // ---------- LISTS BUILT DURING SETUP (private) ----------
     // Only the units and HUDs actually in use, in matching order.
     // So playerParty[0] always goes with playerHUDs[0], and so on.
@@ -323,6 +332,9 @@ public class BattleSystem : MonoBehaviour
 
         // StartCoroutine runs a function that is allowed to pause (see SetupBattle).
         StartCoroutine(SetupBattle());
+
+        CreateDevWinButton(); // DEV ONLY
+
     }
 
     // Spawns one unit per prefab into the next free slot, fills in that
@@ -1308,11 +1320,60 @@ public class BattleSystem : MonoBehaviour
         }
     }
 
+    // ---------- DEV ONLY: INSTANT WIN (remove before release) ----------
+
+    // Builds the "[개발] 즉시 승리" button, if Show Dev Win Button is ticked.
+    void CreateDevWinButton()
+    {
+        if (!showDevWinButton || dialogueText == null)
+            return;
+
+        devWinButton = UIBuilder.CreateCornerButton(UIBuilder.FindCanvasRoot(this), "DevWinButton",
+            "[개발] 즉시 승리", dialogueText.font, 24, new Vector2(240f, 60f),
+            new Color(1f, 0.45f, 0.45f), Color.black, DevWin);
+    }
+
+    // Knocks out every enemy and wins. Only works while the party is choosing
+    // cards (not mid-round, and not while a free card is playing), so the
+    // round that is playing out can't get mixed up with it.
+    void DevWin()
+    {
+        if (state != BattleState.SELECTION || playingFreeCardNow || cardPickCallback != null)
+            return;
+
+        // Tidy up the half-finished selection.
+        pendingCard = null;
+        handDisplay.Clear();
+        ClearTargeting();
+
+        foreach (Unit enemy in AliveEnemies())
+        {
+            enemy.currentHP = 0;
+            RefreshHUD(enemy);
+
+            // The normal fall animation, all enemies at once (StartCoroutine
+            // doesn't wait, unlike "yield return").
+            BattleHUD hud = GetHUDFor(enemy);
+            if (battleAnimator != null)
+                StartCoroutine(battleAnimator.PlayDeath(enemy, hud));
+            else if (hud != null)
+                hud.SetDefeated(true);
+        }
+
+        AddLog("(개발용 즉시 승리)");
+        EndBattle(true);      // the normal win: rewards, HP saved, end screen
+        RefreshUndoButton();  // grey out Undo now that the battle is over
+    }
+
     // ---------- STEP 4: THE END ----------
 
     // Shows the win or lose message and stops the battle.
     void EndBattle(bool playerWon)
     {
+        // DEV ONLY: the instant-win button is no use once the battle is over.
+        if (devWinButton != null)
+            devWinButton.gameObject.SetActive(false);
+
         if (playerWon)
         {
             state = BattleState.WON;

@@ -30,6 +30,7 @@ public class PartySelectScreen : MonoBehaviour
 	public string titleText = "파티를 선택하세요";
 	public string startText = "출발";
 	public string hpText = "HP";
+	public string exitText = "게임 종료";
 
 	[Header("Look")]
 	public int fontSize = 30;
@@ -42,6 +43,10 @@ public class PartySelectScreen : MonoBehaviour
 	public Color startColor = new Color(0.6f, 0.95f, 0.6f);
 	public Color disabledColor = new Color(0.45f, 0.45f, 0.5f);
 	public Color darkTextColor = new Color(0.12f, 0.1f, 0.08f);
+
+	// How much effect names in the deck line are darkened (0 = the effect's own
+	// color, 1 = the dark text color).
+	[Range(0f, 1f)] public float effectColorDarken = 0.4f;
 
 	// ---------- PRIVATE ----------
 	private Font activeFont;
@@ -135,6 +140,10 @@ public class PartySelectScreen : MonoBehaviour
 		Text startLabel = UIBuilder.CreateText(start.transform, "Label", startText, activeFont, fontSize + 4);
 		UIBuilder.Fill(startLabel.rectTransform);
 		startLabel.color = darkTextColor;
+
+		// "게임 종료" in the top-right corner closes the game (see GameQuit).
+		UIBuilder.CreateCornerButton(root, "Exit", exitText, activeFont, fontSize - 6,
+			new Vector2(220f, 70f), cardColor, darkTextColor, GameQuit.Quit);
 	}
 
 	// One character's card: picture on the left; name and HP, deck and
@@ -218,13 +227,28 @@ public class PartySelectScreen : MonoBehaviour
 		return text;
 	}
 
-	// The deck in one line, like "3  5  7  9  7 치료  8 방어".
+	// The deck in one line, like "3  5  7  9  7 치료  8 방어". Effect cards are
+	// written in bold, in their effect's color, so they stand out.
 	string DeckText(Unit unit)
 	{
 		List<string> parts = new List<string>();
 
 		foreach (Card frame in unit.BuildFrames())
-			parts.Add(frame.IsAttack ? frame.number.ToString() : frame.number + " " + frame.EffectName);
+		{
+			if (frame.IsAttack)
+			{
+				parts.Add(frame.number.ToString());
+				continue;
+			}
+
+			// "Rich text": a Text can read small tags inside its words, like
+			// <b>bold</b> and <color=#RRGGBB>colored</color>. The effect color is
+			// mixed with the dark text color first, because light colors (gold)
+			// are hard to read on the light card.
+			Color color = Color.Lerp(frame.effect.color, darkTextColor, effectColorDarken);
+			string hex = ColorUtility.ToHtmlStringRGB(color);
+			parts.Add("<b><color=#" + hex + ">" + frame.number + " " + frame.EffectName + "</color></b>");
+		}
 
 		return string.Join("  ", parts);
 	}
