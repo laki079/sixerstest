@@ -104,6 +104,14 @@ public class BattleSystem : MonoBehaviour
     public float damageUpMultiplier = 1.5f;
     public float damageDownMultiplier = 0.5f;
 
+    // ---------- REVEALED ENEMY CARDS ----------
+    // The small card shown above an enemy's panel when its card is revealed
+    // (트릭스터's 간파). Size in pixels, and where it sits: its bottom-right
+    // corner is this far from the panel's top-right corner.
+    [Header("Revealed enemy cards")]
+    public Vector2 revealedCardSize = new Vector2(70f, 100f);
+    public Vector2 revealedCardOffset = new Vector2(0f, 10f);
+
     // ---------- DEVELOPER ONLY (remove before release) ----------
     // A "[개발] 즉시 승리" button in the top-right corner that wins the battle
     // at once, to test the map and rewards quickly. Untick to hide it.
@@ -128,6 +136,10 @@ public class BattleSystem : MonoBehaviour
     // Which stage of the battle we're in right now.
     public BattleState state;
 
+    // Which round of this battle it is: 1 for the first, then 2, 3...
+    // (0 before the first round starts.) Abilities use it, e.g. Form Change.
+    public int RoundNumber { get; private set; }
+
     // During SELECTION, which party member is choosing (0 = first member).
     private int selectionIndex = 0;
 
@@ -148,6 +160,15 @@ public class BattleSystem : MonoBehaviour
     // While PickCard is waiting, a click on a card in the hand is sent here
     // instead of starting a normal pick. null the rest of the time.
     private System.Action<Card> cardPickCallback;
+
+    // REVEALED ENEMY CARDS (see RevealNextRound).
+    // Enemies whose card will be shown NEXT round.
+    private List<Unit> revealNextRound = new List<Unit>();
+    // This round's early choices of those enemies (enemy -> its play).
+    // A Dictionary looks things up by a "key", here the enemy.
+    private Dictionary<Unit, BattleAction> earlyEnemyChoices = new Dictionary<Unit, BattleAction>();
+    // The small card pictures on screen, so they can be removed.
+    private List<GameObject> revealedCardViews = new List<GameObject>();
 
     // The party members (by position) who have locked in a card THIS round, in
     // the order they did it. Undo takes the last one off the end.
@@ -521,6 +542,20 @@ public class BattleSystem : MonoBehaviour
         state = BattleState.SELECTION;
         selectionIndex = 0;
         chosenThisRound.Clear(); // a new round: nothing to undo yet
+
+        // A new round: tell every standing unit's ability (e.g. a form change).
+        RoundNumber++;
+        foreach (Unit unit in AllUnits())
+        {
+            if (unit.ability != null && !unit.IsDead())
+                unit.ability.OnRoundStart(unit, RoundNumber, this);
+
+            RefreshDamageEffectHUD(unit); // also redraws the name an ability gives
+        }
+
+        // Enemies marked last round (e.g. by 간파) choose now and show their card.
+        RevealMarkedEnemies();
+
         PromptNextPartyMemberSelection();
     }
 
@@ -843,6 +878,77 @@ public class BattleSystem : MonoBehaviour
         return playerParty.Contains(unit) ? AlivePartyMembers() : AliveEnemies();
     }
 
+    // For abilities like 간파: "enemy" picks its card early NEXT round and
+    // shows it to the player. Lasts that one round only.
+    public void RevealNextRound(Unit enemy)
+    {
+        if (enemy != null && !IsPartyMember(enemy) && !revealNextRound.Contains(enemy))
+            revealNextRound.Add(enemy);
+    }
+
+    // Runs at the start of each round: every enemy marked last round picks its
+    // card and target now (it can't see the party's cards, they aren't chosen
+    // yet), and the card is shown above its panel. ResolveRound uses these
+    // choices instead of asking the enemy again.
+    void RevealMarkedEnemies()
+    {
+        ClearRevealedCards();
+
+        foreach (Unit enemy in revealNextRound)
+        {
+            if (enemy.IsDead())
+                continue;
+
+            Card card = ChooseCardFor(enemy, null);
+            Unit target = ChooseTargetFor(enemy, card);
+            earlyEnemyChoices[enemy] = new BattleAction { actor = enemy, target = target, card = card };
+
+            ShowRevealedCard(enemy, card);
+
+            string cardText = card.IsAttack ? card.number + "번 공격" : card.number + "번 " + card.EffectName;
+            AddLog("(" + enemy.unitName + "의 카드가 드러났습니다: " + cardText + ")");
+        }
+
+        // Only for one round: hit them again to keep seeing their cards.
+        revealNextRound.Clear();
+    }
+
+    // Puts a small picture of "card" above the enemy's panel (see MiniCard).
+    void ShowRevealedCard(Unit enemy, Card card)
+    {
+        BattleHUD hud = GetHUDFor(enemy);
+        if (hud == null)
+            return;
+
+        // The hand's look (attack color and caption), if there is a hand.
+        Color attackColor = handDisplay != null ? handDisplay.attackCardColor : new Color(1f, 0.96f, 0.82f);
+        string attackCaption = handDisplay != null ? handDisplay.attackCaption : "공격";
+        Font font = (handDisplay != null && handDisplay.cardFont != null) ? handDisplay.cardFont : dialogueText.font;
+
+        GameObject view = MiniCard.Create(hud.transform, card, font, revealedCardSize, attackColor, attackCaption);
+
+        // Pinned to the panel's top-right corner, sitting just above it.
+        RectTransform rt = (RectTransform)view.transform;
+        rt.anchorMin = new Vector2(1f, 1f);
+        rt.anchorMax = new Vector2(1f, 1f);
+        rt.pivot = new Vector2(1f, 0f);
+        rt.anchoredPosition = revealedCardOffset;
+
+        revealedCardViews.Add(view);
+    }
+
+    // Removes every revealed card picture and forgets this round's early choices.
+    void ClearRevealedCards()
+    {
+        foreach (GameObject view in revealedCardViews)
+        {
+            if (view != null)
+                Destroy(view);
+        }
+        revealedCardViews.Clear();
+        earlyEnemyChoices.Clear();
+    }
+
     // For the Taunt effect: for the rest of this round, every card from the
     // other team aimed at "unit"'s team goes to "unit" instead.
     public void SetTaunt(Unit unit)
@@ -963,6 +1069,15 @@ public class BattleSystem : MonoBehaviour
         {
             if (enemy.IsDead())
                 continue;
+
+            // A revealed enemy already chose at the start of the round.
+            // (TryGetValue = "is it in the dictionary? if so, give it to me".)
+            BattleAction early;
+            if (earlyEnemyChoices.TryGetValue(enemy, out early))
+            {
+                actions.Add(early);
+                continue;
+            }
 
             Card card = ChooseCardFor(enemy, partyCards);
             Unit target = ChooseTargetFor(enemy, card);
@@ -1149,10 +1264,10 @@ public class BattleSystem : MonoBehaviour
     IEnumerator ApplyAttack(Unit attacker, Unit defender, int strength)
     {
         // The strength, changed by the attacker's Damage Up / Down (if any).
-        int damage = ModifiedDamage(attacker, strength);
+        int damage = ModifiedDamage(attacker, defender, strength);
 
         // A short note for the log when the damage was changed, like " [강화]".
-        string effectNote = DamageEffectNote(attacker);
+        string effectNote = DamageEffectNote(attacker, defender);
 
         // The defender's shield soaks up damage first. Work out how much it will
         // block and how much gets through.
@@ -1184,6 +1299,10 @@ public class BattleSystem : MonoBehaviour
             () => battleAnimator.PlayAttack(attacker, defender, GetHUDFor(attacker), GetHUDFor(defender),
                 apply, fullyBlocked),
             apply);
+
+        // The attacker's ability may react to the hit (e.g. 트릭스터's 간파).
+        if (attacker.ability != null)
+            attacker.ability.OnAttackHit(attacker, defender, this);
 
         // If that hit knocked the defender out, it falls: it tips over, sinks and
         // fades away, and its info panel goes grey.
@@ -1261,11 +1380,14 @@ public class BattleSystem : MonoBehaviour
         yield return ReadingPause();
     }
 
-    // The damage an attack really deals: the card number times the attacker's
-    // Damage Up and/or Damage Down. Halves round UP (1.5 becomes 2, 4.5 becomes 5).
-    // ("+ 0.5f" then rounding down is a simple way to round half up. Unity's
-    // Mathf.RoundToInt rounds 2.5 to 2, which would feel random to the player.)
-    int ModifiedDamage(Unit attacker, int baseDamage)
+    // The damage an attack really deals: the card's strength times the
+    // attacker's Damage Up and/or Damage Down, the attacker's ability (damage
+    // dealt) and the defender's ability (damage taken). Everything is
+    // multiplied first and rounded once at the end. Halves round UP (1.5
+    // becomes 2, 4.5 becomes 5). ("+ 0.5f" then rounding down is a simple way
+    // to round half up. Unity's Mathf.RoundToInt rounds 2.5 to 2, which would
+    // feel random to the player.)
+    int ModifiedDamage(Unit attacker, Unit defender, int baseDamage)
     {
         float damage = baseDamage;
 
@@ -1275,19 +1397,40 @@ public class BattleSystem : MonoBehaviour
         if (attacker.DamageDownRounds > 0)
             damage *= damageDownMultiplier;
 
+        if (attacker.ability != null)
+            damage *= attacker.ability.DamageDealtMultiplier(attacker, RoundNumber);
+
+        if (defender.ability != null)
+            damage *= defender.ability.DamageTakenMultiplier(defender, RoundNumber);
+
         return Mathf.FloorToInt(damage + 0.5f);
     }
 
-    // A note for the battle log saying which effects changed an attack.
-    string DamageEffectNote(Unit attacker)
+    // A note for the battle log saying what changed an attack, like
+    // " [강화, 애니무스]". The attacker's effects and ability come first, then
+    // the defender's ability. Abilities are only named when they changed it.
+    string DamageEffectNote(Unit attacker, Unit defender)
     {
-        bool up = attacker.DamageUpRounds > 0;
-        bool down = attacker.DamageDownRounds > 0;
+        List<string> notes = new List<string>();
 
-        if (up && down) return " [강화, 약화]";
-        if (up) return " [강화]";
-        if (down) return " [약화]";
-        return "";
+        if (attacker.DamageUpRounds > 0) notes.Add("강화");
+        if (attacker.DamageDownRounds > 0) notes.Add("약화");
+
+        if (attacker.ability != null && attacker.ability.DamageDealtMultiplier(attacker, RoundNumber) != 1f)
+            notes.Add(AbilityLabel(attacker));
+
+        if (defender.ability != null && defender.ability.DamageTakenMultiplier(defender, RoundNumber) != 1f)
+            notes.Add(AbilityLabel(defender));
+
+        return notes.Count > 0 ? " [" + string.Join(", ", notes) + "]" : "";
+    }
+
+    // What to call a unit's ability in the log: its shown name (like the
+    // current form), or else the ability's own name.
+    string AbilityLabel(Unit unit)
+    {
+        string shown = unit.ability.ShownName(unit, RoundNumber);
+        return string.IsNullOrEmpty(shown) ? unit.ability.abilityName : shown;
     }
 
     // Counts one round off every unit's Damage Up / Down and updates the HUDs.
@@ -1301,12 +1444,17 @@ public class BattleSystem : MonoBehaviour
         }
     }
 
-    // Shows a unit's current Damage Up / Down rounds on its panel.
+    // Shows a unit's current Damage Up / Down rounds and the name its ability
+    // gives it (like its form) on its panel.
     void RefreshDamageEffectHUD(Unit unit)
     {
         BattleHUD hud = GetHUDFor(unit);
-        if (hud != null)
-            hud.SetDamageEffects(unit.DamageUpRounds, unit.DamageDownRounds);
+        if (hud == null)
+            return;
+
+        string shownName = unit.ability != null ? unit.ability.ShownName(unit, RoundNumber) : "";
+        hud.SetShownName(shownName);
+        hud.SetDamageEffects(unit.DamageUpRounds, unit.DamageDownRounds);
     }
 
     // Removes every shield on both sides and refreshes the HUDs. Shields only
@@ -1373,6 +1521,9 @@ public class BattleSystem : MonoBehaviour
         // DEV ONLY: the instant-win button is no use once the battle is over.
         if (devWinButton != null)
             devWinButton.gameObject.SetActive(false);
+
+        // Revealed enemy cards don't matter any more either.
+        ClearRevealedCards();
 
         if (playerWon)
         {

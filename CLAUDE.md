@@ -100,6 +100,22 @@ The developer is learning Unity and C# while building it, so this file also reco
   페르소나 HP22 defender 1 3 4 5 + 2방어 + 6도발; 그림자 HP16 hitter 4 5 6 6 7 + 3약화; 애니마 HP16 buffer
   1 2 4 5 + 3강화 + 6치료; 트릭스터 HP16 tricks 1 2 3 5 + 4약화 + 6서치; 노인 HP14 slow/strong 2 7 8 9 +
   5강화 + 1리필; 어머니 HP18 healer 1 2 3 + 4치료 + 5방어 + 6전체회복.
+- Special abilities (in progress, one character at a time): `CharacterAbility` (abstract ScriptableObject in
+  `scripts/Abilities/`, menu Create > Battle > Ability > ...) set in `Unit.ability` on the prefab; always on,
+  every battle, enemies may have one. Moments: `OnRoundStart`, `DamageDealtMultiplier`, `DamageTakenMultiplier`,
+  `ShownName` (shown INSTEAD of the unit's name on the HUD, "" = normal name; also used in log notes). Abilities must keep NO per-battle state in their fields (one
+  asset may sit on many units); use `BattleSystem.RoundNumber` (1 = first round). Ability multipliers join
+  강화/약화 in `ModifiedDamage`, rounded once. Active abilities (a button) are planned: the user wants both
+  kinds. Assets live in `Assets/asset sample/Abilities/`. Done: 애니마 `FormChangeAbility` (forms alternate
+  each round, first form in round 1): 애니마 form deals/takes x0.5 (tank), 애니무스 form deals/takes x1.5. Her HUD
+  name becomes the form name in the form's color (blue 애니마 / red 애니무스). Form pictures: a prefab CHILD
+  named exactly like a form is switched on in that form and off in the others (애니마 prefab has children
+  "애니마" and "애니무스"; 애니무스 starts inactive so round 1 / the party select show 애니마).
+  Done: 트릭스터 `RevealCardAbility` "간파": an enemy hit by her attack card (moment `OnAttackHit`, called in
+  `ApplyAttack`; whiffed cards never hit) is marked via `BattleSystem.RevealNextRound`. At the start of the
+  NEXT round only, `RevealMarkedEnemies` makes it pick card AND target early (it can't see party cards), stores
+  it in `earlyEnemyChoices` (used by `ResolveRound`), logs it and shows a `MiniCard` (static, `Card/`) above the
+  enemy's HUD (`revealedCardSize`/`revealedCardOffset`). Cleared next round start and in `EndBattle`.
 - `EnemyBehavior` (ScriptableObject) - enemy personalities: card strategy (Random, Highest, LowWhenHurt,
   MatchPartyCard) and target strategy (Random, LowestHP), plus a `canSeePartyCards` switch.
 - `BattleHUD` - per-unit panel (name, level, HP, shield text, highlight colors, target picking).

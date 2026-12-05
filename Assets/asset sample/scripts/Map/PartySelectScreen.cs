@@ -188,7 +188,12 @@ public class PartySelectScreen : MonoBehaviour
 		CreateCardText(cardRect, "Deck", DeckText(unit), fontSize - 10, left, 75f, 50f);
 
 		// The description fills the rest, wrapping onto new lines.
-		Text descriptionText = CreateCardText(cardRect, "Description", unit.description, fontSize - 8,
+		// A special ability, if the character has one, is added below it in bold.
+		string description = unit.description;
+		if (unit.ability != null)
+			description += "\n<b>" + unit.ability.abilityName + "</b>: " + unit.ability.description;
+
+		Text descriptionText = CreateCardText(cardRect, "Description", description, fontSize - 8,
 			left, 130f, cardSize.y - 145f);
 		descriptionText.horizontalOverflow = HorizontalWrapMode.Wrap;
 		descriptionText.alignment = TextAnchor.UpperLeft;
