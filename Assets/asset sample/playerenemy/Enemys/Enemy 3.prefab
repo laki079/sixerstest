@@ -47,8 +47,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   unitName: "\uC8013"
   unitLevel: 2
-  maxHP: 12
-  currentHP: 12
+  maxHP: 18
+  currentHP: 18
+  description: 
+  ability: {fileID: 0}
   deckPreset: {fileID: 0}
   startingDeck: 010000000200000003000000040000000500000006000000i
   enemyBehavior: {fileID: 0}

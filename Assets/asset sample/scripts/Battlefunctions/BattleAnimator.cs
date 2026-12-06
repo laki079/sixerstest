@@ -22,6 +22,7 @@ using UnityEngine.UI;
 //           flashes green. (No lunge, since nobody is being hit.)
 //   Death   A unit that is knocked out tips over, sinks a little and fades
 //           away, and its info panel goes grey.
+//   Revive  The death backwards: it rises, fades back in and flashes gold.
 //
 // HOW TO USE IT
 // Add this script to any object (the Battle System object is a good spot), then
@@ -67,6 +68,23 @@ public class BattleAnimator : MonoBehaviour
     public float tipAngle = 90f;     // how far it tips over, in degrees (0 = doesn't tip)
                                      // How far it sinks, as a fraction of the unit's own width.
     public float sinkFraction = 0.25f;
+
+    [Header("Revive")]
+    public float reviveTime = 0.8f;  // seconds the whole stand-up takes
+    public Color reviveFlashColor = new Color(1f, 0.95f, 0.5f); // golden
+
+    // What each fallen unit looked like BEFORE it fell, so PlayRevive can put
+    // it back exactly. Filled in by PlayDeath.
+    private class FallenLook
+    {
+        public Vector3 position;
+        public Quaternion rotation;
+        public SpriteRenderer[] sprites;
+        public Color[] spriteColors;
+        public Graphic[] graphics;
+        public Color[] graphicColors;
+    }
+    private Dictionary<Unit, FallenLook> fallenLooks = new Dictionary<Unit, FallenLook>();
 
     // ---------- THE ATTACK ----------
 
@@ -248,6 +266,17 @@ public class BattleAnimator : MonoBehaviour
         Color[] spriteColors = sprites.Select(s => s.color).ToArray();
         Color[] graphicColors = graphics.Select(g => g.color).ToArray();
 
+        // Remember how it looked, in case it is revived later.
+        fallenLooks[unit] = new FallenLook
+        {
+            position = startPosition,
+            rotation = startRotation,
+            sprites = sprites,
+            spriteColors = spriteColors,
+            graphics = graphics,
+            graphicColors = graphicColors
+        };
+
         float elapsed = 0f;
 
         while (elapsed < deathTime)
@@ -271,6 +300,49 @@ public class BattleAnimator : MonoBehaviour
 
         // Finish completely invisible, whatever the last frame did.
         SetAlpha(sprites, spriteColors, graphics, graphicColors, 0f);
+    }
+
+    // ---------- THE REVIVE ----------
+
+    // The death played backwards: the unit rises, stands up straight and fades
+    // back in, then flashes gold, and its info panel stops being grey.
+    //   unit = the unit coming back
+    //   hud  = its info panel (may be null)
+    public IEnumerator PlayRevive(Unit unit, BattleHUD hud)
+    {
+        if (hud != null)
+            hud.SetDefeated(false);
+
+        FallenLook look;
+        if (!fallenLooks.TryGetValue(unit, out look))
+            yield break; // it never played a death here, so nothing to undo
+        fallenLooks.Remove(unit);
+
+        Transform body = unit.transform;
+        Vector3 fallenPosition = body.position;
+        Quaternion fallenRotation = body.rotation;
+
+        float elapsed = 0f;
+
+        while (elapsed < reviveTime)
+        {
+            elapsed += Time.deltaTime;
+            float progress = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / reviveTime));
+
+            // Lerp = "blend between two values": 0 = the first, 1 = the second.
+            body.position = Vector3.Lerp(fallenPosition, look.position, progress);
+            body.rotation = Quaternion.Lerp(fallenRotation, look.rotation, progress);
+            SetAlpha(look.sprites, look.spriteColors, look.graphics, look.graphicColors, progress);
+
+            yield return null;
+        }
+
+        // Finish exactly as it was before the fall.
+        body.position = look.position;
+        body.rotation = look.rotation;
+        SetAlpha(look.sprites, look.spriteColors, look.graphics, look.graphicColors, 1f);
+
+        yield return Flash(unit, reviveFlashColor, flashTime);
     }
 
     // ---------- BUILDING BLOCKS ----------

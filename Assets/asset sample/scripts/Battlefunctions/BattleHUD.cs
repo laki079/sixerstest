@@ -45,6 +45,14 @@ public class BattleHUD : MonoBehaviour
     public string damageUpTagColor = "#FF9933";
     public string damageDownTagColor = "#B27FFF";
 
+    // The "표식" tag shown while this unit is marked (see MarkEffect).
+    public string markTagText = "표식";
+    public string markTagColor = "#FF4433";
+
+    // The "도발" tag shown during the round this unit is taunting.
+    public string tauntTagText = "도발";
+    public string tauntTagColor = "#3399FF";
+
     // How big the artifact icons after the name are (party members only).
     public float artifactIconSize = 28f;
 
@@ -79,6 +87,8 @@ public class BattleHUD : MonoBehaviour
     private string abilityName = "";
     private int shownUpRounds;
     private int shownDownRounds;
+    private bool marked;
+    private bool taunting;
 
     // The artifact icons shown after the name, so they can be moved when the
     // name text changes (for example when a "강화2" tag is added).
@@ -219,10 +229,30 @@ public class BattleHUD : MonoBehaviour
         if (downRounds > 0)
             text += " <color=" + damageDownTagColor + ">약화" + downRounds + "</color>";
 
+        if (marked)
+            text += " <color=" + markTagColor + ">" + markTagText + "</color>";
+
+        if (taunting)
+            text += " <color=" + tauntTagColor + ">" + tauntTagText + "</color>";
+
         nameText.text = text;
 
         // The name got longer or shorter, so move the artifact icons to match.
         PlaceArtifactIcons();
+    }
+
+    // Shows the "표식" tag after the name while this unit is marked.
+    public void SetMarked(bool isMarked)
+    {
+        marked = isMarked;
+        SetDamageEffects(shownUpRounds, shownDownRounds); // redraw the name line
+    }
+
+    // Shows the "도발" tag after the name during the round this unit taunts.
+    public void SetTaunting(bool isTaunting)
+    {
+        taunting = isTaunting;
+        SetDamageEffects(shownUpRounds, shownDownRounds); // redraw the name line
     }
 
     // Shows a name given by the unit's ability INSTEAD of its own name (see

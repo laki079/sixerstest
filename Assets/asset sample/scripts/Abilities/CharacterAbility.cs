@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 // =====================================================================
@@ -12,9 +13,12 @@ using UnityEngine;
 // its own small script that fills in only the moments it needs:
 //   OnRoundStart           runs when each round's card picking begins
 //   OnAttackHit            runs after one of the owner's attacks hits a unit
+//   BonusDamage            flat extra damage for any attack (anyone's)
+//   IgnoresClash           can the owner's card ignore a same-number clash?
 //   DamageDealtMultiplier  multiplies the damage the owner's attacks deal
 //   DamageTakenMultiplier  multiplies the damage the owner takes from attacks
 //   ShownName              a name shown instead of the owner's name on the HUD
+//   OnUnitKnockedOut       runs when any unit is knocked out (even if the owner is down)
 //
 // So far every ability is PASSIVE (always on). Active abilities (a button the
 // player presses) are planned; they will get their own moment here.
@@ -52,6 +56,24 @@ public abstract class CharacterAbility : ScriptableObject
 	{
 	}
 
+	// Extra damage (a flat number, added after 강화/약화 and the multipliers
+	// below) when "attacker" hits "defender". Asked of EVERY unit's ability for
+	// every attack, so it can also help the owner's teammates (사냥꾼).
+	public virtual int BonusDamage(Unit owner, Unit attacker, Unit defender, BattleSystem battle)
+	{
+		return 0;
+	}
+
+	// Asked when the owner's card has the same number as another card (a
+	// clash). Return true and the owner's card is NOT cancelled by it (the
+	// other card still is). Checked just before that number's cards play, so
+	// HP lost earlier in the same round counts.
+	//   other = the unit that played the other card
+	public virtual bool IgnoresClash(Unit owner, Unit other, BattleSystem battle)
+	{
+		return false;
+	}
+
 	// The owner's attacks deal this many times their damage (1 = unchanged).
 	public virtual float DamageDealtMultiplier(Unit owner, int round)
 	{
@@ -70,5 +92,16 @@ public abstract class CharacterAbility : ScriptableObject
 	public virtual string ShownName(Unit owner, int round)
 	{
 		return "";
+	}
+
+	// Runs right after ANY unit is knocked out (after its fall is shown), and
+	// unlike the other moments ALSO while the owner is down. It is a coroutine
+	// (IEnumerator, see Artifact.cs) so it can play animations. It may bring
+	// "fallen" back (see ResurrectAbility); the battle only checks for a win or
+	// a loss after this has run.
+	//   fallen = the unit that was just knocked out (it may be the owner)
+	public virtual IEnumerator OnUnitKnockedOut(Unit owner, Unit fallen, BattleSystem battle)
+	{
+		yield break; // "do nothing" for a coroutine
 	}
 }

@@ -51,6 +51,7 @@ MonoBehaviour:
   currentHP: 14
   description: "\uB178\uC778 yes \uC544\uC6C3"
   deckPreset: {fileID: 11400000, guid: 0f6cb32c4ba881685d4c0ff2f65c1772, type: 2}
+  ability: {fileID: 11400000, guid: d1fdd52a52cc7b96a43cfcfc99e4d18a, type: 2}
   startingDeck: 010000000200000003000000040000000500000013000000i
   enemyBehavior: {fileID: 0}
 --- !u!1 &7975764841930537635

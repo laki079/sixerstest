@@ -121,10 +121,17 @@ public class BattleSystem : MonoBehaviour
     // A "[개발] 즉시 승리" button in the top-right corner that wins the battle
     // at once, to test the map and rewards quickly. Untick to hide it.
     // TO REMOVE FOR GOOD: delete this field, the DEV ONLY section near the
-    // end of this file, and the CreateDevWinButton() line in Start().
+    // end of this file, the CreateDevWinButton() line in Start(), and the
+    // "partySkips" lines at the top of ResolveRound.
+    // A "[개발] 턴 넘기기" button under it: the party plays NOTHING this round
+    // (cards chosen so far are given back) and only the enemies act, so the
+    // party's abilities can be tested before the enemies are all down.
     [Header("Developer only")]
     public bool showDevWinButton = true;
+    public bool showDevSkipButton = true;
     private Button devWinButton;
+    private Button devSkipButton;
+    private bool devSkipRound; // true = the round about to resolve has no party cards
 
     // ---------- LISTS BUILT DURING SETUP (private) ----------
     // Only the units and HUDs actually in use, in matching order.
@@ -156,11 +163,22 @@ public class BattleSystem : MonoBehaviour
     // Undo and normal card picking wait until it is done.
     private bool playingFreeCardNow;
 
-    // Who taunted this round on each side (see the Taunt effect), or null.
+    // Who is taunting THIS round on each side (see the Taunt effect), or null.
     // Cards from the other team aimed at that side go to them instead.
     // Cleared at the end of every round.
     private Unit partyTaunter;
     private Unit enemyTaunter;
+
+    // A taunt played this round waits here and starts NEXT round (see
+    // StartPendingTaunts), with the shield it will give then.
+    private Unit pendingPartyTaunter;
+    private Unit pendingEnemyTaunter;
+    private int pendingPartyTauntShield;
+    private int pendingEnemyTauntShield;
+
+    // MARKS (표식, see MarkEffect): who marked which unit THIS round.
+    // marker -> the unit it marked. Cleared at the end of every round.
+    private Dictionary<Unit, Unit> marks = new Dictionary<Unit, Unit>();
 
     // While PickCard is waiting, a click on a card in the hand is sent here
     // instead of starting a normal pick. null the rest of the time.
@@ -247,6 +265,10 @@ public class BattleSystem : MonoBehaviour
             hud.SetHP(unit.currentHP);
             hud.SetShield(unit.Shield);
         }
+
+        // An ability's shown name can depend on HP (e.g. 광전사), so redraw it.
+        if (unit.ability != null)
+            RefreshDamageEffectHUD(unit);
     }
 
     // Shows each party member's artifact icons right after their name on their
@@ -270,8 +292,29 @@ public class BattleSystem : MonoBehaviour
         return RunMemory.ArtifactsOf(index);
     }
 
-    // True if one of the unit's artifacts lets its card ignore a clash with
-    // "other"'s card.
+    // WHIFF RULE for ONE card number: if 2 or more cards this round have that
+    // number, it's a clash and they are all cancelled ("whiffed"), whatever team
+    // they're on, even if their player was knocked out before playing. The one
+    // exception: an artifact or ability can let a card ignore some of the other
+    // cards (see IgnoresClash). A card is cancelled if ANY other card with its
+    // number is not ignored. Called in ResolveRound just before that number's
+    // cards play, so it sees the battle as it is at that moment.
+    void MarkClashes(List<BattleAction> actions, int number)
+    {
+        List<BattleAction> group = actions.Where(a => a.card.number == number).ToList();
+        if (group.Count < 2)
+            return;
+
+        foreach (BattleAction action in group)
+        {
+            // ".Any(...)" is LINQ: true if at least one item matches.
+            action.whiffed = group.Any(other =>
+                other != action && !IgnoresClash(action.actor, other.actor));
+        }
+    }
+
+    // True if one of the unit's artifacts (or its ability) lets its card
+    // ignore a clash with "other"'s card.
     bool IgnoresClash(Unit unit, Unit other)
     {
         // They are enemies if exactly one of them is in the party.
@@ -282,6 +325,11 @@ public class BattleSystem : MonoBehaviour
             if (artifact.IgnoresClash(unit, other, otherIsEnemy))
                 return true;
         }
+
+        // The unit's own ability can do it too (e.g. 그림자's 광전사 at low HP).
+        if (unit.ability != null && unit.ability.IgnoresClash(unit, other, this))
+            return true;
+
         return false;
     }
 
@@ -557,6 +605,9 @@ public class BattleSystem : MonoBehaviour
 
             RefreshDamageEffectHUD(unit); // also redraws the name an ability gives
         }
+
+        // Taunts played last round start now, BEFORE any enemy picks a target.
+        StartPendingTaunts();
 
         // Enemies marked last round (e.g. by 간파) choose now and show their card.
         RevealMarkedEnemies();
@@ -889,12 +940,61 @@ public class BattleSystem : MonoBehaviour
         return playerParty.Contains(unit) ? AliveEnemies() : AlivePartyMembers();
     }
 
+    // For the Mark effect (표식): "marker" marks "target" for the rest of this
+    // round. A unit has only one mark: marking again moves it. On its own a
+    // mark does nothing; abilities like 사냥꾼 read it (see BonusDamage).
+    public void SetMark(Unit marker, Unit target)
+    {
+        Unit old;
+        marks.TryGetValue(marker, out old);
+        marks[marker] = target;
+
+        // Redraw both panels: the old one loses its tag, the new one gets it.
+        if (old != null)
+            RefreshDamageEffectHUD(old);
+        RefreshDamageEffectHUD(target);
+    }
+
+    // The unit "marker" marked this round, or null.
+    public Unit MarkedBy(Unit marker)
+    {
+        Unit target;
+        return marks.TryGetValue(marker, out target) ? target : null;
+    }
+
+    // True if anyone marked "unit" this round.
+    public bool IsMarked(Unit unit)
+    {
+        return marks.ContainsValue(unit);
+    }
+
+    // Extra flat damage when "attacker" hits "defender": every unit's ability
+    // is asked (so an ability can help teammates, like 사냥꾼).
+    int AbilityBonusDamage(Unit attacker, Unit defender)
+    {
+        int total = 0;
+        foreach (Unit unit in AllUnits())
+        {
+            if (unit.ability != null)
+                total += unit.ability.BonusDamage(unit, attacker, defender, this);
+        }
+        return total;
+    }
+
     // For abilities like 간파: "enemy" picks its card early NEXT round and
     // shows it to the player. Lasts that one round only.
     public void RevealNextRound(Unit enemy)
     {
         if (enemy != null && !IsPartyMember(enemy) && !revealNextRound.Contains(enemy))
             revealNextRound.Add(enemy);
+    }
+
+    // True if "enemy" is already going to show its card at the next reveal.
+    // An ability's OnRoundStart can still add one for THIS round (예지): the
+    // reveal runs right after OnRoundStart in BeginSelectionPhase.
+    public bool IsRevealPending(Unit enemy)
+    {
+        return revealNextRound.Contains(enemy);
     }
 
     // Runs at the start of each round: every enemy marked last round picks its
@@ -960,14 +1060,63 @@ public class BattleSystem : MonoBehaviour
         earlyEnemyChoices.Clear();
     }
 
-    // For the Taunt effect: for the rest of this round, every card from the
-    // other team aimed at "unit"'s team goes to "unit" instead.
-    public void SetTaunt(Unit unit)
+    // For the Taunt effect: schedules a taunt for the NEXT round. Then, for that
+    // whole round, every card from the other team aimed at "unit"'s team goes
+    // to "unit" instead, and "unit" gets a shield of "shield" when it starts.
+    // (A second taunt on the same side this round replaces the first.)
+    public void SetTaunt(Unit unit, int shield)
     {
         if (IsPartyMember(unit))
-            partyTaunter = unit;
+        {
+            pendingPartyTaunter = unit;
+            pendingPartyTauntShield = shield;
+        }
         else
-            enemyTaunter = unit;
+        {
+            pendingEnemyTaunter = unit;
+            pendingEnemyTauntShield = shield;
+        }
+    }
+
+    // Called at the start of every round: the taunts scheduled last round
+    // become active for this round (unless the taunter has fallen since).
+    void StartPendingTaunts()
+    {
+        partyTaunter = StartTaunt(pendingPartyTaunter, pendingPartyTauntShield);
+        enemyTaunter = StartTaunt(pendingEnemyTaunter, pendingEnemyTauntShield);
+
+        pendingPartyTaunter = null;
+        pendingEnemyTaunter = null;
+        pendingPartyTauntShield = 0;
+        pendingEnemyTauntShield = 0;
+    }
+
+    // Starts one taunt: gives the shield, logs it and returns the taunter
+    // (or null when there is none or they are down).
+    Unit StartTaunt(Unit taunter, int shield)
+    {
+        if (taunter == null || taunter.IsDead())
+            return null;
+
+        AddLog("(" + taunter.unitName + "이(가) 이번 라운드 적의 공격을 끌어모읍니다)");
+
+        if (shield > 0)
+        {
+            taunter.AddShield(shield);
+            BattleHUD hud = GetHUDFor(taunter);
+            if (hud != null)
+                hud.SetShield(taunter.Shield);
+            AddLog("(" + taunter.unitName + "이(가) " + shield + "의 방어막을 얻었습니다)");
+        }
+
+        RefreshDamageEffectHUD(taunter); // shows the "도발" tag
+        return taunter;
+    }
+
+    // True if "unit" is taunting this round (for the HUD tag).
+    public bool IsTaunting(Unit unit)
+    {
+        return unit != null && (unit == partyTaunter || unit == enemyTaunter);
     }
 
     // The living taunter on the team that "actor"'s attacks are aimed at, or null.
@@ -1002,8 +1151,8 @@ public class BattleSystem : MonoBehaviour
     // enemy (its own side), a Self effect to itself. If the enemy has an Enemy
     // Behavior assigned, that behavior picks among them (for example the Bully
     // picks the one with the lowest HP). With no behavior, it picks randomly.
-    // TAUNT: if a party member already taunted (a free Taunt), cards aimed at
-    // the party go to them.
+    // TAUNT: if a party member is taunting this round (they played 도발 last
+    // round), cards aimed at the party go to them.
     Unit ChooseTargetFor(Unit enemy, Card card)
     {
         if (card.IsSelf)
@@ -1052,10 +1201,14 @@ public class BattleSystem : MonoBehaviour
         // This list will hold every attack planned for this round.
         List<BattleAction> actions = new List<BattleAction>();
 
+        // DEV ONLY: the party skipped this round (see DevSkipRound).
+        bool partySkips = devSkipRound;
+        devSkipRound = false;
+
         // A) Each living party member plays the card they picked on the target they clicked.
         foreach (Unit member in playerParty)
         {
-            if (member.IsDead())
+            if (member.IsDead() || partySkips)
                 continue;
 
             actions.Add(new BattleAction
@@ -1069,7 +1222,7 @@ public class BattleSystem : MonoBehaviour
         // The NUMBERS of the cards the party chose this round. Enemies are only
         // allowed to look at this if their behavior has "Can See Party Cards" on.
         List<int> partyCards = playerParty
-            .Where(u => !u.IsDead() && u.ChosenCard != null)
+            .Where(u => !u.IsDead() && u.ChosenCard != null && !partySkips)
             .Select(u => u.ChosenCard.number)
             .ToList();
 
@@ -1101,36 +1254,30 @@ public class BattleSystem : MonoBehaviour
             });
         }
 
-        // C) WHIFF RULE: group the attacks by card number. Any group with 2
-        // or more attacks means a clash, so the attacks in that group are
-        // cancelled, no matter which team they're on. The one exception: an
-        // artifact can let its holder's card ignore some of the other cards
-        // (see Artifact.IgnoresClash). A card is cancelled if ANY other card in
-        // its group is not ignored.
-        var groupedByValue = actions.GroupBy(a => a.card.number);
-        foreach (var group in groupedByValue)
-        {
-            if (group.Count() >= 2)
-            {
-                foreach (var action in group)
-                {
-                    // ".Any(...)" is LINQ: true if at least one item matches.
-                    action.whiffed = group.Any(other =>
-                        other != action && !IgnoresClash(action.actor, other.actor));
-                }
-            }
-        }
-
-        // D) SORT by card number, lowest first. Lower number = faster.
+        // C) SORT by card number, lowest first. Lower number = faster.
+        // (The WHIFF RULE is checked later, in D, just before each number's
+        // cards play. See MarkClashes.)
         List<BattleAction> orderedActions = actions.OrderBy(a => a.card.number).ToList();
+
+        // The card number whose clashes were checked last (see D).
+        int clashCheckedNumber = int.MinValue;
 
         // Remembers which clashes we've already announced, so each clash is
         // written to the log only once (not once per attacker).
         HashSet<BattleAction> loggedWhiffGroups = new HashSet<BattleAction>();
 
-        // E) PLAY OUT the attacks one at a time, fastest first.
+        // D) PLAY OUT the attacks one at a time, fastest first.
         foreach (BattleAction action in orderedActions)
         {
+            // The first card of a new number: decide its clashes NOW, not at
+            // the start of the round, so things that changed earlier this
+            // round count (e.g. 그림자 dropping to 불굴 HP before his card).
+            if (action.card.number != clashCheckedNumber)
+            {
+                clashCheckedNumber = action.card.number;
+                MarkClashes(orderedActions, clashCheckedNumber);
+            }
+
             // The attacker was knocked out earlier this round, so it never
             // gets to attack. (This is the "faster attack kills the slower
             // one" rule.)
@@ -1162,7 +1309,7 @@ public class BattleSystem : MonoBehaviour
                     if (savedByArtifact.Any())
                     {
                         string savedNames = string.Join(", ", savedByArtifact.Select(a => a.actor.unitName));
-                        AddLog("(" + savedNames + "의 카드는 유물 덕분에 취소되지 않았습니다)");
+                        AddLog("(" + savedNames + "의 카드는 충돌을 무시하고 그대로 냅니다)");
                     }
 
                     // Mark all of them as already announced.
@@ -1186,7 +1333,8 @@ public class BattleSystem : MonoBehaviour
             }
 
             // TAUNT: a card aimed at the other team goes to that team's taunter,
-            // if someone there has taunted earlier this round.
+            // if someone there is taunting this round (from a 도발 played last
+            // round, so it catches every card of this round, fast or slow).
             if (!action.card.TargetsAllies)
             {
                 Unit taunter = TaunterAgainst(action.actor);
@@ -1234,9 +1382,13 @@ public class BattleSystem : MonoBehaviour
         // so remove them all before the next round starts.
         ClearAllShields();
 
-        // A taunt only lasts one round too.
+        // A taunt only lasts one round too. (Taunts played THIS round are
+        // waiting in pending...Taunter and start in BeginSelectionPhase.)
         partyTaunter = null;
         enemyTaunter = null;
+
+        // So does a mark (표식). The HUDs are redrawn just below.
+        marks.Clear();
 
         // Damage Up / Down count down by one round.
         TickDamageEffects();
@@ -1358,6 +1510,54 @@ public class BattleSystem : MonoBehaviour
             yield return battleAnimator.PlayDeath(unit, defeatedHUD);
         else if (defeatedHUD != null)
             defeatedHUD.SetDefeated(true); // no animator: at least grey the panel
+
+        // Abilities may react, even those of fallen units (e.g. 위대한 어머니
+        // brings the unit back). ".ToList()" makes a copy of the list first.
+        foreach (Unit owner in AllUnits().ToList())
+        {
+            if (owner.ability != null)
+                yield return owner.ability.OnUnitKnockedOut(owner, unit, this);
+
+            if (!unit.IsDead())
+                break; // already brought back: nobody else needs to react
+        }
+    }
+
+    // ONCE-PER-BATTLE abilities: the units whose ability has been used up in
+    // this battle. Kept here, not in the ability asset (one asset can sit on
+    // many units). A new battle loads the scene again, so it starts empty.
+    private HashSet<Unit> usedAbilities = new HashSet<Unit>();
+
+    public bool HasUsedAbility(Unit owner)
+    {
+        return usedAbilities.Contains(owner);
+    }
+
+    public void MarkAbilityUsed(Unit owner)
+    {
+        usedAbilities.Add(owner);
+    }
+
+    // Brings a knocked-out unit back with "hp" HP (never above max HP).
+    //   reviver = who did it, reason = what did it (for the log)
+    public IEnumerator ReviveUnit(Unit reviver, Unit target, int hp, string reason)
+    {
+        if (!target.IsDead())
+            yield break;
+
+        string message = reason + ": " + reviver.unitName + "이(가) " + target.unitName + "을(를) 되살렸습니다";
+        Announce(message + "!", "(" + message + ", 체력 " + Mathf.Min(hp, target.maxHP) + ")");
+
+        target.Heal(Mathf.Max(1, hp)); // currentHP is 0, so this sets it to hp
+        RefreshHUD(target);
+
+        BattleHUD hud = GetHUDFor(target);
+        if (battleAnimator != null)
+            yield return battleAnimator.PlayRevive(target, hud);
+        else if (hud != null)
+            hud.SetDefeated(false);
+
+        yield return ReadingPause();
     }
 
     // Damage that is NOT an attack (e.g. 가시 hitting back): no 강화/약화,
@@ -1465,7 +1665,9 @@ public class BattleSystem : MonoBehaviour
         if (defender.ability != null)
             damage *= defender.ability.DamageTakenMultiplier(defender, RoundNumber);
 
-        return Mathf.FloorToInt(damage + 0.5f);
+        // Flat bonuses from abilities (e.g. 사냥꾼: +2 on a marked enemy) are
+        // added AFTER the multipliers and the rounding.
+        return Mathf.FloorToInt(damage + 0.5f) + AbilityBonusDamage(attacker, defender);
     }
 
     // A note for the battle log saying what changed an attack, like
@@ -1483,6 +1685,17 @@ public class BattleSystem : MonoBehaviour
 
         if (defender.ability != null && defender.ability.DamageTakenMultiplier(defender, RoundNumber) != 1f)
             notes.Add(AbilityLabel(defender));
+
+        // Each ability that added flat damage, like "사냥꾼 +2" or "광전사 +4".
+        foreach (Unit unit in AllUnits())
+        {
+            if (unit.ability == null)
+                continue;
+
+            int bonus = unit.ability.BonusDamage(unit, attacker, defender, this);
+            if (bonus > 0)
+                notes.Add(unit.ability.abilityName + " +" + bonus);
+        }
 
         return notes.Count > 0 ? " [" + string.Join(", ", notes) + "]" : "";
     }
@@ -1516,6 +1729,8 @@ public class BattleSystem : MonoBehaviour
 
         string shownName = unit.ability != null ? unit.ability.ShownName(unit, RoundNumber) : "";
         hud.SetShownName(shownName);
+        hud.SetMarked(IsMarked(unit));
+        hud.SetTaunting(IsTaunting(unit));
         hud.SetDamageEffects(unit.DamageUpRounds, unit.DamageDownRounds);
     }
 
@@ -1535,12 +1750,49 @@ public class BattleSystem : MonoBehaviour
     // Builds the "[개발] 즉시 승리" button, if Show Dev Win Button is ticked.
     void CreateDevWinButton()
     {
-        if (!showDevWinButton || dialogueText == null)
+        if (dialogueText == null)
             return;
 
-        devWinButton = UIBuilder.CreateCornerButton(UIBuilder.FindCanvasRoot(this), "DevWinButton",
-            "[개발] 즉시 승리", dialogueText.font, 24, new Vector2(240f, 60f),
-            new Color(1f, 0.45f, 0.45f), Color.black, DevWin);
+        if (showDevWinButton)
+            devWinButton = UIBuilder.CreateCornerButton(UIBuilder.FindCanvasRoot(this), "DevWinButton",
+                "[개발] 즉시 승리", dialogueText.font, 24, new Vector2(240f, 60f),
+                new Color(1f, 0.45f, 0.45f), Color.black, DevWin);
+
+        if (showDevSkipButton)
+        {
+            devSkipButton = UIBuilder.CreateCornerButton(UIBuilder.FindCanvasRoot(this), "DevSkipButton",
+                "[개발] 턴 넘기기", dialogueText.font, 24, new Vector2(240f, 60f),
+                new Color(1f, 0.8f, 0.4f), Color.black, DevSkipRound);
+
+            // Just under the win button (corner buttons sit 30 px from the corner).
+            ((RectTransform)devSkipButton.transform).anchoredPosition = new Vector2(-30f, -100f);
+        }
+    }
+
+    // The party passes this round: everyone's card for this round is given
+    // back (like Undo), then the round plays with only the enemies' cards.
+    // Same rules as DevWin about when it works.
+    void DevSkipRound()
+    {
+        if (state != BattleState.SELECTION || playingFreeCardNow || cardPickCallback != null)
+            return;
+
+        // Give back every card chosen this round, newest first (like Undo).
+        for (int i = chosenThisRound.Count - 1; i >= 0; i--)
+            playerParty[chosenThisRound[i]].UndoChoice();
+        chosenThisRound.Clear();
+
+        // Tidy up the half-finished selection.
+        pendingCard = null;
+        handDisplay.Clear();
+        ClearTargeting();
+        for (int i = 0; i < playerHUDs.Count; i++)
+            playerHUDs[i].SetActiveTurn(false);
+
+        AddLog("(개발용 턴 넘기기: 파티는 이번 라운드에 아무것도 하지 않습니다)");
+        devSkipRound = true;
+        StartCoroutine(ResolveRound());
+        RefreshUndoButton();
     }
 
     // Knocks out every enemy and wins. Only works while the party is choosing
@@ -1583,6 +1835,8 @@ public class BattleSystem : MonoBehaviour
         // DEV ONLY: the instant-win button is no use once the battle is over.
         if (devWinButton != null)
             devWinButton.gameObject.SetActive(false);
+        if (devSkipButton != null)
+            devSkipButton.gameObject.SetActive(false);
 
         // Revealed enemy cards don't matter any more either.
         ClearRevealedCards();
