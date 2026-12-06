@@ -85,6 +85,11 @@ public class BattleSystem : MonoBehaviour
     // Leave empty for no rewards.
     public RewardScreen rewardScreen;
 
+    // Optional: the list of every reward the game can offer (see RewardPool).
+    // If set, rewards are random from it, by rarity. Empty = each fight's own
+    // Rewards / Effect Rewards lists are used (the old way).
+    public RewardPool rewardPool;
+
     // Optional: the party shared with the Map scene (see PartyData). If you
     // assign one, its members are used INSTEAD of the Player Prefabs list above.
     // Using one asset in both scenes keeps the two scenes' parties in step.
@@ -878,6 +883,12 @@ public class BattleSystem : MonoBehaviour
         return playerParty.Contains(unit) ? AlivePartyMembers() : AliveEnemies();
     }
 
+    // For effects: the living members of the OTHER team from "unit".
+    public List<Unit> LivingEnemiesOf(Unit unit)
+    {
+        return playerParty.Contains(unit) ? AliveEnemies() : AlivePartyMembers();
+    }
+
     // For abilities like 간파: "enemy" picks its card early NEXT round and
     // shows it to the player. Lasts that one round only.
     public void RevealNextRound(Unit enemy)
@@ -1184,8 +1195,10 @@ public class BattleSystem : MonoBehaviour
             }
 
             // The target was already defeated earlier this round, so there's
-            // nothing left to hit.
-            if (action.target.IsDead())
+            // nothing left to hit. (Unless the effect doesn't need its target,
+            // like 전체 공격, which hits everyone still standing.)
+            bool needsTarget = action.card.IsAttack || action.card.effect.NeedsLivingTarget;
+            if (needsTarget && action.target.IsDead())
             {
                 string actorName = action.actor.unitName;
 
@@ -1261,17 +1274,24 @@ public class BattleSystem : MonoBehaviour
 
     // Deals one attack: shows the message, plays the animation, subtracts HP at
     // the moment of impact, and updates the HP bar.
-    IEnumerator ApplyAttack(Unit attacker, Unit defender, int strength)
+    // Public so attack EFFECTS (관통, 흡혈 공격, 전체 공격) can use it too.
+    //   ignoreShield = true: the defender's shield is skipped (관통)
+    //   onDealt      = optional: told how much damage got past the shield
+    //                  (흡혈 공격 heals by that much)
+    public IEnumerator ApplyAttack(Unit attacker, Unit defender, int strength,
+        bool ignoreShield = false, System.Action<int> onDealt = null)
     {
         // The strength, changed by the attacker's Damage Up / Down (if any).
         int damage = ModifiedDamage(attacker, defender, strength);
 
         // A short note for the log when the damage was changed, like " [강화]".
         string effectNote = DamageEffectNote(attacker, defender);
+        if (ignoreShield && defender.Shield > 0)
+            effectNote += " [방어막 무시]";
 
         // The defender's shield soaks up damage first. Work out how much it will
         // block and how much gets through.
-        int blocked = Mathf.Min(defender.Shield, damage);
+        int blocked = ignoreShield ? 0 : Mathf.Min(defender.Shield, damage);
         int dealt = damage - blocked;
         bool fullyBlocked = (dealt == 0);
 
@@ -1293,7 +1313,7 @@ public class BattleSystem : MonoBehaviour
 
         // Lunge, hit, react. The damage lands at the moment of impact. A shield
         // soaks up part or all of it (that happens inside Unit.TakeDamage).
-        System.Action apply = () => { defender.TakeDamage(damage); RefreshHUD(defender); };
+        System.Action apply = () => { defender.TakeDamage(damage, ignoreShield); RefreshHUD(defender); };
 
         yield return AnimateOrApply(
             () => battleAnimator.PlayAttack(attacker, defender, GetHUDFor(attacker), GetHUDFor(defender),
@@ -1304,20 +1324,62 @@ public class BattleSystem : MonoBehaviour
         if (attacker.ability != null)
             attacker.ability.OnAttackHit(attacker, defender, this);
 
-        // If that hit knocked the defender out, it falls: it tips over, sinks and
-        // fades away, and its info panel goes grey.
-        if (defender.IsDead())
+        yield return ShowFallIfDown(defender);
+
+        if (onDealt != null)
+            onDealt(dealt);
+
+        // Artifacts that react to the hit: the attacker's (e.g. 흡혈), then the
+        // defender's when the hit came from the other team (e.g. 가시).
+        foreach (Artifact artifact in ArtifactsFor(attacker))
+            yield return artifact.OnDealtDamage(attacker, defender, dealt, this);
+
+        if (IsPartyMember(attacker) != IsPartyMember(defender))
         {
-            Announce(defender.unitName + "이(가) 쓰러졌습니다!", "(" + defender.unitName + "이(가) 쓰러졌습니다)");
-
-            BattleHUD defeatedHUD = GetHUDFor(defender);
-
-            if (battleAnimator != null)
-                yield return battleAnimator.PlayDeath(defender, defeatedHUD);
-            else if (defeatedHUD != null)
-                defeatedHUD.SetDefeated(true); // no animator: at least grey the panel
+            foreach (Artifact artifact in ArtifactsFor(defender))
+                yield return artifact.OnHitByAttack(defender, attacker, dealt, this);
         }
 
+        yield return ReadingPause();
+    }
+
+    // If "unit" was just knocked out, it falls: it tips over, sinks and fades
+    // away, and its info panel goes grey.
+    IEnumerator ShowFallIfDown(Unit unit)
+    {
+        if (!unit.IsDead())
+            yield break;
+
+        Announce(unit.unitName + "이(가) 쓰러졌습니다!", "(" + unit.unitName + "이(가) 쓰러졌습니다)");
+
+        BattleHUD defeatedHUD = GetHUDFor(unit);
+
+        if (battleAnimator != null)
+            yield return battleAnimator.PlayDeath(unit, defeatedHUD);
+        else if (defeatedHUD != null)
+            defeatedHUD.SetDefeated(true); // no animator: at least grey the panel
+    }
+
+    // Damage that is NOT an attack (e.g. 가시 hitting back): no 강화/약화,
+    // no abilities or artifacts set off by it. A shield still soaks it up.
+    //   source = whose it is, reason = what caused it (for the log)
+    public IEnumerator ApplyDirectDamage(Unit source, Unit target, int amount, string reason)
+    {
+        int blocked = Mathf.Min(target.Shield, amount);
+        int dealt = amount - blocked;
+        string blockedNote = (blocked > 0) ? " (방어막이 " + blocked + " 막음)" : "";
+
+        string message = reason + ": " + target.unitName + "이(가) " + dealt + "의 피해를 입었습니다";
+        Announce(message + "!" + blockedNote, "(" + message + blockedNote + ")");
+
+        target.TakeDamage(amount);
+        RefreshHUD(target);
+
+        // A short shake and flash on the one who got hurt.
+        if (battleAnimator != null)
+            yield return battleAnimator.PlayClash(new List<Unit> { target });
+
+        yield return ShowFallIfDown(target);
         yield return ReadingPause();
     }
 
@@ -1644,8 +1706,12 @@ public class BattleSystem : MonoBehaviour
     // Rewards lists together, in random order, leaving out empty entries,
     // repeats, and artifacts the party already owns. (Effects may be won again:
     // each copy goes into its own frame.)
+    // With a Reward Pool set, the pool picks instead (random, by rarity).
     List<ScriptableObject> PickRewardOffers()
     {
+        if (rewardPool != null)
+            return rewardPool.PickOffers();
+
         EnemySetup setup = CurrentSetup();
 
         if (setup == null)

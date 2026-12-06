@@ -73,6 +73,17 @@ public abstract class CardEffect : ScriptableObject
 	// Is it the unit's play for the round (on), or a free card (off)?
 	public bool usesTurn = true;
 
+	// How rare it is as a reward (see RewardPool): rarer = offered less often.
+	public Rarity rarity = Rarity.Common;
+
+	// Must the target still be standing when the card plays? Most effects:
+	// yes (aimed at a fallen unit = it fails). An effect that hits everyone,
+	// like 전체 공격, says no, so it still works if its clicked target fell.
+	public virtual bool NeedsLivingTarget
+	{
+		get { return true; }
+	}
+
 	// True if the card is aimed at the user's OWN side (Ally or Self).
 	public bool TargetsAllies
 	{

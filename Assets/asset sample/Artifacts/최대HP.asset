@@ -12,7 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d268615346cc0844fb77dab3881bf859, type: 3}
   m_Name: "\uCD5C\uB300HP"
   m_EditorClassIdentifier: Assembly-CSharp::MaxHPArtifact
-  artifactName: "\uC0C8 \uC720\uBB3C"
+  artifactName: +5 Hp
   description: "\uCD5C\uB300 \uCCB4\uB825 +5"
   icon: {fileID: 8957324059118975939, guid: b05144734a8dc8146b5cd78b7f6f5641, type: 3}
+  rarity: 0
   bonus: 5

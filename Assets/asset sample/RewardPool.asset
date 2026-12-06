@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bef88d4f88bef253775733f7a52c5f0b, type: 3}
+  m_Name: RewardPool
+  m_EditorClassIdentifier: Assembly-CSharp::RewardPool
+  artifacts:
+  - {fileID: 11400000, guid: c4f67a21c63b2073a7ff9d7843da327c, type: 2}
+  - {fileID: 11400000, guid: f84c867edb8be3b439daf37d023290d7, type: 2}
+  - {fileID: 11400000, guid: 728ea9a9183575d408ddb6800433372d, type: 2}
+  - {fileID: 11400000, guid: a25bfad7bd179137e35b1ee92767763c, type: 2}
+  - {fileID: 11400000, guid: f42f5c99554d0714bb1a10723fc08a4f, type: 2}
+  - {fileID: 11400000, guid: 8c066830a7a1bd04ab71bf147e9c5a4a, type: 2}
+  - {fileID: 11400000, guid: f54fa8b5a34b21c4d9925bc4daa0772e, type: 2}
+  - {fileID: 11400000, guid: ead2c22da7b3dd0046bbaa8575ad8aab, type: 2}
+  effects:
+  - {fileID: 11400000, guid: 075533690016d204ba8fff9e9740a0d1, type: 2}
+  - {fileID: 11400000, guid: 2d566933981a18ec33a00da4c518eca9, type: 2}
+  - {fileID: 11400000, guid: 04aa393eea1ba474f8c29f66f463b4b2, type: 2}
+  - {fileID: 11400000, guid: 868bc1b7f6643b7438a1df117f94787e, type: 2}
+  - {fileID: 11400000, guid: ec65b72d9ae2d6f43b91214c45e43eee, type: 2}
+  - {fileID: 11400000, guid: 917e5cfc76469df48893a50ecf63afc8, type: 2}
+  - {fileID: 11400000, guid: 928cb5cc56fa1d04fabca651408f8f30, type: 2}
+  - {fileID: 11400000, guid: fbd9d8885b9ce1b63854aac428f1507c, type: 2}
+  - {fileID: 11400000, guid: 0864600243fc8d0438cfa1876b95294f, type: 2}
+  - {fileID: 11400000, guid: 65769e365697bb847b573e05267d9966, type: 2}
+  - {fileID: 11400000, guid: 9fb81b59798cf9d93f3e4fcdddf12040, type: 2}
+  offerCount: 3
+  commonWeight: 60
+  uncommonWeight: 30
+  rareWeight: 10

@@ -125,6 +125,9 @@ The developer is learning Unity and C# while building it, so this file also reco
 - `EndScreen` - victory/defeat panel with Retry, a "지도로" button after a won map battle, an optional
   "다음 전투" (next stage) button shown after a win when another stage is left, and an optional
   `exitButton` ("게임 종료", always shown).
+- `PanelToggle` (`UI/`) - on a Button: click opens/closes `panel` (`startOpen`, optional `label` swaps 로그/닫기). The battle log is hidden behind one.
+- Battle layout (SampleScene, set by hand in the Editor, Slay-the-Spire style): party on the LEFT, enemies on the RIGHT,
+  member/enemy 1 at the front (nearest the middle), staggered (slot 2 raised); each HUD panel sits under its unit.
 - `GameQuit` (static, `UI/`) - `Quit()`: `Application.Quit` in a build, stops Play mode in the Editor.
   Used by "게임 종료" on the map, the party select screen (top-right, `UIBuilder.CreateCornerButton`) and EndScreen.
 - `EnemySetup` (ScriptableObject) - one stage's enemies: per entry a prefab plus optional Deck Preset and
@@ -179,7 +182,7 @@ The developer is learning Unity and C# while building it, so this file also reco
 - Built to grow: `Artifact` (abstract ScriptableObject in `scripts/Artifacts/`) has "moment" methods
   (`MaxHPBonus`, `OnBattleStart`, `IgnoresClash`, `OnBattleWon`, `ModifyCardStrength`); each kind is one subclass script with
   its own Create menu entry (Battle > Artifact > ...). A new kind = a new script; add a moment to
-  `Artifact` only if no existing one fits. Kinds so far: HealAfterWin, MaxHP, NoEnemyWhiff, CardStrength (whose cards: Holder/Allies/Enemies; numbers: All/Even/Odd; amount +/-). CardStrength changes only a card's STRENGTH (`BattleSystem.CardStrength`, every holder's artifacts are asked, min 0); speed and the clash check keep the printed number.
+  `Artifact` only if no existing one fits. Moments also: `OnDealtDamage` / `OnHitByAttack` (coroutines, run in `ApplyAttack` after the hit; hpDamage = past the shield). Kinds so far: HealAfterWin, MaxHP, NoEnemyWhiff, StartShield (shield at battle start, round 1 only), Lifesteal 흡혈 (heal % of HP damage dealt), Thorns 가시 (attacker takes fixed damage back via `ApplyDirectDamage`, which never sets off moments), CardStrength (whose cards: Holder/Allies/Enemies; numbers: All/Even/Odd; amount +/-). CardStrength changes only a card's STRENGTH (`BattleSystem.CardStrength`, every holder's artifacts are asked, min 0); speed and the clash check keep the printed number.
 - After a won map battle: knocked-out members get up with 1 HP, THEN `OnBattleWon` runs, THEN HP is saved.
 - Steps: 1 (DONE) system + 3 kinds. 2 (DONE): `RewardScreen` (code-built panel, in the battle scene)
   after a won map battle, before the end screen: up to 3 random from `EnemySetup.rewards` (not already
@@ -190,13 +193,21 @@ The developer is learning Unity and C# while building it, so this file also reco
   children of the name Text and move when 강화/약화 tags change it; assumes a left-aligned name).
   Hover uses EventSystem pointer events, not `PointerInput`.
 
+## Rewards
+- Every `Artifact` and `CardEffect` has `rarity` (`Rarity` Common/Uncommon/Rare = 일반/고급/희귀, enum in `RewardPool.cs`).
+  `RewardPool` asset (`Assets/asset sample/RewardPool.asset`, set in `BattleSystem.rewardPool`) lists every
+  winnable artifact and effect; after a won map battle `PickOffers` gives `offerCount` (3) distinct offers: roll a
+  rarity by weight (60/30/10) among rarities still present, then a random item of it (owned artifacts excluded).
+  No pool set = the old per-fight `EnemySetup.rewards`/`effectRewards`. RewardScreen shows "유물 · 희귀" in the rarity color.
+  `BattleSystem.ApplyAttack` is public with `ignoreShield` and an `onDealt` callback for attack effects.
+
 ## Effects (agreed design; replaces the old "special cards" and loadout effects)
 - ONE kind of thing: an effect asset. `CardEffect` (abstract ScriptableObject in `scripts/Effects/`) with
   `cardName` (read `DisplayName`: Card Name, or the file name if empty/old default "특수 카드"),
   `description`, `icon`, `color`, `target` (`EffectTarget` Enemy/Ally/Self), `usesTurn`, and ONE moment:
   `Play(user, target, strength, played, battle)` (abstract coroutine). One script per kind, menu
   Create > Battle > Effect > ...; a kind's constructor only sets STARTING Inspector values.
-- Kinds: HealEffect, ShieldEffect, DamageUpEffect, DamageDownEffect (basic), RefillHandEffect [free]
+- Kinds: HealEffect, ShieldEffect, DamageUpEffect, DamageDownEffect (basic), PierceAttackEffect 관통 (ignores shields), DrainAttackEffect 흡혈 공격 (heals the HP damage dealt), AllEnemiesAttackEffect 전체 공격 (every living enemy, damagePercent 50; `NeedsLivingTarget` false so a fallen clicked target doesn't cancel it), RefillHandEffect [free]
   (all spent cards back except the played frame), TakeBackEffect [free] (player picks ONE spent card, not
   the played frame and not a RefillHand one; enemies get a random one), PartyCareEffect (Heal or Shield
   every living ally of the user by the strength), TauntEffect (sets the user's side taunter; cards from

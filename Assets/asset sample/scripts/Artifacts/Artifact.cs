@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 // =====================================================================
@@ -14,6 +15,8 @@ using UnityEngine;
 //   IgnoresClash    can the holder's card ignore a same-number clash?
 //   OnBattleWon     runs once after a battle is won
 //   ModifyCardStrength  change how strong a played card is
+//   OnDealtDamage   runs after the holder's attack hits someone
+//   OnHitByAttack   runs after an enemy's attack hits the holder
 // BattleSystem asks every artifact at each of these moments. So a NEW kind of
 // artifact is just one new script file, and BattleSystem does not change.
 // (If an idea needs a moment that isn't here yet, add it here once.)
@@ -38,6 +41,9 @@ public abstract class Artifact : ScriptableObject
 
 	// Optional picture, shown in the artifact rows (coming in a later step).
 	public Sprite icon;
+
+	// How rare it is as a reward (see RewardPool): rarer = offered less often.
+	public Rarity rarity = Rarity.Common;
 
 	// ---------- THE MOMENTS ----------
 	// Every artifact keeps working even while its holder is knocked out.
@@ -82,5 +88,24 @@ public abstract class Artifact : ScriptableObject
 	public virtual int ModifyCardStrength(Unit holder, Unit cardOwner, bool ownerIsEnemy, Card card, int strength)
 	{
 		return strength;
+	}
+
+	// The next two are coroutines (IEnumerator), so they can play an
+	// animation (a heal, a hit) before the battle goes on. "yield break" =
+	// "do nothing and finish at once".
+
+	// Runs after one of the HOLDER's attacks hits (an attack card, or an
+	// attack effect like 관통). hpDamage = how much got past the shield (0 if
+	// the shield blocked it all).
+	public virtual IEnumerator OnDealtDamage(Unit holder, Unit target, int hpDamage, BattleSystem battle)
+	{
+		yield break;
+	}
+
+	// Runs after an enemy's attack hits the HOLDER (even if a shield blocked it
+	// all). hpDamage = how much got past the shield.
+	public virtual IEnumerator OnHitByAttack(Unit holder, Unit attacker, int hpDamage, BattleSystem battle)
+	{
+		yield break;
 	}
 }

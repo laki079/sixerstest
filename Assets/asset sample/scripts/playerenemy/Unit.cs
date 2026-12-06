@@ -314,10 +314,11 @@ public class Unit : MonoBehaviour
 
     // Subtracts HP. The shield soaks up damage first, and only what is left over
     // reaches HP. Returns true if this unit died. Damage equals the card number.
-    public bool TakeDamage(int dmg)
+    // ignoreShield = true: the shield is skipped and left as it is (관통).
+    public bool TakeDamage(int dmg, bool ignoreShield = false)
     {
         // The shield absorbs as much as it can, and is used up by that much.
-        int absorbed = Mathf.Min(Shield, dmg);
+        int absorbed = ignoreShield ? 0 : Mathf.Min(Shield, dmg);
         Shield -= absorbed;
         dmg -= absorbed;
 
