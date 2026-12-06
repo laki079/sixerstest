@@ -12,11 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 089aa2be01f2dbf48a1fc6585c3f66f1, type: 3}
   m_Name: "\uD398\uB974\uC18C\uB098"
   m_EditorClassIdentifier: Assembly-CSharp::DeckPreset
-  cards: 070000000800000009000000i
+  cards: 07000000080000000900000009000000i
   effectCards:
   - number: 2
     effect: {fileID: 11400000, guid: ec65b72d9ae2d6f43b91214c45e43eee, type: 2}
   - number: 6
     effect: {fileID: 11400000, guid: 04aa393eea1ba474f8c29f66f463b4b2, type: 2}
-  - number: 0
-    effect: {fileID: 11400000, guid: a34c78341986f12a6376f8289a0c4040, type: 2}

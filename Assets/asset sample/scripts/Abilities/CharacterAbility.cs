@@ -13,11 +13,14 @@ using UnityEngine;
 // its own small script that fills in only the moments it needs:
 //   OnRoundStart           runs when each round's card picking begins
 //   OnAttackHit            runs after one of the owner's attacks hits a unit
+//   OnAnyAttackHit         runs after ANY unit's attack hits a unit
 //   BonusDamage            flat extra damage for any attack (anyone's)
 //   IgnoresClash           can the owner's card ignore a same-number clash?
 //   DamageDealtMultiplier  multiplies the damage the owner's attacks deal
 //   DamageTakenMultiplier  multiplies the damage the owner takes from attacks
 //   ShownName              a name shown instead of the owner's name on the HUD
+//   HudNote                extra text after the name on the HUD (not in the log)
+//   OnCardPlayed           runs after one of the owner's cards has played
 //   OnUnitKnockedOut       runs when any unit is knocked out (even if the owner is down)
 //
 // So far every ability is PASSIVE (always on). Active abilities (a button the
@@ -25,7 +28,9 @@ using UnityEngine;
 //
 // IMPORTANT: one ability asset can sit on several units (for example many
 // enemies), so an ability must NOT remember things in its own fields during a
-// battle. Work things out from what you are given (like the round number).
+// battle. Work things out from what you are given (like battle.RoundNumber),
+// or keep it in BattleSystem: HasUsedAbility / MarkAbilityUsed (once per
+// battle) and AbilityCounter / AddAbilityCounter (a number per unit).
 //
 // HOW TO MAKE ONE
 // Right-click in the Project window > Create > Battle > Ability > (a kind),
@@ -56,6 +61,14 @@ public abstract class CharacterAbility : ScriptableObject
 	{
 	}
 
+	// Like OnAttackHit, but for ANY unit's attack (asked of every standing
+	// unit's ability after every hit). The bonus damage of that hit has already
+	// been worked out, so what this does only counts from the next hit on.
+	//   attacker = who attacked, target = who was hit (may have just fallen)
+	public virtual void OnAnyAttackHit(Unit owner, Unit attacker, Unit target, BattleSystem battle)
+	{
+	}
+
 	// Extra damage (a flat number, added after 강화/약화 and the multipliers
 	// below) when "attacker" hits "defender". Asked of EVERY unit's ability for
 	// every attack, so it can also help the owner's teammates (사냥꾼).
@@ -75,23 +88,37 @@ public abstract class CharacterAbility : ScriptableObject
 	}
 
 	// The owner's attacks deal this many times their damage (1 = unchanged).
-	public virtual float DamageDealtMultiplier(Unit owner, int round)
+	// (battle.RoundNumber = which round it is, 1 = the first.)
+	public virtual float DamageDealtMultiplier(Unit owner, BattleSystem battle)
 	{
 		return 1f;
 	}
 
 	// The owner takes this many times the damage of attacks (1 = unchanged).
-	public virtual float DamageTakenMultiplier(Unit owner, int round)
+	public virtual float DamageTakenMultiplier(Unit owner, BattleSystem battle)
 	{
 		return 1f;
 	}
 
 	// A name shown INSTEAD of the owner's name on their HUD (for example the
-	// current form), already colored with rich-text tags if you like.
-	// "" = keep the normal name.
-	public virtual string ShownName(Unit owner, int round)
+	// current form), already colored with rich-text tags if you like. Also used
+	// in log notes. "" = keep the normal name.
+	public virtual string ShownName(Unit owner, BattleSystem battle)
 	{
 		return "";
+	}
+
+	// Extra text shown AFTER the name on the HUD only (not in the log), for
+	// example progress like "(17/30)". "" = nothing.
+	public virtual string HudNote(Unit owner, BattleSystem battle)
+	{
+		return "";
+	}
+
+	// Runs right after one of the owner's cards has played (attack or effect,
+	// not a card cancelled by a clash), during the round or as a free card.
+	public virtual void OnCardPlayed(Unit owner, Card card, BattleSystem battle)
+	{
 	}
 
 	// Runs right after ANY unit is knocked out (after its fall is shown), and

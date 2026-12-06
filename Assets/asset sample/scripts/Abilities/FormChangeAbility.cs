@@ -2,13 +2,18 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // WHAT THIS FILE IS
-// An ability kind: the owner switches FORM every round, going through the
-// Forms list in order and starting again at the top (with two forms: A, B,
-// A, B...). Each form changes how much damage the owner deals and takes.
-// The first round of every battle uses the first form.
+// An ability kind: the owner starts every battle in the FIRST form of the
+// Forms list. The numbers of the cards the owner plays are added up (attacks
+// and effects; a card cancelled by a clash doesn't count), and the moment the
+// total reaches "Card Total To Change" the owner switches to the SECOND form
+// for the rest of the battle (once per battle). Each form changes how much
+// damage the owner deals and takes. The HUD shows the progress, like "(17/30)".
 //
 // Example (애니마): form "애니마" takes half damage but deals half damage
-// (a tank), form "애니무스" does the opposite (a damage dealer).
+// (a tank); after 30 she becomes "애니무스", who does the opposite (a dealer).
+//
+// The total and "already changed" are kept by BattleSystem (AbilityCounter,
+// HasUsedAbility), never in this asset (one asset can sit on many units).
 [CreateAssetMenu(fileName = "NewFormChange", menuName = "Battle/Ability/Form Change")]
 public class FormChangeAbility : CharacterAbility
 {
@@ -29,34 +34,75 @@ public class FormChangeAbility : CharacterAbility
 		public Color color = Color.white;
 	}
 
+	// forms[0] = the starting form, forms[1] = the form after the change.
 	public List<Form> forms = new List<Form>();
+
+	// The total of played card numbers that makes the owner change form.
+	public int cardTotalToChange = 30;
+
+	// The color of the "(17/30)" progress after the name.
+	public string progressColor = "#AAAAAA";
 
 	// The constructor only sets STARTING values for a brand-new asset.
 	public FormChangeAbility()
 	{
 		abilityName = "형태 변화";
-		description = "매 라운드 형태가 바뀝니다.";
+		description = "낸 카드 숫자의 합이 30 이상이 되면 다음 형태로 변합니다. (전투마다 한 번)";
 	}
 
-	// The form for a round: round 1 = forms[0], round 2 = forms[1], and so on,
-	// wrapping round to the start. null if the list is empty.
-	public Form FormFor(int round)
+	bool HasChanged(Unit owner, BattleSystem battle)
+	{
+		return battle.HasUsedAbility(owner);
+	}
+
+	// The owner's current form: the first one until the change, then the
+	// second. null if the list is empty.
+	public Form CurrentForm(Unit owner, BattleSystem battle)
 	{
 		if (forms.Count == 0)
 			return null;
 
-		// % = the remainder after dividing, so it counts 0, 1, 0, 1... for 2 forms.
-		return forms[(Mathf.Max(1, round) - 1) % forms.Count];
+		int index = HasChanged(owner, battle) ? 1 : 0;
+		return forms[Mathf.Min(index, forms.Count - 1)];
 	}
 
+	// Round 1: make sure the starting form's picture is the one showing.
 	public override void OnRoundStart(Unit owner, int round, BattleSystem battle)
 	{
-		Form form = FormFor(round);
+		if (round != 1)
+			return;
+
+		Form form = CurrentForm(owner, battle);
 		if (form == null)
 			return;
 
 		battle.AddLog("(" + owner.unitName + "의 형태: " + form.formName + ")");
 		ShowPictureFor(owner, form);
+	}
+
+	// Adds the played card's number to the total, and changes form right away
+	// when it reaches the goal.
+	public override void OnCardPlayed(Unit owner, Card card, BattleSystem battle)
+	{
+		if (HasChanged(owner, battle) || forms.Count < 2)
+			return;
+
+		int total = battle.AddAbilityCounter(owner, card.number);
+		if (total < cardTotalToChange)
+		{
+			battle.RefreshDamageEffectHUD(owner); // the "(17/30)" goes up
+			return;
+		}
+
+		// The change: remembered for the rest of this battle.
+		battle.MarkAbilityUsed(owner);
+		Form form = CurrentForm(owner, battle);
+		ShowPictureFor(owner, form);
+		battle.RefreshDamageEffectHUD(owner);
+
+		battle.Announce(owner.unitName + "이(가) " + form.formName + "(으)로 변했습니다!",
+			"(" + abilityName + ": 낸 카드의 합 " + total + " → " + owner.unitName + "이(가) "
+			+ form.formName + "(으)로 변했습니다)");
 	}
 
 	// Each form can have its own picture: a CHILD object of the character
@@ -76,26 +122,35 @@ public class FormChangeAbility : CharacterAbility
 		}
 	}
 
-	public override float DamageDealtMultiplier(Unit owner, int round)
+	public override float DamageDealtMultiplier(Unit owner, BattleSystem battle)
 	{
-		Form form = FormFor(round);
+		Form form = CurrentForm(owner, battle);
 		return form != null ? form.damageDealt : 1f;
 	}
 
-	public override float DamageTakenMultiplier(Unit owner, int round)
+	public override float DamageTakenMultiplier(Unit owner, BattleSystem battle)
 	{
-		Form form = FormFor(round);
+		Form form = CurrentForm(owner, battle);
 		return form != null ? form.damageTaken : 1f;
 	}
 
 	// On the HUD the owner's name is replaced by the form's name, in its color.
-	public override string ShownName(Unit owner, int round)
+	public override string ShownName(Unit owner, BattleSystem battle)
 	{
-		Form form = FormFor(round);
+		Form form = CurrentForm(owner, battle);
 		if (form == null)
 			return "";
 
 		// ColorUtility turns a Color into a hex code like "FF9933".
 		return "<color=#" + ColorUtility.ToHtmlStringRGB(form.color) + ">" + form.formName + "</color>";
+	}
+
+	// Before the change: how far along the total is, like "(17/30)".
+	public override string HudNote(Unit owner, BattleSystem battle)
+	{
+		if (HasChanged(owner, battle) || forms.Count < 2)
+			return "";
+
+		return "<color=" + progressColor + ">(" + battle.AbilityCounter(owner) + "/" + cardTotalToChange + ")</color>";
 	}
 }

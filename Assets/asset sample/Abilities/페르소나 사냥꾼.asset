@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: "\uD398\uB974\uC18C\uB098 \uC0AC\uB0E5\uAFBC"
   m_EditorClassIdentifier: Assembly-CSharp::HunterAbility
   abilityName: "\uC0AC\uB0E5\uAFBC"
-  description: "\uD45C\uC2DD\uC744 \uB0A8\uAE34 \uC801\uC740 \uC774\uBC88 \uB77C\uC6B4\uB4DC \uB3D9\uC548 \uC544\uAD70\uC758 \uACF5\uACA9\uC5D0 5\uC758 \uD53C\uD574\uB97C \uB354 \uBC1B\uC2B5\uB2C8\uB2E4."
-  bonusDamage: 5
+  description: "아군의 공격에 맞은 적에게 표식을 남깁니다(최대 6개, 각 6라운드). 표식 1개마다 아군의 공격 피해 +2."
+  bonusPerStack: 2
+  maxStacks: 6
+  markRounds: 6

@@ -61,8 +61,12 @@ public class BerserkerAbility : CharacterAbility
 	}
 
 	// The panel: the normal name, plus "+4" and "불굴" when they apply.
-	public override string ShownName(Unit owner, int round)
+	public override string ShownName(Unit owner, BattleSystem battle)
 	{
+		// Knocked out (0 HP): no "+10" on a grey panel, just the name.
+		if (owner.IsDead())
+			return "";
+
 		int bonus = CurrentBonus(owner);
 		bool immune = IsImmune(owner);
 

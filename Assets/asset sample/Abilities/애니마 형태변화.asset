@@ -13,13 +13,15 @@ MonoBehaviour:
   m_Name: 애니마 형태변화
   m_EditorClassIdentifier: Assembly-CSharp::FormChangeAbility
   abilityName: 형태 변화
-  description: "매 라운드 형태가 바뀝니다. 애니마: 받는 피해와 주는 피해 50%. 애니무스: 받는 피해와 주는 피해 150%."
+  description: "애니마로 시작합니다. 낸 카드 숫자의 합이 30 이상이 되면 그 즉시 애니무스로 변해 공격 피해가 3배가 됩니다. 전투마다 한 번."
   forms:
   - formName: 애니마
-    damageDealt: 0.5
-    damageTaken: 0.5
+    damageDealt: 1
+    damageTaken: 1
     color: {r: 0.4, g: 0.7, b: 1, a: 1}
   - formName: 애니무스
-    damageDealt: 1.5
-    damageTaken: 1.5
+    damageDealt: 3
+    damageTaken: 1
     color: {r: 1, g: 0.4, b: 0.35, a: 1}
+  cardTotalToChange: 30
+  progressColor: '#AAAAAA'

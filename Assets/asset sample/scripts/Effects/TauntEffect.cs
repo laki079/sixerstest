@@ -22,7 +22,15 @@ public class TauntEffect : CardEffect
 	{
 		// The strength is remembered and becomes the shield next round.
 		battle.SetTaunt(user, strength);
-		battle.AddLog("(" + user.unitName + "이(가) 다음 라운드에 적의 공격을 끌어모읍니다)");
-		yield return new WaitForSeconds(1f); // a moment to read it
+
+		// Said in the main box too, so it is clear WHO taunts, on either side.
+		if (battle.IsPartyMember(user))
+			battle.Announce(user.unitName + "의 도발! 다음 라운드 적의 공격을 모두 받아냅니다!",
+				"(" + user.unitName + "이(가) 도발했습니다: 다음 라운드 적의 공격은 모두 " + user.unitName + "에게 향합니다)");
+		else
+			battle.Announce("적 " + user.unitName + "의 도발! 다음 라운드엔 " + user.unitName + "만 노릴 수 있습니다!",
+				"(적 " + user.unitName + "이(가) 도발했습니다: 다음 라운드 파티의 공격은 " + user.unitName + "만 노릴 수 있습니다)");
+
+		yield return new WaitForSeconds(1.5f); // a moment to read it
 	}
 }
