@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b393e41223b3062f30bdafa2e0783c2b, type: 3}
+  m_Name: "\uAC00\uC2DC"
+  m_EditorClassIdentifier: Assembly-CSharp::ThornsArtifact
+  artifactName: "\uAC00\uC2DC"
+  description: "\uC801\uC758 \uACF5\uACA9\uC5D0 \uB9DE\uC73C\uBA74 \uACF5\uACA9\uD55C \uC801\uC5D0\uAC8C 2\uC758 \uD53C\uD574\uB97C \uC90D\uB2C8\uB2E4."
+  icon: {fileID: 0}
+  rarity: 1
+  damage: 2

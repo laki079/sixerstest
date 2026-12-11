@@ -40,11 +40,6 @@ public class BattleHUD : MonoBehaviour
     public Color damageUpColor = new Color(1f, 0.75f, 0.45f);
     public Color damageDownColor = new Color(0.8f, 0.65f, 1f);
 
-    // Colors of the "강화2" / "약화1" tags shown after the unit's name, written
-    // as hex codes (#RRGGBB) because they go inside rich-text tags.
-    public string damageUpTagColor = "#FF9933";
-    public string damageDownTagColor = "#B27FFF";
-
     // How big the artifact icons after the name are (party members only).
     public float artifactIconSize = 28f;
 
@@ -69,19 +64,11 @@ public class BattleHUD : MonoBehaviour
     private int shownShield;
     private Color hpTextNormalColor;
 
-    // The unit's plain name, so the Damage Up / Down tags can be added and
-    // removed without losing it.
+    // The unit's plain name, so it can come back after an ability replaced it.
     private string baseName;
 
-    // What the name line shows: a name given by the ability (like a form,
-    // "" = the normal name) and the Damage Up / Down rounds. Kept so either can
-    // change without losing the other.
-    private string abilityName = "";
-    private int shownUpRounds;
-    private int shownDownRounds;
-
     // The artifact icons shown after the name, so they can be moved when the
-    // name text changes (for example when a "강화2" tag is added).
+    // name text changes (for example when 그림자's "+4" appears).
     private List<ArtifactIcon> artifactIcons = new List<ArtifactIcon>();
 
     // Awake() runs once when the HUD first loads.
@@ -198,40 +185,23 @@ public class BattleHUD : MonoBehaviour
         }
     }
 
-    // Shows how many rounds of Damage Up / Down are left, after the unit's name,
-    // like "대충돌 강화2". 0 = not shown.
-    // The <color=...> tags are "rich text": legacy Text can color part of a
-    // line this way, as long as Rich Text is ticked on the Text (it is by default).
-    // An ability can replace the name itself (see SetShownName).
-    public void SetDamageEffects(int upRounds, int downRounds)
+    // Shows a name given by the unit's ability INSTEAD of its own name (see
+    // CharacterAbility.ShownName), for example the current form. "" = the
+    // normal name again. It may hold <color=...> tags: "rich text", which
+    // legacy Text understands as long as Rich Text is ticked (it is by default).
+    // "note" (if not "") is added after the name, e.g. progress like "(17/30)".
+    // (강화, 약화, 표식 and 도발 are shown as icons over the unit, see StatusIconRow.)
+    public void SetShownName(string shownName, string note)
     {
         if (nameText == null)
             return;
 
-        shownUpRounds = upRounds;
-        shownDownRounds = downRounds;
-
-        string text = string.IsNullOrEmpty(abilityName) ? baseName : abilityName;
-
-        if (upRounds > 0)
-            text += " <color=" + damageUpTagColor + ">강화" + upRounds + "</color>";
-
-        if (downRounds > 0)
-            text += " <color=" + damageDownTagColor + ">약화" + downRounds + "</color>";
-
-        nameText.text = text;
+        nameText.text = string.IsNullOrEmpty(shownName) ? baseName : shownName;
+        if (!string.IsNullOrEmpty(note))
+            nameText.text += " " + note;
 
         // The name got longer or shorter, so move the artifact icons to match.
         PlaceArtifactIcons();
-    }
-
-    // Shows a name given by the unit's ability INSTEAD of its own name (see
-    // CharacterAbility.ShownName), for example the current form. "" = the
-    // normal name again.
-    public void SetShownName(string shownName)
-    {
-        abilityName = shownName;
-        SetDamageEffects(shownUpRounds, shownDownRounds); // redraw the name line
     }
 
     // Makes the panel clickable as an attack target (and tints it green).

@@ -10,9 +10,11 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 089aa2be01f2dbf48a1fc6585c3f66f1, type: 3}
-  m_Name: 그림자
+  m_Name: "\uADF8\uB9BC\uC790"
   m_EditorClassIdentifier: Assembly-CSharp::DeckPreset
-  cards: 0400000005000000060000000600000007000000i
+  cards: 070000000b0000000600000009000000i
   effectCards:
   - number: 3
     effect: {fileID: 11400000, guid: 928cb5cc56fa1d04fabca651408f8f30, type: 2}
+  - number: 0
+    effect: {fileID: 11400000, guid: 04aa393eea1ba474f8c29f66f463b4b2, type: 2}

@@ -55,6 +55,14 @@ public class ArtifactIcon : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
 			tooltip, font, size, position);
 	}
 
+	// Makes any other hoverable icon (used for the status icons over units, see
+	// StatusIconRow). "tooltip" is the whole hover text, rich text allowed.
+	public static ArtifactIcon CreateCustom(RectTransform parent, string objectName, Sprite sprite,
+		Color fallbackColor, string fallbackLetter, string tooltip, Font font, float size, Vector2 position)
+	{
+		return Build(parent, objectName, sprite, fallbackColor, fallbackLetter, tooltip, font, size, position);
+	}
+
 	// The shared part: builds the icon object (pieces from UIBuilder).
 	static ArtifactIcon Build(RectTransform parent, string objectName, Sprite sprite, Color fallbackColor,
 		string fallbackLetter, string tooltip, Font font, float size, Vector2 position)

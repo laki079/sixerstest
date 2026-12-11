@@ -150,6 +150,10 @@ public class HandDisplay : MonoBehaviour
         if (container == null)
             container = transform;
 
+        // The 카드 크기 option (see GameSettings) makes the whole hand a bit
+        // smaller or bigger on top of the Hand Scale set here.
+        handScale *= GameSettings.CardSize;
+
         // Find the main Canvas, which the arrow is drawn on.
         Canvas canvas = GetComponentInParent<Canvas>();
         if (canvas != null)

@@ -12,13 +12,22 @@ EditorBuildSettings:
     path: Assets/asset sample/Scenes/LoadoutScene.unity
     guid: 57486860753d2264ab4c25b937e2b214
   - enabled: 1
+    path: Assets/asset sample/Scenes/MainMenu.unity
+    guid: 9ea875cef3e4be5439fa7e98e60046c9
+  - enabled: 1
     path: Assets/asset sample/Scenes/MapScene.unity
     guid: a294c610ffa0a9f4e8bfa584db9075e2
+  - enabled: 1
+    path: Assets/asset sample/Scenes/SampleScene.unity
+    guid: c1662bf71b5ee304c9e76e2ef097e36a
   - enabled: 1
     path: Assets/asset sample/Scenes/RestScene.unity
     guid: 22420458728f61548b4bc3675047ebf3
   - enabled: 1
-    path: Assets/asset sample/Scenes/SampleScene.unity
-    guid: c1662bf71b5ee304c9e76e2ef097e36a
+    path: Assets/asset sample/Scenes/OptionsScene.unity
+    guid: ad5f163f93f7d4c4b86868375395da85
+  - enabled: 1
+    path: Assets/asset sample/Scenes/DevOptionsScene.unity
+    guid: f43d5b78506ef3a4383841379c6c5b3f
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}

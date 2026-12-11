@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 // WHAT THIS FILE IS
 // The panel that appears when a battle ends. It shows a "Victory" or "Defeat"
-// title and a Retry button that starts the whole game over from the map. After
+// title and a Retry button that ends the run and goes to the main menu. After
 // winning a map battle it shows a "지도로" button back to the map. (With the
 // older Stages list, a win can instead show a Next button for the next stage.)
 //
@@ -38,8 +38,13 @@ public class EndScreen : MonoBehaviour
     // Scene names. They must be in File > Build Profiles > Scene List.
     public string mapSceneName = "MapScene";
 
-    // The scene Retry starts the new game in.
+    // The scene Retry starts the new game in (used only when Menu Scene Name is empty).
     public string restartSceneName = "MapScene";
+
+    // Retry (after a defeat, or after clearing the boss) ends the run and goes
+    // to the main menu, where 시작 begins a new one. "" = straight to the
+    // Restart Scene instead, like before.
+    public string menuSceneName = "MainMenu";
 
     // What the title says. Change these in the Inspector.
     public string victoryText = "승리!";
@@ -119,12 +124,12 @@ public class EndScreen : MonoBehaviour
 
     // Retry: starts the whole game over, exactly like stopping and pressing Play
     // again. All progress (map position, stage, artifacts, placed effects) is
-    // forgotten, and the Restart Scene (the map) opens.
+    // forgotten, and the main menu opens (or the Restart Scene, if no menu).
     void Restart()
     {
         RunMemory.Reset();
         StageMemory.Reset();
-        SceneManager.LoadScene(restartSceneName);
+        SceneManager.LoadScene(string.IsNullOrEmpty(menuSceneName) ? restartSceneName : menuSceneName);
     }
 
     // Loads the current (battle) scene again. Everything (HP, decks, units) is

@@ -33,6 +33,9 @@ public class RewardScreen : MonoBehaviour
 	public string effectTypeText = "효과";
 	public string skipText = "건너뛰기";
 	public string backText = "뒤로";
+	public string commonText = "일반";
+	public string uncommonText = "고급";
+	public string rareText = "희귀";
 
 	[Header("Look")]
 	public int fontSize = 30;
@@ -45,6 +48,11 @@ public class RewardScreen : MonoBehaviour
 	public Color memberColor = new Color(0.75f, 0.85f, 1f);
 	public Color smallButtonColor = new Color(0.7f, 0.7f, 0.7f);
 	public Color darkTextColor = new Color(0.12f, 0.1f, 0.08f);
+
+	// The rarity word's color on a reward card (dark enough for light cards).
+	public Color commonColor = new Color(0.3f, 0.3f, 0.3f);
+	public Color uncommonColor = new Color(0.1f, 0.4f, 0.8f);
+	public Color rareColor = new Color(0.6f, 0.15f, 0.7f);
 
 	// ---------- PRIVATE ----------
 	private Font activeFont;
@@ -170,9 +178,36 @@ public class RewardScreen : MonoBehaviour
 
 		// The kind of reward, in a strip 15 to 55 pixels above the card's bottom
 		// edge. (offsetMax is measured from the TOP edge, hence "- cardSize.y".)
-		Text typeText = CreateStretchedText(cardRect, "Type", isEffect ? effectTypeText : artifactTypeText,
+		// Then its rarity, like "유물 · 희귀", in the rarity's color (rich text).
+		Rarity rarity = isEffect ? effect.rarity : ((Artifact)reward).rarity;
+		string rarityHex = ColorUtility.ToHtmlStringRGB(RarityColor(rarity));
+		string typeLine = (isEffect ? effectTypeText : artifactTypeText) +
+			" · <b><color=#" + rarityHex + ">" + RarityName(rarity) + "</color></b>";
+
+		Text typeText = CreateStretchedText(cardRect, "Type", typeLine,
 			fontSize - 8, new Vector2(15f, 15f), new Vector2(-15f, 55f - cardSize.y));
 		typeText.color = darkTextColor;
+	}
+
+	// The Korean word and the color for a rarity.
+	string RarityName(Rarity rarity)
+	{
+		switch (rarity)
+		{
+			case Rarity.Uncommon: return uncommonText;
+			case Rarity.Rare: return rareText;
+			default: return commonText;
+		}
+	}
+
+	Color RarityColor(Rarity rarity)
+	{
+		switch (rarity)
+		{
+			case Rarity.Uncommon: return uncommonColor;
+			case Rarity.Rare: return rareColor;
+			default: return commonColor;
+		}
 	}
 
 	// ---------- PART 2: PICK WHO GETS IT ----------

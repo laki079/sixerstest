@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d4f28a2b5e25ff26921c08849ea5771c, type: 3}
+  m_Name: 어머니 위대한 어머니
+  m_EditorClassIdentifier: Assembly-CSharp::ResurrectAbility
+  abilityName: 위대한 어머니
+  description: "전투마다 한 번, 처음 쓰러진 아군을 체력을 모두 회복시켜 되살립니다. 자신이 쓰러져 있어도 발동합니다."
+  revivePercent: 100

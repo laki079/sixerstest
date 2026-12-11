@@ -23,9 +23,9 @@ The developer is learning Unity and C# while building it, so this file also reco
 - Scripts live in `Assets/asset sample/scripts/`, in subfolders: `Battlefunctions/` (BattleSystem,
   BattleHUD, BattleAnimator, EndScreen), `Card/` (Card, CardView, DeckPreset, HandDisplay,
   PointerInput, TargetArrow), `playerenemy/` (Unit, EnemyBehavior, EnemySetup, PartyData, StageMemory),
-  `Map/` (MapData, MapScreen, RunMemory), `Artifacts/`, `Effects/` and `UI/` (UIBuilder). Scenes: `MapScene` (where the
-  game starts), `SampleScene` (battle) and `RestScene` (rest room). All must be in File > Build Profiles > Scene List, with
-  MapScene first. (The Loadout scene was removed.)
+  `Map/` (MapData, MapScreen, RunMemory, SaveSystem), `Artifacts/`, `Effects/` and `UI/` (UIBuilder, MainMenu, OptionsScreen, GameSettings, GameQuit). Scenes: `MainMenu` (where the
+  game starts), `MapScene` (the run), `SampleScene` (battle), `RestScene` (rest room), `OptionsScene` (설정) and `DevOptionsScene` (DEV ONLY). All must be in File > Build
+  Profiles > Scene List, with MainMenu first. (The Loadout scene was removed.)
 - Game resolution is locked to 16:9 (reference 1920x1080). Fullscreen letterboxing is postponed.
 - The project's Korean font is `Assets/asset sample/Fonts/NanumSquareRoundB.ttf` (Nanum, SIL OFL).
   `Orange kid.ttf` has no Korean.
@@ -63,7 +63,7 @@ The developer is learning Unity and C# while building it, so this file also reco
   node's `nextNodes`. Node types: `Battle` (fights its Enemy Setup; a win returns to the map),
   `Rest` (the party talks in a visual-novel box, then heals; see RestRoom) and `Empty` (placeholder, nothing happens yet; lore rooms, shops, treasure will come). A battle node with
   no next nodes is the boss: winning it clears the run. Defeat or Retry = ALL progress lost, back to the
-  start of the map (like stopping and pressing Play). `RunMemory` holds the run.
+  main menu (like stopping and pressing Play); 시작 there begins a new run. `RunMemory` holds the run.
 - Party HP carries over between map battles (saved by party position on a WIN, put back when the next
   map battle starts). A member knocked out in a won battle comes back with 1 HP. Battles NOT started
   from the map always start at full HP.
@@ -75,10 +75,20 @@ The developer is learning Unity and C# while building it, so this file also reco
 ## Scripts
 - `BattleSystem` - the battle state machine (START/SELECTION/RESOLVE/WON/LOST), spawning into slots,
   selection flow, `ResolveRound`, Apply* methods (all use `AnimateOrApply` + `ReadingPause`),
-  `ClearAllShields`, `EndBattle`. Small helpers: `AddLog` (public), `Announce` (main box + log),
+  `ClearAllShields`, `EndBattle`. `showQuitButton` makes a "게임 종료" top-right corner button (`CreateQuitButton`,
+  `GameQuit.Quit`) and `showMenuButton` a "메인 메뉴" one under it (`GoToMainMenu` loads `menuSceneName`; the run
+  stays saved, so 이어하기 restarts the battle; after a defeat or boss win it resets the run first); the dev buttons
+  stack under them via `DevButtonsTop`). Small helpers: `AddLog` (public), `Announce` (main box + log),
   `AllUnits`, `RefreshHUD`. DEV ONLY (remove before release): `showDevWinButton` makes a
   "[개발] 즉시 승리" corner button (`CreateDevWinButton`/`DevWin`), usable only in SELECTION; it knocks
   out every enemy and calls the normal `EndBattle(true)` (rewards, HP saving and end screen still run).
+  Also DEV ONLY: `showDevSkipButton` makes "[개발] 턴 넘기기" under it (`DevSkipRound`, SELECTION only): gives back
+  every card chosen this round (like Undo) and resolves the round with ONLY enemy cards (`devSkipRound` ->
+  `partySkips` in `ResolveRound`), for testing abilities. Already-played free cards stay played.
+  Also DEV ONLY: `showDevRefillButton` makes "[개발] 패 채우기" (`DevRefillHands`, SELECTION only): every living member gets
+  all spent cards back except a card chosen THIS round (`chosenThisRound`; `ChosenCard` keeps last round's card).
+  Each dev button needs its Inspector tick AND its `GameSettings.DevWinButton`/`DevSkipButton`/`DevRefillButton`
+  (set in the developer options); they stack under the quit/menu buttons, skipping hidden ones.
 - `Unit` - stats, deck/hand (`BuildFrames`, `SetPlacedEffects`, `ChooseCard`), shield, `TakeDamage`, `Heal`.
 - `Card` - number + `effect` (a `CardEffect` asset; null = attack), `frameIndex`, helpers `IsAttack`,
   `TargetsAllies`, `IsSelf`, `IsFree`, `EffectName`. To add an effect: write a new `CardEffect` kind (see Effects).
@@ -97,18 +107,24 @@ The developer is learning Unity and C# while building it, so this file also reco
 - Characters: six player prefabs in `playerenemy/Playercharacter/` (Jungian archetypes: 페르소나, 그림자,
   애니마, 트릭스터, 노인, 어머니). All art is placeholder and will be replaced by the developer's own.
   Each has its own Deck Preset named after them in `Decks/Deckpreset/` (first-pass balance, tune freely):
-  페르소나 HP22 defender 1 3 4 5 + 2방어 + 6도발; 그림자 HP16 hitter 4 5 6 6 7 + 3약화; 애니마 HP16 buffer
+  페르소나 HP22 defender 7 8 9 + 2방어 + 6도발; 그림자 HP16 hitter 4 5 6 6 7 + 3약화; 애니마 HP16 buffer
   1 2 4 5 + 3강화 + 6치료; 트릭스터 HP16 tricks 1 2 3 5 + 4약화 + 6서치; 노인 HP14 slow/strong 2 7 8 9 +
   5강화 + 1리필; 어머니 HP18 healer 1 2 3 + 4치료 + 5방어 + 6전체회복.
 - Special abilities (in progress, one character at a time): `CharacterAbility` (abstract ScriptableObject in
   `scripts/Abilities/`, menu Create > Battle > Ability > ...) set in `Unit.ability` on the prefab; always on,
-  every battle, enemies may have one. Moments: `OnRoundStart`, `DamageDealtMultiplier`, `DamageTakenMultiplier`,
-  `ShownName` (shown INSTEAD of the unit's name on the HUD, "" = normal name; also used in log notes). Abilities must keep NO per-battle state in their fields (one
-  asset may sit on many units); use `BattleSystem.RoundNumber` (1 = first round). Ability multipliers join
+  every battle, enemies may have one. Moments: `OnRoundStart`, `DamageDealtMultiplier(owner, battle)`,
+  `DamageTakenMultiplier(owner, battle)`, `ShownName(owner, battle)` (shown INSTEAD of the unit's name on the HUD,
+  "" = normal name; also used in log notes), `HudNote` (extra text after the HUD name only), `OnCardPlayed` (end of
+  `PlayCard`, so whiffed cards don't count; free cards do), `OnUnitKnockedOut`. Abilities must keep NO per-battle
+  state in their fields (one asset may sit on many units); use `BattleSystem.RoundNumber` (1 = first round),
+  `HasUsedAbility`/`MarkAbilityUsed` (once per battle) or `AbilityCounter`/`AddAbilityCounter` (a number per unit).
+  `RefreshDamageEffectHUD` is public for mid-round name changes. Ability multipliers join
   강화/약화 in `ModifiedDamage`, rounded once. Active abilities (a button) are planned: the user wants both
-  kinds. Assets live in `Assets/asset sample/Abilities/`. Done: 애니마 `FormChangeAbility` (forms alternate
-  each round, first form in round 1): 애니마 form deals/takes x0.5 (tank), 애니무스 form deals/takes x1.5. Her HUD
-  name becomes the form name in the form's color (blue 애니마 / red 애니무스). Form pictures: a prefab CHILD
+  kinds. Assets live in `Assets/asset sample/Abilities/`. Done: 애니마 `FormChangeAbility`: starts in forms[0]
+  every battle; the printed numbers of the cards she plays are summed (`AddAbilityCounter`) and when the total
+  reaches `cardTotalToChange` (30) she switches to forms[1] AT ONCE, for the rest of the battle (once, via
+  `MarkAbilityUsed`); HUD shows "(17/30)" via `HudNote` until then. 애니마 form is normal (x1/x1), 애니무스
+  form deals x3 damage (takes x1); numbers live in the asset's Forms list. Her HUD name becomes the form name in the form's color (blue 애니마 / red 애니무스). Form pictures: a prefab CHILD
   named exactly like a form is switched on in that form and off in the others (애니마 prefab has children
   "애니마" and "애니무스"; 애니무스 starts inactive so round 1 / the party select show 애니마).
   Done: 트릭스터 `RevealCardAbility` "간파": an enemy hit by her attack card (moment `OnAttackHit`, called in
@@ -116,17 +132,97 @@ The developer is learning Unity and C# while building it, so this file also reco
   NEXT round only, `RevealMarkedEnemies` makes it pick card AND target early (it can't see party cards), stores
   it in `earlyEnemyChoices` (used by `ResolveRound`), logs it and shows a `MiniCard` (static, `Card/`) above the
   enemy's HUD (`revealedCardSize`/`revealedCardOffset`). Cleared next round start and in `EndBattle`.
+  Done: 페르소나 `HunterAbility` "사냥꾼": while she stands, EVERY attack by her team that hits an enemy leaves one
+  표식 (new moment `OnAnyAttackHit(owner, attacker, target)`, asked of every standing unit's ability in `ApplyAttack`
+  after the hit, so a 표식 helps from the NEXT attack). 표식 live in `BattleSystem.markStacks` (unit -> list of rounds
+  left per 표식): `AddMark(target, rounds, maxStacks)` (full = renew the shortest), `MarkCount`, `TickMarks` at round
+  end (the placing round counts). Asset: `bonusPerStack` 2 (`[FormerlySerializedAs("bonusDamage")]`), `maxStacks`
+  6, `markRounds` 6. Status icon 표식 with the count. Existing 표식 keep working if she falls. The old 0 표식 card
+  is gone from her deck; `MarkEffect` now adds one 표식 (kept for a future reward). Ability moment
+  `BonusDamage(owner, attacker, defender)` is asked of EVERY unit's ability for every attack; 사냥꾼 returns
+  `MarkCount * bonusPerStack` when the owner's team hits a marked enemy. Flat bonuses are
+  added after the multipliers and rounding in `ModifiedDamage` (log note names the ability, e.g. "사냥꾼 +2").
+  Done: 그림자 `BerserkerAbility` "광전사": +`bonusPerStep` (2) own attack damage per full `stepPercent` (20%) of max HP
+  missing (via `BonusDamage`); at `immuneAtHP` (3) or less his cards ignore clashes (ability moment `IgnoresClash`,
+  checked in `BattleSystem.IgnoresClash` with the artifacts; other cards still whiff). `ShownName` = name + red "+N"
+  and "불굴"; `RefreshHUD` now also redraws the name line for units with an ability (HP-based names).
+  Done (untested): 어머니 `ResurrectAbility` "위대한 어머니": once per battle, the first TEAMMATE knocked out (not
+  herself) comes straight back with `revivePercent` (100) of max HP, even while she is down. Moment
+  `OnUnitKnockedOut(owner, fallen, battle)` (coroutine, asked of EVERY unit, dead owners too) runs at the end of
+  `ShowFallIfDown`, before the win/loss check. Once-per-battle state lives in `BattleSystem` (`HasUsedAbility`,
+  `MarkAbilityUsed`); `ReviveUnit` heals from 0 and plays `BattleAnimator.PlayRevive` (undoes `PlayDeath` from
+  its saved look). A revived unit whose card hasn't resolved yet still plays it this round.
+  Done (untested): 노인 `ForesightAbility` "예지": every round start (`OnRoundStart`, party owner only, while standing)
+  `revealCount` (1) random living enemies not already pending (`BattleSystem.IsRevealPending`) are added with
+  `RevealNextRound`; this works for the SAME round because `RevealMarkedEnemies` runs right after `OnRoundStart`.
 - `EnemyBehavior` (ScriptableObject) - enemy personalities: card strategy (Random, Highest, LowWhenHurt,
   MatchPartyCard) and target strategy (Random, LowestHP), plus a `canSeePartyCards` switch.
-- `BattleHUD` - per-unit panel (name, level, HP, shield text, highlight colors, target picking).
+- `BattleHUD` - per-unit panel (name or ability `ShownName`, level, HP, shield text, highlight colors, target
+  picking). It no longer shows 강화/약화/표식/도발 tags in the name line.
+- `StatusIconRow` (`Battlefunctions/`) - code-built row of status icons over each unit's HEAD (follows the unit's
+  enabled SpriteRenderers each `LateUpdate`, world -> screen -> Canvas; hidden while knocked out). One per unit,
+  made by `BattleSystem.StatusRowFor`; `RefreshDamageEffectHUD` -> `StatusesOf(unit)` lists 강화/약화 (rounds in
+  the corner), 표식 (count in the corner, each 사냥꾼's bonus in the tooltip), 도발 / 도발 예정. Icons are `ArtifactIcon.CreateCustom` (hover tooltip; no
+  picture = colored square with a letter). Pictures/size/offset: `BattleSystem` "Status icons" header. A new
+  status = add it in `StatusesOf`.
 - `HandDisplay`, `CardView`, `TargetArrow`, `PointerInput` - the fanned hand, hover/click/drag play,
   and the curved target arrow.
-- `BattleAnimator` - code-made animations: attack lunge, heal, shield, clash, death.
-- `EndScreen` - victory/defeat panel with Retry, a "지도로" button after a won map battle, an optional
+- `BattleAnimator` - code-made animations: attack lunge, heal, shield, clash, death, revive.
+- `EndScreen` - victory/defeat panel with Retry (resets the run, loads `menuSceneName` "MainMenu"; "" = old
+  `restartSceneName`), a "지도로" button after a won map battle, an optional
   "다음 전투" (next stage) button shown after a win when another stage is left, and an optional
   `exitButton` ("게임 종료", always shown).
+- `MainMenu` (`UI/`, on the Canvas of its OWN scene `MainMenu`, the first scene) - code-built menu: title text
+  `gameTitle` (or `logoPicture` instead), optional `backgroundPicture`, buttons 시작 (`RunMemory.Reset` +
+  `StageMemory.Reset` + `SaveSystem.Delete`, load `mapSceneName`; with a run saved a 예/아니요 box asks first),
+  이어하기 (only while a save or a run in memory exists; loads the save, then opens the battle / rest / map scene
+  it was in), 설정 (loads `optionsSceneName` "OptionsScene"), 게임 종료. Needs `partyData`, `map`, `rewardPool` for loading.
+  The map has a "메인 메뉴" corner button under 게임 종료 (`MapScreen.menuSceneName`, keeps the run).
+- `GameSettings` (static, `UI/`) - the player's options in `PlayerPrefs` (NOT the save file; read fresh every time,
+  so no static state): `Fullscreen`, `ResolutionIndex` (16:9 list filtered by `AvailableResolutions`), `VSync`,
+  `FpsIndex` (`FpsChoices` 30/60/120/144/무제한), `MasterVolume` (= `AudioListener.volume`), `MusicVolume`/`SfxVolume`
+  (stored only: future AudioSources should multiply by them), `BattleSpeedIndex`/`BattleSpeed` (`SpeedChoices` x1/1.5/2/3),
+  `SkipAnimations`, `ShowFps`, `CardSizeIndex`/`CardSize` (작게 0.85 / 보통 1 / 크게 1.15, multiplied into
+  `HandDisplay.handScale` in its `Awake`), `ScreenShake` (off = `BattleAnimator.Shake` just waits), `BattleLogOpen`
+  (`PanelToggle.useLogOption`), `MessageTimeIndex`/`MessageTime` (짧게 0.5 / 보통 1 / 길게 1.5, multiplies `ReadingPause`),
+  DEV ONLY `DevWinButton`/`DevSkipButton`/`DevRefillButton` (keys "dev_...", set in DevOptionsScreen, NOT in `allKeys`,
+  so 기본값으로 leaves them), `ResetToDefaults` (deletes every key in `allKeys`).
+  Setters apply and `Store()` at once, EXCEPT the volumes (sliders): `OptionsScreen.OnDestroy` stores them.
+  `ApplyOnStart` (AfterSceneLoad) applies them at launch (screen only if the player changed it before) and makes
+  the `FpsCounter`. Screen mode/resolution do nothing in the Editor.
+  Battle use: `BattleSystem.Start` sets `Time.timeScale = BattleSpeed` (`OnDestroy` puts it back to 1), and
+  `AnimationsOn` (animator present AND not skipping) gates attack/heal/shield/damage-effect/clash animations;
+  death and revive always play. A new option = a property (+ its key in `allKeys`) here + a row in `OptionsScreen`.
+- `FpsCounter` (`UI/`) - one `DontDestroyOnLoad` object made by `GameSettings`, draws "NN FPS" top-left with `OnGUI`
+  while `ShowFps` is on (uses `unscaledDeltaTime`, so battle speed doesn't skew it).
+- `OptionsScreen` (`UI/`, on the Canvas of its OWN scene `OptionsScene`, opened from the main menu only) - code-built,
+  rebuilt after every < > click: three columns (화면 / 소리 + 표시 / 전투) of rows "name  <  value  >"; volumes are
+  code-built `Slider`s (`AddSlider`, rounded to whole %, only their own % text updates, no rebuild while dragging).
+  Names and values shrink to fit (`FitText`). Bottom buttons 기본값으로, 저장 데이터 삭제 (예/아니요 box,
+  `SaveSystem.Delete` + `RunMemory.Reset`) and 뒤로 (`menuSceneName`). The column width is clamped to fit the Canvas.
+- `DevOptionsScreen` (`UI/`, DEV ONLY, OWN scene `DevOptionsScene`, opened by the main menu's top-right
+  "[개발] 개발자 옵션" corner button (`MainMenu.showDevOptionsButton`/`devOptionsSceneName`)) - code-built, separate
+  from 설정. Left: on/off for the three battle dev buttons. Right: card editor for the run's party (needs
+  `partyData`, `map`, `rewardPool`; loads the saved run first if none is in memory): member tabs, "+ 카드 추가"
+  (up to `maxCards` 10), "덱 되돌리기", and per card "< number >" (`minNumber` 0..`maxNumber` 20), an effect BUTTON
+  in the effect's color that opens `ShowPicker` (a cover box with one button per choice, 4 per row, + 취소):
+  "공격" = none, then every effect from `SaveLookup`, sorted by name; and 삭제 (min 1 card). Every change ->
+  `RunMemory.SetDeckOverride` (whole run, saved). Left, under the battle toggles: 유물 for the selected member:
+  "+ 유물 추가" (picker of artifacts nobody owns -> `RunMemory.GiveArtifact`) and each held one as a "(삭제)" button
+  (`RunMemory.RemoveArtifact`, DEV ONLY, takes its max HP bonus back off the saved HP, min 1; up to 5 shown).
+  Avoid symbols like ▼ ✕ in labels: the Korean font may not have them.
+- Dev-edited decks: `RunMemory.deckOverrides` (member -> full card list; `DeckOverrideOf`, `SetDeckOverride`,
+  `ClearDeckOverride`, `CurrentDeckOf(member, prefabUnit)`), saved as `RunSaveData.deckCards` (`SavedDeckCard`
+  member/number/effect name, "" = attack). `ApplyPlacedEffects` also calls `Unit.SetDeckOverride`; `Unit.BuildFrames`
+  uses the override INSTEAD of preset + placed effects. `PlaceEffect` writes placed effects AND the override, so
+  덱 되돌리기 keeps rewards. `SaveLookup` now also collects the roster's own Deck Preset effects.
+- `PanelToggle` (`UI/`) - on a Button: click opens/closes `panel` (`startOpen`, or the 전투 로그 열기 option while
+  `useLogOption` is ticked (default), optional `label` swaps 로그/닫기). The battle log is hidden behind one.
+- Battle layout (SampleScene, set by hand in the Editor, Slay-the-Spire style): party on the LEFT, enemies on the RIGHT,
+  member/enemy 1 at the front (nearest the middle), staggered (slot 2 raised); each HUD panel sits under its unit.
 - `GameQuit` (static, `UI/`) - `Quit()`: `Application.Quit` in a build, stops Play mode in the Editor.
-  Used by "게임 종료" on the map, the party select screen (top-right, `UIBuilder.CreateCornerButton`) and EndScreen.
+  Used by "게임 종료" on the main menu, the map, the battle scene, the party select screen (top-right, `UIBuilder.CreateCornerButton`)
+  and EndScreen.
 - `EnemySetup` (ScriptableObject) - one stage's enemies: per entry a prefab plus optional Deck Preset and
   Enemy Behavior overrides. `BattleSystem.stages` lists them in order (used instead of `enemyPrefabs`).
 - `StageMemory` - static current stage number for the Stages fallback.
@@ -147,16 +243,29 @@ The developer is learning Unity and C# while building it, so this file also reco
   `Assets/asset sample/Conversations/`. No conversation fits = just heal.
 - `RunMemory` - static run state: current node, visited nodes, the battle to start (`BattleSetup`,
   `BattleIsFinal`, `InMapBattle`), the picked party (`HasChosenParty`, `SetParty`, `PartyPrefabs`),
-  party HP (`SavePartyHP`, `ApplyPartyHP`, `SetPartyHP`), artifacts, placed effects and seen rest conversations. EndScreen's "지도로" button returns to the map.
+  party HP (`SavePartyHP`, `ApplyPartyHP`, `SetPartyHP`), artifacts, placed effects and seen rest conversations
+  (by NAME). EndScreen's "지도로" button returns to the map. Every change calls `Changed()`, which writes the save
+  file (only once a party is picked). Also `BattleWon` (`MarkBattleWon`), `InRest` (`EnterRest`/`LeaveRest`),
+  `EndRun` (defeat or boss beaten: deletes the save, saves nothing more until `Reset`), `ToSaveData`/`Restore`.
+- `SaveSystem` (static, `Map/`) - ONE save file, `Application.persistentDataPath/run_save.json` (JSON via
+  `JsonUtility`; `HasSave`, `Save`, `Load`, `Delete`; `Version` 1). `RunSaveData` holds asset NAMES; `SaveLookup`
+  finds them again in PartyData (roster + memberPrefabs), the RewardPool and the map's Enemy Setup rewards, so
+  renaming an asset breaks old saves for it. Closed mid-battle = 이어하기 restarts that battle from its start (HP as
+  saved before it); closed after a win (reward/end screen) = back to the map; closed in the rest room = it opens again.
 
 ## Gotchas learned the hard way
+- A MonoBehaviour field whose "unset" meaning is `null` (like `Unit.deckOverride`) must be `[System.NonSerialized]`:
+  when Unity reloads scripts in the Editor it can rebuild an unset List as an EMPTY list, even on prefabs. Also treat
+  an empty list as "none" in code.
 - Read the mouse ONLY through `PointerInput`. It works with the old Input Manager and the new Input
   System. Calling `UnityEngine.Input` directly can throw errors.
 - Use current Unity 6 APIs (for example `FindAnyObjectByType`, not `FindObjectOfType` or
   `FindFirstObjectByType`). The built-in font (`UIBuilder.FontOrDefault` falls back to it) has NO
   Korean glyphs, so pass in the project's Korean font.
 - In `ResolveRound` the order per card is: actor down -> clash (whiff) -> taunt redirect -> target down
-  -> play. The clash comes before the target check so a clash is always announced.
+  -> play. The clash comes before the target check so a clash is always announced. Clashes are decided
+  per number by `MarkClashes` just before that number's FIRST card plays (not at round start), so HP
+  changes earlier in the round count (그림자 reaching 불굴 mid-round). A knocked-out unit's card still clashes.
 - The main Canvas is probably Screen Space - Camera, so sprites can draw OVER UI unless the Canvas's
   Order in Layer is higher than the sprites'.
 - `HandDisplay` moves its container to the bottom-centre of the root Canvas at runtime and disables
@@ -179,7 +288,7 @@ The developer is learning Unity and C# while building it, so this file also reco
 - Built to grow: `Artifact` (abstract ScriptableObject in `scripts/Artifacts/`) has "moment" methods
   (`MaxHPBonus`, `OnBattleStart`, `IgnoresClash`, `OnBattleWon`, `ModifyCardStrength`); each kind is one subclass script with
   its own Create menu entry (Battle > Artifact > ...). A new kind = a new script; add a moment to
-  `Artifact` only if no existing one fits. Kinds so far: HealAfterWin, MaxHP, NoEnemyWhiff, CardStrength (whose cards: Holder/Allies/Enemies; numbers: All/Even/Odd; amount +/-). CardStrength changes only a card's STRENGTH (`BattleSystem.CardStrength`, every holder's artifacts are asked, min 0); speed and the clash check keep the printed number.
+  `Artifact` only if no existing one fits. Moments also: `OnDealtDamage` / `OnHitByAttack` (coroutines, run in `ApplyAttack` after the hit; hpDamage = past the shield). Kinds so far: HealAfterWin, MaxHP, NoEnemyWhiff, StartShield (shield at battle start, round 1 only), Lifesteal 흡혈 (heal % of HP damage dealt), Thorns 가시 (attacker takes fixed damage back via `ApplyDirectDamage`, which never sets off moments), CardStrength (whose cards: Holder/Allies/Enemies; numbers: All/Even/Odd; amount +/-). CardStrength changes only a card's STRENGTH (`BattleSystem.CardStrength`, every holder's artifacts are asked, min 0); speed and the clash check keep the printed number.
 - After a won map battle: knocked-out members get up with 1 HP, THEN `OnBattleWon` runs, THEN HP is saved.
 - Steps: 1 (DONE) system + 3 kinds. 2 (DONE): `RewardScreen` (code-built panel, in the battle scene)
   after a won map battle, before the end screen: up to 3 random from `EnemySetup.rewards` (not already
@@ -190,25 +299,39 @@ The developer is learning Unity and C# while building it, so this file also reco
   children of the name Text and move when 강화/약화 tags change it; assumes a left-aligned name).
   Hover uses EventSystem pointer events, not `PointerInput`.
 
+## Rewards
+- Every `Artifact` and `CardEffect` has `rarity` (`Rarity` Common/Uncommon/Rare = 일반/고급/희귀, enum in `RewardPool.cs`).
+  `RewardPool` asset (`Assets/asset sample/RewardPool.asset`, set in `BattleSystem.rewardPool`) lists every
+  winnable artifact and effect; after a won map battle `PickOffers` gives `offerCount` (3) distinct offers: roll a
+  rarity by weight (60/30/10) among rarities still present, then a random item of it (owned artifacts excluded).
+  No pool set = the old per-fight `EnemySetup.rewards`/`effectRewards`. RewardScreen shows "유물 · 희귀" in the rarity color.
+  `BattleSystem.ApplyAttack` is public with `ignoreShield` and an `onDealt` callback for attack effects.
+
 ## Effects (agreed design; replaces the old "special cards" and loadout effects)
 - ONE kind of thing: an effect asset. `CardEffect` (abstract ScriptableObject in `scripts/Effects/`) with
   `cardName` (read `DisplayName`: Card Name, or the file name if empty/old default "특수 카드"),
   `description`, `icon`, `color`, `target` (`EffectTarget` Enemy/Ally/Self), `usesTurn`, and ONE moment:
   `Play(user, target, strength, played, battle)` (abstract coroutine). One script per kind, menu
   Create > Battle > Effect > ...; a kind's constructor only sets STARTING Inspector values.
-- Kinds: HealEffect, ShieldEffect, DamageUpEffect, DamageDownEffect (basic), RefillHandEffect [free]
+- Kinds: HealEffect, ShieldEffect, DamageUpEffect, DamageDownEffect (basic), PierceAttackEffect 관통 (ignores shields), DrainAttackEffect 흡혈 공격 (heals the HP damage dealt), AllEnemiesAttackEffect 전체 공격 (every living enemy, damagePercent 50; `NeedsLivingTarget` false so a fallen clicked target doesn't cancel it), RefillHandEffect [free]
   (all spent cards back except the played frame), TakeBackEffect [free] (player picks ONE spent card, not
   the played frame and not a RefillHand one; enemies get a random one), PartyCareEffect (Heal or Shield
-  every living ally of the user by the strength), TauntEffect (sets the user's side taunter; cards from
-  the other team aimed at that side and resolving LATER this round go to the taunter; shield = strength).
+  every living ally of the user by the strength), TauntEffect 도발 (does nothing the round it is played:
+  `SetTaunt(user, strength)` schedules it; at the start of the NEXT round `StartPendingTaunts` (in
+  `BeginSelectionPhase`, before `RevealMarkedEnemies`) gives shield = strength and a "도발" HUD tag, and for
+  that WHOLE round every card from the other team aimed at that side goes to the taunter, whatever its speed).
   (The last four were "...Card"; renamed with their .meta files kept, so assets stay linked.)
 - Every card: number = speed, strength (via `BattleSystem.CardStrength`, artifacts) and clash, for ALL
   effects. `BattleSystem.PlayCard` plays any card (attack, or `effect.Play`; Self effects get a
   "X이(가) 이름 사용!" log line). FREE (party only, `usesTurn` off): `PlayEffectNow` runs it right away
   on the chosen target during selection, then the member still picks a card (undo blocked meanwhile;
   the free card can't be undone). Enemies always treat effects as their play.
-- Taunt: `partyTaunter` / `enemyTaunter`, applied in the play-out loop (and in `ChooseTargetFor` for a
-  free party taunt), cleared at round end. Public helpers for kinds: `ApplyHeal`, `ApplyShield`,
+- Taunt: `pendingPartyTaunter` / `pendingEnemyTaunter` (+ shield) wait one round, then become
+  `partyTaunter` / `enemyTaunter` (active), applied in the play-out loop and in `ChooseTargetFor`,
+  cleared at round end. `IsTaunting` / `IsTauntPending` give the 도발 status icon
+  during the taunt round and a see-through "도발 예정" one from playing it until then. While an ENEMY taunts, `ShowTargetsFor`
+  lights up only that enemy for party attacks/Enemy effects. Taunt messages name the side (`Announce` is public),
+  and each redirected card is logged ("도발: X의 공격이 Y에게 향합니다"). Public helpers for kinds: `ApplyHeal`, `ApplyShield`,
   `ApplyDamageEffect(giver, target, isUp, rounds)`, `LivingAlliesOf`, `IsPartyMember`, `SetTaunt`,
   `AddLog`, `PickCard`. Unit helpers: `SpendCard`, `SpentCards`, `ReturnCard`, `ReturnSpentCards`.
 - Hand: caption = effect name (or `HandDisplay.attackCaption`), color = effect color. An effect icon

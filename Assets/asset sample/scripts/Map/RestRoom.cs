@@ -74,7 +74,11 @@ public class RestRoom : MonoBehaviour
 	// party, and go back to the map when the player is done.
 	void Start()
 	{
-		Show(RunMemory.PartyPrefabs(partyData), () => SceneManager.LoadScene(mapSceneName));
+		Show(RunMemory.PartyPrefabs(partyData), () =>
+		{
+			RunMemory.LeaveRest(); // the rest is over (saved)
+			SceneManager.LoadScene(mapSceneName);
+		});
 	}
 
 	// Shows the rest room.

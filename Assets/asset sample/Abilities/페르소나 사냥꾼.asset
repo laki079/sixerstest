@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 42fdd9c7880be7c14cbdbe9c3272834f, type: 3}
+  m_Name: "\uD398\uB974\uC18C\uB098 \uC0AC\uB0E5\uAFBC"
+  m_EditorClassIdentifier: Assembly-CSharp::HunterAbility
+  abilityName: "\uC0AC\uB0E5\uAFBC"
+  description: "아군의 공격에 맞은 적에게 표식을 남깁니다(최대 6개, 각 6라운드). 표식 1개마다 아군의 공격 피해 +2."
+  bonusPerStack: 2
+  maxStacks: 6
+  markRounds: 6

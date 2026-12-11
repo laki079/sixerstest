@@ -51,7 +51,13 @@ public class MapScreen : MonoBehaviour
 	public string battleLabel = "전투";
 	public string bossLabel = "보스";
 	public string emptyLabel = "빈 방";
-	public string restLabel = "휴식";	public string exitText = "게임 종료";
+	public string restLabel = "휴식";
+	public string exitText = "게임 종료";
+	public string menuText = "메인 메뉴";
+
+	// The main menu scene (see MainMenu), opened by the "메인 메뉴" button. The
+	// run is kept, so the menu's 이어하기 comes back to it. "" = no button.
+	public string menuSceneName = "MainMenu";
 
 	[Header("Look")]
 	// Optional: a picture for the nodes, for example a white circle. Empty =
@@ -257,6 +263,7 @@ public class MapScreen : MonoBehaviour
 		if (node.type == MapNodeType.Rest)
 		{
 			RunMemory.MoveTo(index);
+			RunMemory.EnterRest(); // saved, so 이어하기 opens the rest room again
 			SceneManager.LoadScene(restSceneName);
 			return;
 		}
@@ -293,6 +300,15 @@ public class MapScreen : MonoBehaviour
 		// "게임 종료" in the top-right corner closes the game (see GameQuit).
 		UIBuilder.CreateCornerButton(screenRoot.transform, "Exit", exitText, activeFont, fontSize - 6,
 			new Vector2(220f, 70f), emptyColor, new Color(0.12f, 0.1f, 0.1f), GameQuit.Quit);
+
+		// "메인 메뉴" just under it: back to the menu, keeping the run.
+		if (!string.IsNullOrEmpty(menuSceneName))
+		{
+			Button menu = UIBuilder.CreateCornerButton(screenRoot.transform, "Menu", menuText, activeFont, fontSize - 6,
+				new Vector2(220f, 70f), emptyColor, new Color(0.12f, 0.1f, 0.1f),
+				() => SceneManager.LoadScene(menuSceneName));
+			((RectTransform)menu.transform).anchoredPosition = new Vector2(-30f, -110f);
+		}
 
 		// THE SCROLLING MAP
 		// "Viewport" = the window you look through (between the margins). Things
