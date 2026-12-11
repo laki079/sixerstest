@@ -2174,8 +2174,6 @@ MonoBehaviour:
   shieldTextColor: {r: 0.2, g: 0.45, b: 1, a: 1}
   damageUpColor: {r: 1, g: 0.75, b: 0.45, a: 1}
   damageDownColor: {r: 0.8, g: 0.65, b: 1, a: 1}
-  damageUpTagColor: '#FF9933'
-  damageDownTagColor: '#B27FFF'
   artifactIconSize: 28
   defeatedColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   selfButton: {fileID: 1397774865}
@@ -2631,7 +2629,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &561775138
 RectTransform:
   m_ObjectHideFlags: 0
@@ -3302,8 +3300,6 @@ MonoBehaviour:
   shieldTextColor: {r: 0.2, g: 0.45, b: 1, a: 1}
   damageUpColor: {r: 1, g: 0.75, b: 0.45, a: 1}
   damageDownColor: {r: 0.8, g: 0.65, b: 1, a: 1}
-  damageUpTagColor: '#FF9933'
-  damageDownTagColor: '#B27FFF'
   artifactIconSize: 28
   defeatedColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   selfButton: {fileID: 1474368508}
@@ -3560,6 +3556,7 @@ MonoBehaviour:
   exitButton: {fileID: 1697789463}
   mapSceneName: MapScene
   restartSceneName: MapScene
+  menuSceneName: MainMenu
   victoryText: "\uC2B9\uB9AC!"
   defeatText: "\uD328\uBC30..."
   allClearText: "\uBAA8\uB4E0 \uC2A4\uD14C\uC774\uC9C0 \uD074\uB9AC\uC5B4!"
@@ -3945,8 +3942,6 @@ MonoBehaviour:
   shieldTextColor: {r: 0.2, g: 0.45, b: 1, a: 1}
   damageUpColor: {r: 1, g: 0.75, b: 0.45, a: 1}
   damageDownColor: {r: 0.8, g: 0.65, b: 1, a: 1}
-  damageUpTagColor: '#FF9933'
-  damageDownTagColor: '#B27FFF'
   artifactIconSize: 28
   defeatedColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   selfButton: {fileID: 25765794}
@@ -4997,6 +4992,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PanelToggle
   panel: {fileID: 240617453}
   startOpen: 0
+  useLogOption: 1
   label: {fileID: 1040796881}
   openText: "\uB85C\uADF8"
   closeText: "\uB2EB\uAE30"
@@ -6010,8 +6006,6 @@ MonoBehaviour:
   shieldTextColor: {r: 0.2, g: 0.45, b: 1, a: 1}
   damageUpColor: {r: 1, g: 0.75, b: 0.45, a: 1}
   damageDownColor: {r: 0.8, g: 0.65, b: 1, a: 1}
-  damageUpTagColor: '#FF9933'
-  damageDownTagColor: '#B27FFF'
   artifactIconSize: 28
   defeatedColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   selfButton: {fileID: 389609032}
@@ -7467,7 +7461,21 @@ MonoBehaviour:
   damageDownMultiplier: 0.5
   revealedCardSize: {x: 70, y: 100}
   revealedCardOffset: {x: 0, y: 10}
+  damageUpIcon: {fileID: 0}
+  damageDownIcon: {fileID: 0}
+  markIcon: {fileID: 0}
+  tauntIcon: {fileID: 0}
+  statusIconSize: 40
+  statusIconOffset: {x: 0, y: 10}
+  showQuitButton: 1
+  quitText: "\uAC8C\uC784 \uC885\uB8CC"
+  quitButtonSize: {x: 220, y: 70}
+  showMenuButton: 1
+  menuText: "\uBA54\uC778 \uBA54\uB274"
+  menuSceneName: MainMenu
   showDevWinButton: 1
+  showDevSkipButton: 1
+  showDevRefillButton: 1
   state: 0
 --- !u!4 &1714929644
 Transform:
@@ -7512,6 +7520,8 @@ MonoBehaviour:
   deathTime: 0.8
   tipAngle: 90
   sinkFraction: 0.25
+  reviveTime: 0.8
+  reviveFlashColor: {r: 1, g: 0.95, b: 0.5, a: 1}
 --- !u!1 &1715227581
 GameObject:
   m_ObjectHideFlags: 0
@@ -7693,8 +7703,6 @@ MonoBehaviour:
   shieldTextColor: {r: 0.2, g: 0.45, b: 1, a: 1}
   damageUpColor: {r: 1, g: 0.75, b: 0.45, a: 1}
   damageDownColor: {r: 0.8, g: 0.65, b: 1, a: 1}
-  damageUpTagColor: '#FF9933'
-  damageDownTagColor: '#B27FFF'
   artifactIconSize: 28
   defeatedColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   selfButton: {fileID: 1274359968}
@@ -8962,8 +8970,6 @@ MonoBehaviour:
   shieldTextColor: {r: 0.2, g: 0.45, b: 1, a: 1}
   damageUpColor: {r: 1, g: 0.75, b: 0.45, a: 1}
   damageDownColor: {r: 0.8, g: 0.65, b: 1, a: 1}
-  damageUpTagColor: '#FF9933'
-  damageDownTagColor: '#B27FFF'
   artifactIconSize: 28
   defeatedColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   selfButton: {fileID: 1556880853}

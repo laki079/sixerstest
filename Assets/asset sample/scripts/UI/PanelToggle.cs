@@ -17,6 +17,10 @@ public class PanelToggle : MonoBehaviour
 	// Is the panel open when the scene starts?
 	public bool startOpen = false;
 
+	// Ticked: the 설정 option "전투 로그 열기" decides instead of Start Open
+	// (see GameSettings). Untick it for any panel that isn't the battle log.
+	public bool useLogOption = true;
+
 	// Optional: the button's own Text, and the words it shows.
 	public Text label;
 	public string openText = "로그";    // shown while the panel is CLOSED (click to open)
@@ -29,7 +33,7 @@ public class PanelToggle : MonoBehaviour
 		if (button != null)
 			button.onClick.AddListener(Toggle);
 
-		SetOpen(startOpen);
+		SetOpen(useLogOption ? GameSettings.BattleLogOpen : startOpen);
 	}
 
 	public void Toggle()

@@ -23,9 +23,9 @@ The developer is learning Unity and C# while building it, so this file also reco
 - Scripts live in `Assets/asset sample/scripts/`, in subfolders: `Battlefunctions/` (BattleSystem,
   BattleHUD, BattleAnimator, EndScreen), `Card/` (Card, CardView, DeckPreset, HandDisplay,
   PointerInput, TargetArrow), `playerenemy/` (Unit, EnemyBehavior, EnemySetup, PartyData, StageMemory),
-  `Map/` (MapData, MapScreen, RunMemory), `Artifacts/`, `Effects/` and `UI/` (UIBuilder). Scenes: `MapScene` (where the
-  game starts), `SampleScene` (battle) and `RestScene` (rest room). All must be in File > Build Profiles > Scene List, with
-  MapScene first. (The Loadout scene was removed.)
+  `Map/` (MapData, MapScreen, RunMemory, SaveSystem), `Artifacts/`, `Effects/` and `UI/` (UIBuilder, MainMenu, OptionsScreen, GameSettings, GameQuit). Scenes: `MainMenu` (where the
+  game starts), `MapScene` (the run), `SampleScene` (battle), `RestScene` (rest room), `OptionsScene` (설정) and `DevOptionsScene` (DEV ONLY). All must be in File > Build
+  Profiles > Scene List, with MainMenu first. (The Loadout scene was removed.)
 - Game resolution is locked to 16:9 (reference 1920x1080). Fullscreen letterboxing is postponed.
 - The project's Korean font is `Assets/asset sample/Fonts/NanumSquareRoundB.ttf` (Nanum, SIL OFL).
   `Orange kid.ttf` has no Korean.
@@ -63,7 +63,7 @@ The developer is learning Unity and C# while building it, so this file also reco
   node's `nextNodes`. Node types: `Battle` (fights its Enemy Setup; a win returns to the map),
   `Rest` (the party talks in a visual-novel box, then heals; see RestRoom) and `Empty` (placeholder, nothing happens yet; lore rooms, shops, treasure will come). A battle node with
   no next nodes is the boss: winning it clears the run. Defeat or Retry = ALL progress lost, back to the
-  start of the map (like stopping and pressing Play). `RunMemory` holds the run.
+  main menu (like stopping and pressing Play); 시작 there begins a new run. `RunMemory` holds the run.
 - Party HP carries over between map battles (saved by party position on a WIN, put back when the next
   map battle starts). A member knocked out in a won battle comes back with 1 HP. Battles NOT started
   from the map always start at full HP.
@@ -75,13 +75,20 @@ The developer is learning Unity and C# while building it, so this file also reco
 ## Scripts
 - `BattleSystem` - the battle state machine (START/SELECTION/RESOLVE/WON/LOST), spawning into slots,
   selection flow, `ResolveRound`, Apply* methods (all use `AnimateOrApply` + `ReadingPause`),
-  `ClearAllShields`, `EndBattle`. Small helpers: `AddLog` (public), `Announce` (main box + log),
+  `ClearAllShields`, `EndBattle`. `showQuitButton` makes a "게임 종료" top-right corner button (`CreateQuitButton`,
+  `GameQuit.Quit`) and `showMenuButton` a "메인 메뉴" one under it (`GoToMainMenu` loads `menuSceneName`; the run
+  stays saved, so 이어하기 restarts the battle; after a defeat or boss win it resets the run first); the dev buttons
+  stack under them via `DevButtonsTop`). Small helpers: `AddLog` (public), `Announce` (main box + log),
   `AllUnits`, `RefreshHUD`. DEV ONLY (remove before release): `showDevWinButton` makes a
   "[개발] 즉시 승리" corner button (`CreateDevWinButton`/`DevWin`), usable only in SELECTION; it knocks
   out every enemy and calls the normal `EndBattle(true)` (rewards, HP saving and end screen still run).
   Also DEV ONLY: `showDevSkipButton` makes "[개발] 턴 넘기기" under it (`DevSkipRound`, SELECTION only): gives back
   every card chosen this round (like Undo) and resolves the round with ONLY enemy cards (`devSkipRound` ->
   `partySkips` in `ResolveRound`), for testing abilities. Already-played free cards stay played.
+  Also DEV ONLY: `showDevRefillButton` makes "[개발] 패 채우기" (`DevRefillHands`, SELECTION only): every living member gets
+  all spent cards back except a card chosen THIS round (`chosenThisRound`; `ChosenCard` keeps last round's card).
+  Each dev button needs its Inspector tick AND its `GameSettings.DevWinButton`/`DevSkipButton`/`DevRefillButton`
+  (set in the developer options); they stack under the quit/menu buttons, skipping hidden ones.
 - `Unit` - stats, deck/hand (`BuildFrames`, `SetPlacedEffects`, `ChooseCard`), shield, `TakeDamage`, `Heal`.
 - `Card` - number + `effect` (a `CardEffect` asset; null = attack), `frameIndex`, helpers `IsAttack`,
   `TargetsAllies`, `IsSelf`, `IsFree`, `EffectName`. To add an effect: write a new `CardEffect` kind (see Effects).
@@ -161,14 +168,61 @@ The developer is learning Unity and C# while building it, so this file also reco
 - `HandDisplay`, `CardView`, `TargetArrow`, `PointerInput` - the fanned hand, hover/click/drag play,
   and the curved target arrow.
 - `BattleAnimator` - code-made animations: attack lunge, heal, shield, clash, death, revive.
-- `EndScreen` - victory/defeat panel with Retry, a "지도로" button after a won map battle, an optional
+- `EndScreen` - victory/defeat panel with Retry (resets the run, loads `menuSceneName` "MainMenu"; "" = old
+  `restartSceneName`), a "지도로" button after a won map battle, an optional
   "다음 전투" (next stage) button shown after a win when another stage is left, and an optional
   `exitButton` ("게임 종료", always shown).
-- `PanelToggle` (`UI/`) - on a Button: click opens/closes `panel` (`startOpen`, optional `label` swaps 로그/닫기). The battle log is hidden behind one.
+- `MainMenu` (`UI/`, on the Canvas of its OWN scene `MainMenu`, the first scene) - code-built menu: title text
+  `gameTitle` (or `logoPicture` instead), optional `backgroundPicture`, buttons 시작 (`RunMemory.Reset` +
+  `StageMemory.Reset` + `SaveSystem.Delete`, load `mapSceneName`; with a run saved a 예/아니요 box asks first),
+  이어하기 (only while a save or a run in memory exists; loads the save, then opens the battle / rest / map scene
+  it was in), 설정 (loads `optionsSceneName` "OptionsScene"), 게임 종료. Needs `partyData`, `map`, `rewardPool` for loading.
+  The map has a "메인 메뉴" corner button under 게임 종료 (`MapScreen.menuSceneName`, keeps the run).
+- `GameSettings` (static, `UI/`) - the player's options in `PlayerPrefs` (NOT the save file; read fresh every time,
+  so no static state): `Fullscreen`, `ResolutionIndex` (16:9 list filtered by `AvailableResolutions`), `VSync`,
+  `FpsIndex` (`FpsChoices` 30/60/120/144/무제한), `MasterVolume` (= `AudioListener.volume`), `MusicVolume`/`SfxVolume`
+  (stored only: future AudioSources should multiply by them), `BattleSpeedIndex`/`BattleSpeed` (`SpeedChoices` x1/1.5/2/3),
+  `SkipAnimations`, `ShowFps`, `CardSizeIndex`/`CardSize` (작게 0.85 / 보통 1 / 크게 1.15, multiplied into
+  `HandDisplay.handScale` in its `Awake`), `ScreenShake` (off = `BattleAnimator.Shake` just waits), `BattleLogOpen`
+  (`PanelToggle.useLogOption`), `MessageTimeIndex`/`MessageTime` (짧게 0.5 / 보통 1 / 길게 1.5, multiplies `ReadingPause`),
+  DEV ONLY `DevWinButton`/`DevSkipButton`/`DevRefillButton` (keys "dev_...", set in DevOptionsScreen, NOT in `allKeys`,
+  so 기본값으로 leaves them), `ResetToDefaults` (deletes every key in `allKeys`).
+  Setters apply and `Store()` at once, EXCEPT the volumes (sliders): `OptionsScreen.OnDestroy` stores them.
+  `ApplyOnStart` (AfterSceneLoad) applies them at launch (screen only if the player changed it before) and makes
+  the `FpsCounter`. Screen mode/resolution do nothing in the Editor.
+  Battle use: `BattleSystem.Start` sets `Time.timeScale = BattleSpeed` (`OnDestroy` puts it back to 1), and
+  `AnimationsOn` (animator present AND not skipping) gates attack/heal/shield/damage-effect/clash animations;
+  death and revive always play. A new option = a property (+ its key in `allKeys`) here + a row in `OptionsScreen`.
+- `FpsCounter` (`UI/`) - one `DontDestroyOnLoad` object made by `GameSettings`, draws "NN FPS" top-left with `OnGUI`
+  while `ShowFps` is on (uses `unscaledDeltaTime`, so battle speed doesn't skew it).
+- `OptionsScreen` (`UI/`, on the Canvas of its OWN scene `OptionsScene`, opened from the main menu only) - code-built,
+  rebuilt after every < > click: three columns (화면 / 소리 + 표시 / 전투) of rows "name  <  value  >"; volumes are
+  code-built `Slider`s (`AddSlider`, rounded to whole %, only their own % text updates, no rebuild while dragging).
+  Names and values shrink to fit (`FitText`). Bottom buttons 기본값으로, 저장 데이터 삭제 (예/아니요 box,
+  `SaveSystem.Delete` + `RunMemory.Reset`) and 뒤로 (`menuSceneName`). The column width is clamped to fit the Canvas.
+- `DevOptionsScreen` (`UI/`, DEV ONLY, OWN scene `DevOptionsScene`, opened by the main menu's top-right
+  "[개발] 개발자 옵션" corner button (`MainMenu.showDevOptionsButton`/`devOptionsSceneName`)) - code-built, separate
+  from 설정. Left: on/off for the three battle dev buttons. Right: card editor for the run's party (needs
+  `partyData`, `map`, `rewardPool`; loads the saved run first if none is in memory): member tabs, "+ 카드 추가"
+  (up to `maxCards` 10), "덱 되돌리기", and per card "< number >" (`minNumber` 0..`maxNumber` 20), an effect BUTTON
+  in the effect's color that opens `ShowPicker` (a cover box with one button per choice, 4 per row, + 취소):
+  "공격" = none, then every effect from `SaveLookup`, sorted by name; and 삭제 (min 1 card). Every change ->
+  `RunMemory.SetDeckOverride` (whole run, saved). Left, under the battle toggles: 유물 for the selected member:
+  "+ 유물 추가" (picker of artifacts nobody owns -> `RunMemory.GiveArtifact`) and each held one as a "(삭제)" button
+  (`RunMemory.RemoveArtifact`, DEV ONLY, takes its max HP bonus back off the saved HP, min 1; up to 5 shown).
+  Avoid symbols like ▼ ✕ in labels: the Korean font may not have them.
+- Dev-edited decks: `RunMemory.deckOverrides` (member -> full card list; `DeckOverrideOf`, `SetDeckOverride`,
+  `ClearDeckOverride`, `CurrentDeckOf(member, prefabUnit)`), saved as `RunSaveData.deckCards` (`SavedDeckCard`
+  member/number/effect name, "" = attack). `ApplyPlacedEffects` also calls `Unit.SetDeckOverride`; `Unit.BuildFrames`
+  uses the override INSTEAD of preset + placed effects. `PlaceEffect` writes placed effects AND the override, so
+  덱 되돌리기 keeps rewards. `SaveLookup` now also collects the roster's own Deck Preset effects.
+- `PanelToggle` (`UI/`) - on a Button: click opens/closes `panel` (`startOpen`, or the 전투 로그 열기 option while
+  `useLogOption` is ticked (default), optional `label` swaps 로그/닫기). The battle log is hidden behind one.
 - Battle layout (SampleScene, set by hand in the Editor, Slay-the-Spire style): party on the LEFT, enemies on the RIGHT,
   member/enemy 1 at the front (nearest the middle), staggered (slot 2 raised); each HUD panel sits under its unit.
 - `GameQuit` (static, `UI/`) - `Quit()`: `Application.Quit` in a build, stops Play mode in the Editor.
-  Used by "게임 종료" on the map, the party select screen (top-right, `UIBuilder.CreateCornerButton`) and EndScreen.
+  Used by "게임 종료" on the main menu, the map, the battle scene, the party select screen (top-right, `UIBuilder.CreateCornerButton`)
+  and EndScreen.
 - `EnemySetup` (ScriptableObject) - one stage's enemies: per entry a prefab plus optional Deck Preset and
   Enemy Behavior overrides. `BattleSystem.stages` lists them in order (used instead of `enemyPrefabs`).
 - `StageMemory` - static current stage number for the Stages fallback.
@@ -189,9 +243,20 @@ The developer is learning Unity and C# while building it, so this file also reco
   `Assets/asset sample/Conversations/`. No conversation fits = just heal.
 - `RunMemory` - static run state: current node, visited nodes, the battle to start (`BattleSetup`,
   `BattleIsFinal`, `InMapBattle`), the picked party (`HasChosenParty`, `SetParty`, `PartyPrefabs`),
-  party HP (`SavePartyHP`, `ApplyPartyHP`, `SetPartyHP`), artifacts, placed effects and seen rest conversations. EndScreen's "지도로" button returns to the map.
+  party HP (`SavePartyHP`, `ApplyPartyHP`, `SetPartyHP`), artifacts, placed effects and seen rest conversations
+  (by NAME). EndScreen's "지도로" button returns to the map. Every change calls `Changed()`, which writes the save
+  file (only once a party is picked). Also `BattleWon` (`MarkBattleWon`), `InRest` (`EnterRest`/`LeaveRest`),
+  `EndRun` (defeat or boss beaten: deletes the save, saves nothing more until `Reset`), `ToSaveData`/`Restore`.
+- `SaveSystem` (static, `Map/`) - ONE save file, `Application.persistentDataPath/run_save.json` (JSON via
+  `JsonUtility`; `HasSave`, `Save`, `Load`, `Delete`; `Version` 1). `RunSaveData` holds asset NAMES; `SaveLookup`
+  finds them again in PartyData (roster + memberPrefabs), the RewardPool and the map's Enemy Setup rewards, so
+  renaming an asset breaks old saves for it. Closed mid-battle = 이어하기 restarts that battle from its start (HP as
+  saved before it); closed after a win (reward/end screen) = back to the map; closed in the rest room = it opens again.
 
 ## Gotchas learned the hard way
+- A MonoBehaviour field whose "unset" meaning is `null` (like `Unit.deckOverride`) must be `[System.NonSerialized]`:
+  when Unity reloads scripts in the Editor it can rebuild an unset List as an EMPTY list, even on prefabs. Also treat
+  an empty list as "none" in code.
 - Read the mouse ONLY through `PointerInput`. It works with the old Input Manager and the new Input
   System. Calling `UnityEngine.Input` directly can throw errors.
 - Use current Unity 6 APIs (for example `FindAnyObjectByType`, not `FindObjectOfType` or

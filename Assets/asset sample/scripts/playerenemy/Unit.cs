@@ -54,6 +54,14 @@ public class Unit : MonoBehaviour
     // effect now inside that frame. Empty when there are none.
     private Dictionary<int, CardEffect> placedEffects = new Dictionary<int, CardEffect>();
 
+    // DEV ONLY: a whole deck changed in the developer options (see RunMemory's
+    // dev-edited decks). null = none; when set, it is used INSTEAD of the Deck
+    // Preset and the placed effects.
+    // [System.NonSerialized] = Unity must never save or rebuild this field. (When
+    // Unity reloads scripts in the Editor it turns an unset list into an EMPTY
+    // list, which would look like "a deck with no cards".)
+    [System.NonSerialized] private List<Card> deckOverride;
+
     // A copy of the hand from just BEFORE the last card was chosen, so the
     // choice can be undone. null when there is nothing to undo.
     private List<Card> handBeforeChoice;
@@ -85,6 +93,18 @@ public class Unit : MonoBehaviour
     public List<Card> BuildFrames()
     {
         List<Card> frames = new List<Card>();
+
+        // A dev-edited deck replaces everything below (copied, like the preset).
+        // An empty one counts as "none" (a deck always has at least one card).
+        if (deckOverride != null && deckOverride.Count > 0)
+        {
+            foreach (Card card in deckOverride)
+                frames.Add(new Card(card.number, card.effect));
+
+            for (int i = 0; i < frames.Count; i++)
+                frames[i].frameIndex = i;
+            return frames;
+        }
 
         // Use the preset if it has any frames in either of its lists.
         bool usePreset = deckPreset != null &&
@@ -190,6 +210,14 @@ public class Unit : MonoBehaviour
     public void SetPlacedEffects(Dictionary<int, CardEffect> effects)
     {
         placedEffects = new Dictionary<int, CardEffect>(effects);
+        ResetHand();
+    }
+
+    // DEV ONLY: uses a dev-edited deck (null = back to the normal deck) and
+    // refills the hand so it shows up straight away.
+    public void SetDeckOverride(List<Card> deck)
+    {
+        deckOverride = (deck != null && deck.Count > 0) ? new List<Card>(deck) : null;
         ResetHand();
     }
 

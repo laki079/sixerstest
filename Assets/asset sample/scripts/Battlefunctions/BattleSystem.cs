@@ -134,6 +134,21 @@ public class BattleSystem : MonoBehaviour
     // Each unit's row of status icons, made the first time it is needed.
     private Dictionary<Unit, StatusIconRow> statusRows = new Dictionary<Unit, StatusIconRow>();
 
+    // A "게임 종료" button in the top-right corner that closes the game (see
+    // GameQuit). The run is saved, so the menu's 이어하기 starts this battle
+    // again from its beginning. Untick to hide it.
+    [Header("Quit button")]
+    public bool showQuitButton = true;
+    public string quitText = "게임 종료";
+    public Vector2 quitButtonSize = new Vector2(220f, 70f);
+
+    // A "메인 메뉴" button just under it: back to the main menu. The run is
+    // kept (saved), so 이어하기 starts this battle again from its beginning.
+    // After a defeat or the boss beaten the run is over, so it is forgotten.
+    public bool showMenuButton = true;
+    public string menuText = "메인 메뉴";
+    public string menuSceneName = "MainMenu";
+
     // ---------- DEVELOPER ONLY (remove before release) ----------
     // A "[개발] 즉시 승리" button in the top-right corner that wins the battle
     // at once, to test the map and rewards quickly. Untick to hide it.
@@ -143,11 +158,17 @@ public class BattleSystem : MonoBehaviour
     // A "[개발] 턴 넘기기" button under it: the party plays NOTHING this round
     // (cards chosen so far are given back) and only the enemies act, so the
     // party's abilities can be tested before the enemies are all down.
+    // A "[개발] 패 채우기" button under that: every party member gets all their
+    // spent cards back (not a card already chosen this round).
+    // Each button shows only if its tick box here is on AND it is switched on in
+    // the developer options (GameSettings.DevWinButton / DevSkipButton / DevRefillButton).
     [Header("Developer only")]
     public bool showDevWinButton = true;
     public bool showDevSkipButton = true;
+    public bool showDevRefillButton = true;
     private Button devWinButton;
     private Button devSkipButton;
+    private Button devRefillButton;
     private bool devSkipRound; // true = the round about to resolve has no party cards
 
     // ---------- LISTS BUILT DURING SETUP (private) ----------
@@ -392,6 +413,11 @@ public class BattleSystem : MonoBehaviour
     // Start() runs once, automatically, right before the first frame.
     void Start()
     {
+        // 전투 속도 (see GameSettings). Time.timeScale = how fast game time
+        // runs: 2 = every animation, pause and WaitForSeconds takes half as
+        // long. It is set back to 1 when the battle scene closes (OnDestroy).
+        Time.timeScale = GameSettings.BattleSpeed;
+
         // Make sure the end-of-battle panel is hidden when the battle begins.
         if (endScreen != null)
             endScreen.Hide();
@@ -426,8 +452,69 @@ public class BattleSystem : MonoBehaviour
         // StartCoroutine runs a function that is allowed to pause (see SetupBattle).
         StartCoroutine(SetupBattle());
 
+        CreateQuitButton();
         CreateDevWinButton(); // DEV ONLY
+    }
 
+    // OnDestroy runs when this object is thrown away, for example when another
+    // scene loads. The battle speed must not carry over to the map or menu.
+    void OnDestroy()
+    {
+        Time.timeScale = 1f;
+    }
+
+    // Builds the "게임 종료" corner button, if Show Quit Button is ticked.
+    // Also builds the "메인 메뉴" button under it, if Show Menu Button is ticked.
+    void CreateQuitButton()
+    {
+        if (dialogueText == null)
+            return;
+
+        float top = -30f; // corner buttons sit 30 px from the corner
+
+        if (showQuitButton)
+        {
+            UIBuilder.CreateCornerButton(UIBuilder.FindCanvasRoot(this), "QuitButton", quitText,
+                dialogueText.font, 24, quitButtonSize,
+                new Color(0.7f, 0.75f, 0.85f), new Color(0.12f, 0.1f, 0.1f), GameQuit.Quit);
+            top -= quitButtonSize.y + 10f;
+        }
+
+        if (showMenuButton && !string.IsNullOrEmpty(menuSceneName))
+        {
+            Button menu = UIBuilder.CreateCornerButton(UIBuilder.FindCanvasRoot(this), "MenuButton", menuText,
+                dialogueText.font, 24, quitButtonSize,
+                new Color(0.7f, 0.75f, 0.85f), new Color(0.12f, 0.1f, 0.1f), GoToMainMenu);
+            ((RectTransform)menu.transform).anchoredPosition = new Vector2(-30f, top);
+        }
+    }
+
+    // "메인 메뉴": back to the menu. If the run is already over (lost, or the
+    // boss beaten) it is forgotten first, so 이어하기 can't bring it back.
+    void GoToMainMenu()
+    {
+        bool runOver = state == BattleState.LOST || (state == BattleState.WON && RunMemory.BattleIsFinal);
+        if (runOver)
+        {
+            RunMemory.Reset();
+            StageMemory.Reset();
+        }
+
+        UnityEngine.SceneManagement.SceneManager.LoadScene(menuSceneName);
+    }
+
+    // How far down the dev buttons start: under the quit and menu buttons.
+    float DevButtonsTop()
+    {
+        if (dialogueText == null)
+            return -30f;
+
+        float top = -30f;
+        if (showQuitButton)
+            top -= quitButtonSize.y + 10f;
+        if (showMenuButton && !string.IsNullOrEmpty(menuSceneName))
+            top -= quitButtonSize.y + 10f;
+        return top;
     }
 
     // Spawns one unit per prefab into the next free slot, fills in that
@@ -1402,7 +1489,7 @@ public class BattleSystem : MonoBehaviour
                         loggedWhiffGroups.Add(a);
 
                     // Animate the clash: every unit involved shakes and flashes.
-                    if (battleAnimator != null)
+                    if (AnimationsOn)
                     {
                         List<Unit> clashingUnits = collidingGroup
                             .Where(x => !x.actor.IsDead())
@@ -1493,6 +1580,11 @@ public class BattleSystem : MonoBehaviour
     //      (or, with no Battle Animator, just call "apply" right away),
     //   3. pause so the player can read it (see ReadingPause).
 
+    // True when attack/heal/shield/clash animations should play: there is an
+    // animator AND the 애니메이션 건너뛰기 option is off (see GameSettings).
+    // (Falling and getting back up always play: they change how units look.)
+    bool AnimationsOn => battleAnimator != null && !GameSettings.SkipAnimations;
+
     // Step 2 of the pattern. "animation" is a function that STARTS the
     // animation, so it is only called when there is an animator (calling
     // battleAnimator.PlayHeal(...) with no animator would be an error).
@@ -1500,7 +1592,7 @@ public class BattleSystem : MonoBehaviour
     // a coroutine".)
     IEnumerator AnimateOrApply(System.Func<IEnumerator> animation, System.Action apply)
     {
-        if (battleAnimator != null)
+        if (AnimationsOn)
             yield return animation(); // the animation calls "apply" itself
         else
             apply();                  // no animator: apply it right away
@@ -1510,7 +1602,8 @@ public class BattleSystem : MonoBehaviour
     // Shorter when an animation already took up some of the time.
     WaitForSeconds ReadingPause()
     {
-        return new WaitForSeconds(battleAnimator != null ? 1f : 1.5f);
+        // x the 메시지 대기 시간 option (짧게 0.5 / 보통 1 / 길게 1.5).
+        return new WaitForSeconds((battleAnimator != null ? 1f : 1.5f) * GameSettings.MessageTime);
     }
 
     // Deals one attack: shows the message, plays the animation, subtracts HP at
@@ -1695,7 +1788,7 @@ public class BattleSystem : MonoBehaviour
         RefreshHUD(target);
 
         // A short shake and flash on the one who got hurt.
-        if (battleAnimator != null)
+        if (AnimationsOn)
             yield return battleAnimator.PlayClash(new List<Unit> { target });
 
         yield return ShowFallIfDown(target);
@@ -1977,19 +2070,66 @@ public class BattleSystem : MonoBehaviour
         if (dialogueText == null)
             return;
 
-        if (showDevWinButton)
+        // Stacked under the quit button (corner buttons sit 30 px from the
+        // corner), one under the other, skipping any that are switched off.
+        float top = DevButtonsTop();
+
+        if (showDevWinButton && GameSettings.DevWinButton)
+        {
             devWinButton = UIBuilder.CreateCornerButton(UIBuilder.FindCanvasRoot(this), "DevWinButton",
                 "[개발] 즉시 승리", dialogueText.font, 24, new Vector2(240f, 60f),
                 new Color(1f, 0.45f, 0.45f), Color.black, DevWin);
+            ((RectTransform)devWinButton.transform).anchoredPosition = new Vector2(-30f, top);
+            top -= 70f;
+        }
 
-        if (showDevSkipButton)
+        if (showDevSkipButton && GameSettings.DevSkipButton)
         {
             devSkipButton = UIBuilder.CreateCornerButton(UIBuilder.FindCanvasRoot(this), "DevSkipButton",
                 "[개발] 턴 넘기기", dialogueText.font, 24, new Vector2(240f, 60f),
                 new Color(1f, 0.8f, 0.4f), Color.black, DevSkipRound);
+            ((RectTransform)devSkipButton.transform).anchoredPosition = new Vector2(-30f, top);
+            top -= 70f;
+        }
 
-            // Just under the win button (corner buttons sit 30 px from the corner).
-            ((RectTransform)devSkipButton.transform).anchoredPosition = new Vector2(-30f, -100f);
+        if (showDevRefillButton && GameSettings.DevRefillButton)
+        {
+            devRefillButton = UIBuilder.CreateCornerButton(UIBuilder.FindCanvasRoot(this), "DevRefillButton",
+                "[개발] 패 채우기", dialogueText.font, 24, new Vector2(240f, 60f),
+                new Color(0.6f, 0.85f, 1f), Color.black, DevRefillHands);
+            ((RectTransform)devRefillButton.transform).anchoredPosition = new Vector2(-30f, top);
+        }
+    }
+
+    // Every party member gets all their spent cards back. A card already
+    // chosen this round stays spent (or it could be played twice). Only while
+    // the party is choosing, like the other dev buttons.
+    void DevRefillHands()
+    {
+        if (state != BattleState.SELECTION || playingFreeCardNow || cardPickCallback != null)
+            return;
+
+        int returned = 0;
+        for (int i = 0; i < playerParty.Count; i++)
+        {
+            Unit member = playerParty[i];
+            if (member.IsDead())
+                continue;
+
+            // ChosenCard still holds LAST round's card until a new one is chosen,
+            // so only count it if this member has chosen this round.
+            Card chosen = chosenThisRound.Contains(i) ? member.ChosenCard : null;
+            returned += member.ReturnSpentCards(c => chosen == null || c.frameIndex != chosen.frameIndex);
+        }
+
+        AddLog("(개발용 패 채우기: " + returned + "장이 돌아왔습니다)");
+
+        // Show the current member's hand again, with the returned cards in it.
+        if (selectionIndex < playerParty.Count)
+        {
+            handDisplay.Clear();
+            ClearTargeting();
+            PromptCardSelection(playerParty[selectionIndex]);
         }
     }
 
@@ -2061,6 +2201,8 @@ public class BattleSystem : MonoBehaviour
             devWinButton.gameObject.SetActive(false);
         if (devSkipButton != null)
             devSkipButton.gameObject.SetActive(false);
+        if (devRefillButton != null)
+            devRefillButton.gameObject.SetActive(false);
 
         // Revealed enemy cards don't matter any more either.
         ClearRevealedCards();
@@ -2091,12 +2233,23 @@ public class BattleSystem : MonoBehaviour
                 }
 
                 RunMemory.SavePartyHP(playerParty);
+
+                // The save file: the boss beaten = the run is over (the save
+                // is deleted); any other win = back to the map on 이어하기.
+                if (RunMemory.BattleIsFinal)
+                    RunMemory.EndRun();
+                else
+                    RunMemory.MarkBattleWon();
             }
         }
         else
         {
             state = BattleState.LOST;
             Announce("파티가 전멸했습니다.", "(파티가 전멸했습니다 - 패배)");
+
+            // Defeat ends the run: the save file is deleted.
+            if (RunMemory.InMapBattle)
+                RunMemory.EndRun();
         }
 
         // Show the end screen after a short pause (see ShowEndScreen below).

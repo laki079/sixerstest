@@ -394,6 +394,14 @@ public class BattleAnimator : MonoBehaviour
     // Wobbles a Transform left and right, fading out, then puts it back.
     IEnumerator Shake(Transform t, float amount, float duration)
     {
+        // The 화면 흔들림 option is off: stand still for the same time instead,
+        // so the flash and everything else keep their timing.
+        if (!GameSettings.ScreenShake)
+        {
+            yield return new WaitForSeconds(duration);
+            yield break; // "yield break" = this coroutine ends here
+        }
+
         Vector3 start = t.position;
         float elapsed = 0f;
 
