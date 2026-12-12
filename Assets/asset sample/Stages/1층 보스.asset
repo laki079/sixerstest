@@ -14,6 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemySetup
   setupName: "1\uCE35 \uBCF4\uC2A4"
   enemies:
-  - prefab: {fileID: 5046871492963100558, guid: f8a5ebef33e152e4a90de2aa0832ce78, type: 3}
+  - prefab: {fileID: 5046871492963100558, guid: d92c41b4ce70d454294ceff1ad30a8ed, type: 3}
     deckPreset: {fileID: 11400000, guid: 265c28d27d1e7aa458fd6a6e4c0062ce, type: 2}
     enemyBehavior: {fileID: 11400000, guid: f1045ef9560bd5742bf13261de64bc4c, type: 2}
+  rewards: []
+  effectRewards: []

@@ -294,7 +294,7 @@ public class Unit : MonoBehaviour
 
     // ---------- SHIELD ----------
     // Damage this unit will soak up before losing any HP. Shield cards add to it,
-    // and BattleSystem clears it at the end of every round.
+    // and BattleSystem shrinks it at the end of every round (DecayAllShields).
     // ("{ get; private set; }" = anyone can read it, only this script changes it.)
     public int Shield { get; private set; }
 
@@ -308,6 +308,12 @@ public class Unit : MonoBehaviour
     public void ClearShield()
     {
         Shield = 0;
+    }
+
+    // Sets the shield to exactly "amount" (never below 0).
+    public void SetShield(int amount)
+    {
+        Shield = Mathf.Max(0, amount);
     }
 
     // ---------- DAMAGE UP / DOWN ----------

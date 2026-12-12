@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 시작 방어막
   m_EditorClassIdentifier: Assembly-CSharp::StartShieldArtifact
   artifactName: 시작 방어막
-  description: "전투가 시작될 때 방어막 5를 얻습니다. (첫 라운드 동안)"
+  description: "전투가 시작될 때 방어막 5를 얻습니다."
   icon: {fileID: 0}
   rarity: 0
   shield: 5

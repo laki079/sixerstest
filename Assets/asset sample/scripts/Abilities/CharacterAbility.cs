@@ -131,4 +131,34 @@ public abstract class CharacterAbility : ScriptableObject
 	{
 		yield break; // "do nothing" for a coroutine
 	}
+
+	// Runs once when the battle begins (after the "enemies appeared" message,
+	// before the first round), while the owner stands. A coroutine.
+	public virtual IEnumerator OnBattleStart(Unit owner, BattleSystem battle)
+	{
+		yield break;
+	}
+
+	// Runs at the end of every round, after all cards have played and before
+	// shields are removed, while the owner stands. A coroutine.
+	public virtual IEnumerator OnRoundEnd(Unit owner, BattleSystem battle)
+	{
+		yield break;
+	}
+
+	// Asked of EVERY unit's ability for every attack (like BonusDamage): a
+	// multiplier for that attack's damage. 1 = no change. Lets an ability
+	// change attacks it is not part of (e.g. 꽃잎: the whole party deals 50%).
+	public virtual float AnyDamageMultiplier(Unit owner, Unit attacker, Unit defender, BattleSystem battle)
+	{
+		return 1f;
+	}
+
+	// Runs right after the OWNER takes damage (an attack, or damage that is not
+	// an attack like 가시), while it is still standing. A coroutine, so it can
+	// play effects and animations (see PetalAbility).
+	public virtual IEnumerator OnDamaged(Unit owner, BattleSystem battle)
+	{
+		yield break;
+	}
 }

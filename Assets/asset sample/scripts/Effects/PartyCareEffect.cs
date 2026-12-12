@@ -6,7 +6,7 @@ using UnityEngine;
 // An effect: heals or shields EVERY living ally of the user (the user
 // included) by the strength. A plain Heal or Shield only helps one ally.
 // Make one asset set to Heal and another set to Shield to get both.
-// (A shield lasts until the end of the round, like any shield.)
+// (A shield stays until damage uses it up, like any shield.)
 // (The file keeps its old "Card" name so existing assets keep working.)
 [CreateAssetMenu(fileName = "NewPartyCare", menuName = "Battle/Effect/Party Heal or Shield")]
 public class PartyCareEffect : CardEffect

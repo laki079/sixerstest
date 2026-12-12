@@ -26,7 +26,8 @@ using UnityEngine.UI;
 //     ("whiffed"), whatever they are, even on the same team.
 //   - A unit knocked out before its turn never plays its card. A card aimed
 //     at a unit that is already knocked out fizzles.
-//   - Shields soak up damage first and disappear at the end of every round.
+//   - Shields soak up damage first. They stack and stay between rounds, but
+//     lose a part (GameSettings.ShieldDecayPercent, 50%) at every round end.
 // =====================================================================
 
 // The battle can only be in one of these stages at a time.
@@ -133,6 +134,20 @@ public class BattleSystem : MonoBehaviour
 
     // Each unit's row of status icons, made the first time it is needed.
     private Dictionary<Unit, StatusIconRow> statusRows = new Dictionary<Unit, StatusIconRow>();
+
+    // FLOATING NUMBERS: pop up over a unit when it is hurt, healed or shielded
+    // (see FloatingNumber). Rise = how far they float up, Offset = moved from
+    // the middle of the unit's picture (pixels, y = up).
+    [Header("Floating numbers")]
+    public bool showFloatingNumbers = true;
+    public int floatingNumberSize = 56;
+    public float floatingNumberRise = 110f;
+    public float floatingNumberTime = 1.1f;
+    public Vector2 floatingNumberOffset = new Vector2(0f, 20f);
+    public Color damageNumberColor = new Color(1f, 0.3f, 0.25f);
+    public Color healNumberColor = new Color(0.4f, 1f, 0.45f);
+    public Color shieldNumberColor = new Color(0.45f, 0.75f, 1f);
+    public Color blockedNumberColor = new Color(0.8f, 0.85f, 0.9f);
 
     // A "게임 종료" button in the top-right corner that closes the game (see
     // GameQuit). The run is saved, so the menu's 이어하기 starts this battle
@@ -319,14 +334,22 @@ public class BattleSystem : MonoBehaviour
             playerHUDs[i].SetArtifacts(ArtifactsFor(playerParty[i]));
     }
 
-    // The artifacts a unit holds. Only party members in a map battle have any
-    // (they come from RunMemory, by party position); everyone else gets an
-    // empty list.
+    // DEV ONLY: true while fighting a test battle from the developer options
+    // (see TestBattleMemory). Nothing is saved and there are no rewards.
+    bool IsTest => TestBattleMemory.Active;
+
+    // True for a real battle started from the map. A test battle never counts,
+    // even if the run in memory is in the middle of a map battle.
+    bool MapBattle => RunMemory.InMapBattle && !IsTest;
+
+    // The artifacts a unit holds. Only party members in a map battle (or a test
+    // battle) have any (they come from RunMemory, by party position); everyone
+    // else gets an empty list.
     List<Artifact> ArtifactsFor(Unit unit)
     {
         int index = playerParty.IndexOf(unit);
 
-        if (!RunMemory.InMapBattle || index < 0)
+        if ((!MapBattle && !IsTest) || index < 0)
             return new List<Artifact>();
 
         return RunMemory.ArtifactsOf(index);
@@ -493,7 +516,8 @@ public class BattleSystem : MonoBehaviour
     // boss beaten) it is forgotten first, so 이어하기 can't bring it back.
     void GoToMainMenu()
     {
-        bool runOver = state == BattleState.LOST || (state == BattleState.WON && RunMemory.BattleIsFinal);
+        // (A test battle never ends the run.)
+        bool runOver = !IsTest && (state == BattleState.LOST || (state == BattleState.WON && RunMemory.BattleIsFinal));
         if (runOver)
         {
             RunMemory.Reset();
@@ -616,7 +640,15 @@ public class BattleSystem : MonoBehaviour
         // otherwise from the Enemy Prefabs list.
         EnemySetup setup = CurrentSetup();
 
-        if (setup != null)
+        if (IsTest)
+        {
+            // DEV ONLY: the enemies set up in the developer options, each with
+            // its optional max HP, deck and behavior.
+            List<TestEnemy> testEnemies = TestBattleMemory.Enemies();
+            SpawnSide(testEnemies.Select(e => e.prefab).ToList(), enemySlots, enemyParty, enemyHUDs, "Enemy",
+                (index, unit) => ApplyTestEnemy(testEnemies[index], unit));
+        }
+        else if (setup != null)
         {
             // Pull the prefabs out of the setup's entries, in order.
             List<GameObject> setupPrefabs = setup.enemies.Select(e => e.prefab).ToList();
@@ -638,7 +670,7 @@ public class BattleSystem : MonoBehaviour
         }
 
         // On the map, artifacts, placed effects and HP carry over.
-        if (RunMemory.InMapBattle)
+        if (MapBattle)
         {
             // Effects won earlier in the run go into their frames.
             RunMemory.ApplyPlacedEffects(playerParty);
@@ -668,6 +700,29 @@ public class BattleSystem : MonoBehaviour
 
             ShowArtifactsOnHUDs();
         }
+        else if (IsTest)
+        {
+            // DEV ONLY: the run's decks (with dev edits) and artifacts, but
+            // always at FULL HP, and nothing is saved back.
+            RunMemory.ApplyPlacedEffects(playerParty);
+
+            for (int i = 0; i < playerParty.Count; i++)
+            {
+                int bonus = RunMemory.MaxHPBonus(i);
+                playerParty[i].maxHP += bonus;
+                playerParty[i].currentHP = playerParty[i].maxHP;
+                playerHUDs[i].SetHUD(playerParty[i]);
+            }
+
+            foreach (Unit member in playerParty)
+            {
+                foreach (Artifact artifact in ArtifactsFor(member))
+                    artifact.OnBattleStart(member, this);
+            }
+
+            ShowArtifactsOnHUDs();
+            AddLog("(개발용 테스트 전투)");
+        }
 
         // Collect every enemy's name into a list of strings.
         // ".Select(...)" is LINQ: it picks one value out of each item.
@@ -680,7 +735,7 @@ public class BattleSystem : MonoBehaviour
 
         // With stages, say which stage this is first, like "스테이지 2 / 3: 숲의 입구".
         // From the map: just the fight's name. From the Stages list: its number too.
-        if (RunMemory.InMapBattle)
+        if (MapBattle)
             AddLog("(" + setup.setupName + ")");
         else if (setup != null)
             AddLog("(스테이지 " + (CurrentStageIndex() + 1) + " / " + stages.Count + ": " + setup.setupName + ")");
@@ -689,6 +744,13 @@ public class BattleSystem : MonoBehaviour
 
         // Pause this function for 2 seconds so the player can read the message.
         yield return new WaitForSeconds(2f);
+
+        // The "battle start" moment for every ability (e.g. 꽃잎's first petal).
+        foreach (Unit unit in AllUnits().ToList())
+        {
+            if (unit.ability != null && !unit.IsDead())
+                yield return unit.ability.OnBattleStart(unit, this);
+        }
 
         BeginSelectionPhase();
     }
@@ -1275,6 +1337,7 @@ public class BattleSystem : MonoBehaviour
         if (shield > 0)
         {
             taunter.AddShield(shield);
+            ShowShieldNumber(taunter, shield);
             BattleHUD hud = GetHUDFor(taunter);
             if (hud != null)
                 hud.SetShield(taunter.Shield);
@@ -1554,9 +1617,30 @@ public class BattleSystem : MonoBehaviour
             }
         }
 
-        // Everyone has acted and nobody has won yet. Shields only last one round,
-        // so remove them all before the next round starts.
-        ClearAllShields();
+        // The "round end" moment for every ability (e.g. 꽃잎 healing the boss
+        // or hurting the party). It can knock units out, so check again.
+        foreach (Unit unit in AllUnits().ToList())
+        {
+            if (unit.ability != null && !unit.IsDead())
+                yield return unit.ability.OnRoundEnd(unit, this);
+        }
+
+        if (AliveEnemies().Count == 0)
+        {
+            EndBattle(true);
+            yield break;
+        }
+
+        if (AlivePartyMembers().Count == 0)
+        {
+            EndBattle(false);
+            yield break;
+        }
+
+        // Everyone has acted and nobody has won yet. Shields stay and stack from
+        // round to round, but lose a part of themselves now (set in the
+        // developer options; 100% = the old "gone every round" rule).
+        DecayAllShields(GameSettings.ShieldDecayPercent);
 
         // A taunt only lasts one round too. (Taunts played THIS round are
         // waiting in pending...Taunter and start in BeginSelectionPhase.)
@@ -1583,7 +1667,7 @@ public class BattleSystem : MonoBehaviour
     // True when attack/heal/shield/clash animations should play: there is an
     // animator AND the 애니메이션 건너뛰기 option is off (see GameSettings).
     // (Falling and getting back up always play: they change how units look.)
-    bool AnimationsOn => battleAnimator != null && !GameSettings.SkipAnimations;
+    public bool AnimationsOn => battleAnimator != null && !GameSettings.SkipAnimations;
 
     // Step 2 of the pattern. "animation" is a function that STARTS the
     // animation, so it is only called when there is an animator (calling
@@ -1647,7 +1731,12 @@ public class BattleSystem : MonoBehaviour
 
         // Lunge, hit, react. The damage lands at the moment of impact. A shield
         // soaks up part or all of it (that happens inside Unit.TakeDamage).
-        System.Action apply = () => { defender.TakeDamage(damage, ignoreShield); RefreshHUD(defender); };
+        System.Action apply = () =>
+        {
+            defender.TakeDamage(damage, ignoreShield);
+            RefreshHUD(defender);
+            ShowHitNumber(defender, dealt, blocked);
+        };
 
         yield return AnimateOrApply(
             () => battleAnimator.PlayAttack(attacker, defender, GetHUDFor(attacker), GetHUDFor(defender),
@@ -1666,6 +1755,7 @@ public class BattleSystem : MonoBehaviour
                 owner.ability.OnAnyAttackHit(owner, attacker, defender, this);
         }
 
+        yield return AfterDamage(defender);
         yield return ShowFallIfDown(defender);
 
         if (onDealt != null)
@@ -1683,6 +1773,14 @@ public class BattleSystem : MonoBehaviour
         }
 
         yield return ReadingPause();
+    }
+
+    // After "unit" took damage: its ability's OnDamaged moment (e.g. 꽃잎),
+    // only while it still stands.
+    IEnumerator AfterDamage(Unit unit)
+    {
+        if (unit.ability != null && !unit.IsDead())
+            yield return unit.ability.OnDamaged(unit, this);
     }
 
     // If "unit" was just knocked out, it falls: it tips over, sinks and fades
@@ -1761,6 +1859,7 @@ public class BattleSystem : MonoBehaviour
         Announce(message + "!", "(" + message + ", 체력 " + newHP + ")");
 
         target.Heal(newHP); // currentHP is 0, so this sets it to newHP
+        ShowHealNumber(target, newHP);
         RefreshHUD(target);
 
         BattleHUD hud = GetHUDFor(target);
@@ -1786,11 +1885,13 @@ public class BattleSystem : MonoBehaviour
 
         target.TakeDamage(amount);
         RefreshHUD(target);
+        ShowHitNumber(target, dealt, blocked);
 
         // A short shake and flash on the one who got hurt.
         if (AnimationsOn)
             yield return battleAnimator.PlayClash(new List<Unit> { target });
 
+        yield return AfterDamage(target);
         yield return ShowFallIfDown(target);
         yield return ReadingPause();
     }
@@ -1801,13 +1902,59 @@ public class BattleSystem : MonoBehaviour
         string message = healer.unitName + "이(가) " + target.unitName + "을(를) " + amount + "만큼 치료했습니다";
         Announce(message + "!", "(" + message + ")");
 
-        System.Action apply = () => { target.Heal(amount); RefreshHUD(target); };
+        System.Action apply = () =>
+        {
+            int before = target.currentHP;
+            target.Heal(amount);
+            RefreshHUD(target);
+            ShowHealNumber(target, target.currentHP - before);
+        };
 
         yield return AnimateOrApply(
             () => battleAnimator.PlayHeal(target, GetHUDFor(healer), GetHUDFor(target), apply),
             apply);
 
         yield return ReadingPause();
+    }
+
+    // ---------- FLOATING NUMBERS ----------
+
+    // Pops a number up over "unit" (if Show Floating Numbers is ticked).
+    // Public so effects, abilities and artifacts can use it too.
+    public void ShowFloatingNumber(Unit unit, string label, Color color)
+    {
+        if (!showFloatingNumbers || unit == null)
+            return;
+
+        RectTransform canvasRoot = UIBuilder.FindCanvasRoot(this);
+        if (canvasRoot == null)
+            return;
+
+        FloatingNumber.Create(unit, canvasRoot, label, color, dialogueText != null ? dialogueText.font : null,
+            floatingNumberSize, floatingNumberRise, floatingNumberTime, floatingNumberOffset);
+    }
+
+    // A hit: "-5" for HP lost, or "막음" when a shield stopped all of it.
+    public void ShowHitNumber(Unit unit, int dealt, int blocked)
+    {
+        if (dealt > 0)
+            ShowFloatingNumber(unit, "-" + dealt, damageNumberColor);
+        else if (blocked > 0)
+            ShowFloatingNumber(unit, "막음", blockedNumberColor);
+        else
+            ShowFloatingNumber(unit, "0", blockedNumberColor);
+    }
+
+    // HP restored: "+3" (the HP really gained, so healing at full HP shows +0).
+    public void ShowHealNumber(Unit unit, int healed)
+    {
+        ShowFloatingNumber(unit, "+" + healed, healNumberColor);
+    }
+
+    // A shield gained: "방어막 +4".
+    public void ShowShieldNumber(Unit unit, int amount)
+    {
+        ShowFloatingNumber(unit, "방어막 +" + amount, shieldNumberColor);
     }
 
     // Plays one shield: adds to the target's shield (shields stack) at the
@@ -1817,7 +1964,12 @@ public class BattleSystem : MonoBehaviour
         string message = giver.unitName + "이(가) " + target.unitName + "에게 " + amount + "의 방어막을 씌웠습니다";
         Announce(message + "!", "(" + message + ")");
 
-        System.Action apply = () => { target.AddShield(amount); RefreshHUD(target); };
+        System.Action apply = () =>
+        {
+            target.AddShield(amount);
+            RefreshHUD(target);
+            ShowShieldNumber(target, amount);
+        };
 
         yield return AnimateOrApply(
             () => battleAnimator.PlayShield(target, GetHUDFor(giver), GetHUDFor(target), apply),
@@ -1877,6 +2029,13 @@ public class BattleSystem : MonoBehaviour
         if (defender.ability != null)
             damage *= defender.ability.DamageTakenMultiplier(defender, this);
 
+        // Abilities that change attacks they are not part of (e.g. 꽃잎).
+        foreach (Unit unit in AllUnits())
+        {
+            if (unit.ability != null)
+                damage *= unit.ability.AnyDamageMultiplier(unit, attacker, defender, this);
+        }
+
         // Flat bonuses from abilities (e.g. 사냥꾼: +2 on a marked enemy) are
         // added AFTER the multipliers and the rounding.
         return Mathf.FloorToInt(damage + 0.5f) + AbilityBonusDamage(attacker, defender);
@@ -1898,11 +2057,15 @@ public class BattleSystem : MonoBehaviour
         if (defender.ability != null && defender.ability.DamageTakenMultiplier(defender, this) != 1f)
             notes.Add(AbilityLabel(defender));
 
-        // Each ability that added flat damage, like "사냥꾼 +2" or "광전사 +4".
+        // Each ability that added flat damage, like "사냥꾼 +2" or "광전사 +4",
+        // or multiplied an attack it is not part of (like "꽃잎").
         foreach (Unit unit in AllUnits())
         {
             if (unit.ability == null)
                 continue;
+
+            if (unit.ability.AnyDamageMultiplier(unit, attacker, defender, this) != 1f)
+                notes.Add(unit.ability.abilityName);
 
             int bonus = unit.ability.BonusDamage(unit, attacker, defender, this);
             if (bonus > 0)
@@ -2051,15 +2214,28 @@ public class BattleSystem : MonoBehaviour
         return list;
     }
 
-    // Removes every shield on both sides and refreshes the HUDs. Shields only
-    // last one round, so this runs at the end of each round.
-    void ClearAllShields()
+    // Every shield on both sides loses "percent" % of itself (rounded so the
+    // shield keeps the whole number below: 5 at 50% keeps 2). Runs at the end
+    // of each round.
+    void DecayAllShields(int percent)
     {
+        if (percent <= 0)
+            return;
+
+        bool anyShrank = false;
         foreach (Unit unit in AllUnits())
         {
-            unit.ClearShield();
+            if (unit.Shield <= 0)
+                continue;
+
+            int keep = Mathf.FloorToInt(unit.Shield * (100 - percent) / 100f);
+            unit.SetShield(keep);
             RefreshHUD(unit);
+            anyShrank = true;
         }
+
+        if (anyShrank)
+            AddLog("(라운드 종료: 모든 방어막이 " + percent + "% 줄었습니다)");
     }
 
     // ---------- DEV ONLY: INSTANT WIN (remove before release) ----------
@@ -2215,7 +2391,7 @@ public class BattleSystem : MonoBehaviour
             // On the map: knocked-out members get back up with 1 HP, then the
             // artifacts' "battle won" moment runs (so a heal works on them too),
             // then the party's HP is remembered for the next battle.
-            if (RunMemory.InMapBattle)
+            if (MapBattle)
             {
                 foreach (Unit member in playerParty)
                 {
@@ -2248,7 +2424,7 @@ public class BattleSystem : MonoBehaviour
             Announce("파티가 전멸했습니다.", "(파티가 전멸했습니다 - 패배)");
 
             // Defeat ends the run: the save file is deleted.
-            if (RunMemory.InMapBattle)
+            if (MapBattle)
                 RunMemory.EndRun();
         }
 
@@ -2263,7 +2439,7 @@ public class BattleSystem : MonoBehaviour
         yield return new WaitForSeconds(1.5f);
 
         // A won map battle (not the boss: the run ends there) may give an artifact.
-        if (playerWon && RunMemory.InMapBattle && !RunMemory.BattleIsFinal && rewardScreen != null)
+        if (playerWon && MapBattle && !RunMemory.BattleIsFinal && rewardScreen != null)
         {
             List<ScriptableObject> offers = PickRewardOffers();
 
@@ -2321,7 +2497,7 @@ public class BattleSystem : MonoBehaviour
 
             // A battle from the map: the map decides what comes next, and only
             // winning its last (boss) fight clears the run.
-            if (RunMemory.InMapBattle)
+            if (MapBattle)
             {
                 hasNextStage = false;
                 allCleared = playerWon && RunMemory.BattleIsFinal;
@@ -2386,7 +2562,7 @@ public class BattleSystem : MonoBehaviour
     EnemySetup CurrentSetup()
     {
         // A fight picked on the map always wins over the Stages list.
-        if (RunMemory.InMapBattle)
+        if (MapBattle)
             return RunMemory.BattleSetup;
 
         if (stages.Count == 0)
@@ -2410,5 +2586,22 @@ public class BattleSystem : MonoBehaviour
 
         if (entry.enemyBehavior != null)
             unit.enemyBehavior = entry.enemyBehavior;
+    }
+
+    // DEV ONLY: applies a test enemy's optional changes to the spawned unit
+    // (called before its HUD is filled in, so the HUD shows the new HP).
+    void ApplyTestEnemy(TestEnemy test, Unit unit)
+    {
+        if (test.maxHP > 0)
+        {
+            unit.maxHP = test.maxHP;
+            unit.currentHP = test.maxHP;
+        }
+
+        if (test.deck != null && test.deck.Count > 0)
+            unit.SetDeckOverride(test.deck);
+
+        if (test.behavior != null)
+            unit.enemyBehavior = test.behavior;
     }
 }

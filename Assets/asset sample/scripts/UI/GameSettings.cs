@@ -38,6 +38,7 @@ public static class GameSettings
 	const string DevWinKey = "dev_win_button";
 	const string DevSkipKey = "dev_skip_button";
 	const string DevRefillKey = "dev_refill_button";
+	const string ShieldDecayKey = "dev_shield_decay";
 
 	// Every key above, for ResetToDefaults.
 	static readonly string[] allKeys =
@@ -211,6 +212,15 @@ public static class GameSettings
 	{
 		get { return PlayerPrefs.GetInt(DevRefillKey, 1) == 1; }
 		set { PlayerPrefs.SetInt(DevRefillKey, value ? 1 : 0); Store(); }
+	}
+
+	// Balance setting, set in the developer options (NOT in 설정): how much of
+	// every shield is lost at the end of each round, in percent. 0 = shields
+	// never shrink, 100 = they vanish every round. Default 50.
+	public static int ShieldDecayPercent
+	{
+		get { return Mathf.Clamp(PlayerPrefs.GetInt(ShieldDecayKey, 50), 0, 100); }
+		set { PlayerPrefs.SetInt(ShieldDecayKey, Mathf.Clamp(value, 0, 100)); Store(); }
 	}
 
 	// Position in SpeedChoices. Default: x1. BattleSystem uses BattleSpeed.

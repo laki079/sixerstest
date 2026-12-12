@@ -156,8 +156,20 @@ public class StatusIconRow : MonoBehaviour
 	// are switched on, so 애니마's current form counts), or the unit's position.
 	Vector3 HeadPosition()
 	{
+		Bounds bounds;
+		if (!VisibleBounds(unit, out bounds))
+			return unit.transform.position;
+
+		return new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
+	}
+
+	// The box around the unit's visible pictures (also used by FloatingNumber).
+	// Returns false if the unit shows no picture at all.
+	// "out" means the method fills in that variable for the caller.
+	public static bool VisibleBounds(Unit unit, out Bounds bounds)
+	{
 		bool found = false;
-		Bounds bounds = new Bounds();
+		bounds = new Bounds();
 
 		foreach (SpriteRenderer sprite in unit.GetComponentsInChildren<SpriteRenderer>())
 		{
@@ -175,9 +187,6 @@ public class StatusIconRow : MonoBehaviour
 			}
 		}
 
-		if (!found)
-			return unit.transform.position;
-
-		return new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
+		return found;
 	}
 }

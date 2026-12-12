@@ -7,7 +7,8 @@ using UnityEngine;
 // to the strength and a "도발" tag, and for that WHOLE round every card from
 // the OTHER team aimed at the user's team (attacks and 약화) goes to the user
 // instead, no matter how fast it is. Enemies already pick the user as they
-// choose. It ends at the end of that round (the shield too, like any shield).
+// choose. The taunt ends at the end of that round (the shield stays, like any
+// shield, until damage uses it up).
 // (The file keeps its old "Card" name so existing assets keep working.)
 [CreateAssetMenu(fileName = "NewTaunt", menuName = "Battle/Effect/Taunt")]
 public class TauntEffect : CardEffect

@@ -24,7 +24,7 @@ The developer is learning Unity and C# while building it, so this file also reco
   BattleHUD, BattleAnimator, EndScreen), `Card/` (Card, CardView, DeckPreset, HandDisplay,
   PointerInput, TargetArrow), `playerenemy/` (Unit, EnemyBehavior, EnemySetup, PartyData, StageMemory),
   `Map/` (MapData, MapScreen, RunMemory, SaveSystem), `Artifacts/`, `Effects/` and `UI/` (UIBuilder, MainMenu, OptionsScreen, GameSettings, GameQuit). Scenes: `MainMenu` (where the
-  game starts), `MapScene` (the run), `SampleScene` (battle), `RestScene` (rest room), `OptionsScene` (설정) and `DevOptionsScene` (DEV ONLY). All must be in File > Build
+  game starts), `MapScene` (the run), `SampleScene` (battle), `RestScene` (rest room), `OptionsScene` (설정), `DevOptionsScene` and `TestBattleScene` (both DEV ONLY; the latter is a copy of SampleScene). All must be in File > Build
   Profiles > Scene List, with MainMenu first. (The Loadout scene was removed.)
 - Game resolution is locked to 16:9 (reference 1920x1080). Fullscreen letterboxing is postponed.
 - The project's Korean font is `Assets/asset sample/Fonts/NanumSquareRoundB.ttf` (Nanum, SIL OFL).
@@ -46,7 +46,9 @@ The developer is learning Unity and C# while building it, so this file also reco
   enemy's attacks deal x0.5, each for `number` rounds (the round it is played counts). Both on one unit =
   x0.75. Damage rounds half up. Replaying keeps the longer duration (no adding). Multipliers live on
   `BattleSystem`. EVERY effect (also 리필, 도발...) is played at its number's speed and clashes on it.
-- Shields soak up damage before HP, stack with each other, and ALL expire at the end of every round.
+- Shields soak up damage before HP, stack with each other, and STAY from round to round until damage uses them up (they
+  don't carry between battles), but at every round end each shield loses `GameSettings.ShieldDecayPercent` (default 50, kept
+  = rounded down; set in the developer options, key "dev_shield_decay"; 100 = the old "all expire" rule) via `DecayAllShields`.
 - Same number: if two or more cards (either team, even teammates) share a number, ALL of them whiff
   (do nothing) but are still spent.
 - A card is spent the moment it is chosen. A hand is the whole deck; when it empties it refills instantly.
@@ -75,7 +77,7 @@ The developer is learning Unity and C# while building it, so this file also reco
 ## Scripts
 - `BattleSystem` - the battle state machine (START/SELECTION/RESOLVE/WON/LOST), spawning into slots,
   selection flow, `ResolveRound`, Apply* methods (all use `AnimateOrApply` + `ReadingPause`),
-  `ClearAllShields`, `EndBattle`. `showQuitButton` makes a "게임 종료" top-right corner button (`CreateQuitButton`,
+  `DecayAllShields`, `EndBattle`. `showQuitButton` makes a "게임 종료" top-right corner button (`CreateQuitButton`,
   `GameQuit.Quit`) and `showMenuButton` a "메인 메뉴" one under it (`GoToMainMenu` loads `menuSceneName`; the run
   stays saved, so 이어하기 restarts the battle; after a defeat or boss win it resets the run first); the dev buttons
   stack under them via `DevButtonsTop`). Small helpers: `AddLog` (public), `Announce` (main box + log),
@@ -152,6 +154,19 @@ The developer is learning Unity and C# while building it, so this file also reco
   `ShowFallIfDown`, before the win/loss check. Once-per-battle state lives in `BattleSystem` (`HasUsedAbility`,
   `MarkAbilityUsed`); `ReviveUnit` heals from 0 and plays `BattleAnimator.PlayRevive` (undoes `PlayDeath` from
   its saved look). A revived unit whose card hasn't resolved yet still plays it this round.
+  Done: layer 1 boss `PetalAbility` "꽃잎" (asset on `playerenemy/Enemys/Boss/Layer1Boss.prefab`, HP 72): list `petals` (name,
+  color, `PetalEffect`, amount) in order. The TOP petal is the CURRENT one (its "form") and its effect is ON for as long as it is
+  on top: petal 1 from battle start, then each 1/N of max HP lost drops the top petal (count in `AbilityCounter`; the last never
+  falls; heals don't restore), the picture child (first child SpriteRenderer, or `pictureName`) turns by `degreesPerPetal`
+  (-60 = clockwise) and the next petal wakes (floating name + description). HUD `ShownName` = name + current petal in its color.
+  Effects (new kinds go at the END of the enum): BossDamageUp (boss attacks x`damageUpMultiplier`), PartyDamageDown (other team's
+  attacks x`damageDownMultiplier`) both via `AnyDamageMultiplier`; BossShield (shield = amount every `OnRoundStart`, and at once
+  when it wakes mid-round); BossHeal / PartyDamage (amount at every `OnRoundEnd`); BossBonusDamage (+amount); BossNoWhiff
+  (`IgnoresClash`). New ability moments: `OnDamaged(owner, battle)` (coroutine, `BattleSystem.AfterDamage`, after ApplyAttack
+  and ApplyDirectDamage, owner standing), `OnBattleStart(owner, battle)` (coroutine, end of `SetupBattle` before round 1),
+  `OnRoundEnd(owner, battle)` (coroutine, end of `ResolveRound` before shields clear, then a win/loss check) and
+  `AnyDamageMultiplier(owner, attacker, defender, battle)` (asked of EVERY unit in `ModifiedDamage`; log note = ability name).
+  `AnimationsOn` is now public.
   Done (untested): 노인 `ForesightAbility` "예지": every round start (`OnRoundStart`, party owner only, while standing)
   `revealCount` (1) random living enemies not already pending (`BattleSystem.IsRevealPending`) are added with
   `RevealNextRound`; this works for the SAME round because `RevealMarkedEnemies` runs right after `OnRoundStart`.
@@ -165,6 +180,12 @@ The developer is learning Unity and C# while building it, so this file also reco
   the corner), 표식 (count in the corner, each 사냥꾼's bonus in the tooltip), 도발 / 도발 예정. Icons are `ArtifactIcon.CreateCustom` (hover tooltip; no
   picture = colored square with a letter). Pictures/size/offset: `BattleSystem` "Status icons" header. A new
   status = add it in `StatusesOf`.
+- `FloatingNumber` (`Battlefunctions/`) - a code-built number that pops up over a unit (middle of its visible sprites, via
+  `StatusIconRow.VisibleBounds`), floats up, fades and deletes itself (scaled time, so battle speed applies). Made by
+  `BattleSystem.ShowFloatingNumber` (public; "Floating numbers" header: on/off, size, rise, time, offset, colors) and its
+  helpers `ShowHitNumber` ("-N", or "막음" when fully shielded), `ShowHealNumber` ("+N" HP really gained),
+  `ShowShieldNumber` ("방어막 +N"). Called at the moment of impact in ApplyAttack, ApplyDirectDamage, ApplyHeal,
+  ApplyShield, ReviveUnit, the taunt shield and StartShieldArtifact. A new HP/shield change should call one too.
 - `HandDisplay`, `CardView`, `TargetArrow`, `PointerInput` - the fanned hand, hover/click/drag play,
   and the curved target arrow.
 - `BattleAnimator` - code-made animations: attack lunge, heal, shield, clash, death, revive.
@@ -185,7 +206,7 @@ The developer is learning Unity and C# while building it, so this file also reco
   `SkipAnimations`, `ShowFps`, `CardSizeIndex`/`CardSize` (작게 0.85 / 보통 1 / 크게 1.15, multiplied into
   `HandDisplay.handScale` in its `Awake`), `ScreenShake` (off = `BattleAnimator.Shake` just waits), `BattleLogOpen`
   (`PanelToggle.useLogOption`), `MessageTimeIndex`/`MessageTime` (짧게 0.5 / 보통 1 / 길게 1.5, multiplies `ReadingPause`),
-  DEV ONLY `DevWinButton`/`DevSkipButton`/`DevRefillButton` (keys "dev_...", set in DevOptionsScreen, NOT in `allKeys`,
+  DEV ONLY `DevWinButton`/`DevSkipButton`/`DevRefillButton` and balance `ShieldDecayPercent` (keys "dev_...", set in DevOptionsScreen, NOT in `allKeys`,
   so 기본값으로 leaves them), `ResetToDefaults` (deletes every key in `allKeys`).
   Setters apply and `Store()` at once, EXCEPT the volumes (sliders): `OptionsScreen.OnDestroy` stores them.
   `ApplyOnStart` (AfterSceneLoad) applies them at launch (screen only if the player changed it before) and makes
@@ -193,6 +214,9 @@ The developer is learning Unity and C# while building it, so this file also reco
   Battle use: `BattleSystem.Start` sets `Time.timeScale = BattleSpeed` (`OnDestroy` puts it back to 1), and
   `AnimationsOn` (animator present AND not skipping) gates attack/heal/shield/damage-effect/clash animations;
   death and revive always play. A new option = a property (+ its key in `allKeys`) here + a row in `OptionsScreen`.
+- `EditorPlayReset` (static, `UI/`, EDITOR ONLY via `#if UNITY_EDITOR`) - on every Play press (SubsystemRegistration) runs
+  `PlayerPrefs.DeleteAll` + `SaveSystem.Delete`, so all settings (dev ones too) and the save start fresh. Switch: Unity menu
+  Tools > 플레이 시 초기화 (EditorPrefs "sixers_reset_on_play", default ON); turn it off to test 이어하기 across Play sessions.
 - `FpsCounter` (`UI/`) - one `DontDestroyOnLoad` object made by `GameSettings`, draws "NN FPS" top-left with `OnGUI`
   while `ShowFps` is on (uses `unscaledDeltaTime`, so battle speed doesn't skew it).
 - `OptionsScreen` (`UI/`, on the Canvas of its OWN scene `OptionsScene`, opened from the main menu only) - code-built,
@@ -202,7 +226,7 @@ The developer is learning Unity and C# while building it, so this file also reco
   `SaveSystem.Delete` + `RunMemory.Reset`) and 뒤로 (`menuSceneName`). The column width is clamped to fit the Canvas.
 - `DevOptionsScreen` (`UI/`, DEV ONLY, OWN scene `DevOptionsScene`, opened by the main menu's top-right
   "[개발] 개발자 옵션" corner button (`MainMenu.showDevOptionsButton`/`devOptionsSceneName`)) - code-built, separate
-  from 설정. Left: on/off for the three battle dev buttons. Right: card editor for the run's party (needs
+  from 설정. Left: on/off for the three battle dev buttons, then "방어막 감소 < 50% >" (10% steps). Right: card editor for the run's party (needs
   `partyData`, `map`, `rewardPool`; loads the saved run first if none is in memory): member tabs, "+ 카드 추가"
   (up to `maxCards` 10), "덱 되돌리기", and per card "< number >" (`minNumber` 0..`maxNumber` 20), an effect BUTTON
   in the effect's color that opens `ShowPicker` (a cover box with one button per choice, 4 per row, + 취소):
@@ -211,11 +235,21 @@ The developer is learning Unity and C# while building it, so this file also reco
   "+ 유물 추가" (picker of artifacts nobody owns -> `RunMemory.GiveArtifact`) and each held one as a "(삭제)" button
   (`RunMemory.RemoveArtifact`, DEV ONLY, takes its max HP bonus back off the saved HP, min 1; up to 5 shown).
   Avoid symbols like ▼ ✕ in labels: the Korean font may not have them.
+  Page tabs "카드 · 유물" / "테스트 전투" (`page`; coming back from a test battle opens the test page). Test page: 3
+  columns (one per `TestBattleMemory.slots` entry): enemy button (picker of `enemyChoices` = Map Enemy Setup prefabs +
+  `testEnemyPrefabs`, "(없음)" = empty), 최대 HP << < > >> (0 = prefab's), 행동 button (picker of `behaviorChoices`;
+  "기본" = prefab's), deck editor (`maxEnemyCards` 8; enemy deck effects join the effect list). "전투 시작" sets
+  `TestBattleMemory.Active` and loads `testBattleSceneName`.
 - Dev-edited decks: `RunMemory.deckOverrides` (member -> full card list; `DeckOverrideOf`, `SetDeckOverride`,
   `ClearDeckOverride`, `CurrentDeckOf(member, prefabUnit)`), saved as `RunSaveData.deckCards` (`SavedDeckCard`
   member/number/effect name, "" = attack). `ApplyPlacedEffects` also calls `Unit.SetDeckOverride`; `Unit.BuildFrames`
   uses the override INSTEAD of preset + placed effects. `PlaceEffect` writes placed effects AND the override, so
   덱 되돌리기 keeps rewards. `SaveLookup` now also collects the roster's own Deck Preset effects.
+- `TestBattleMemory` (static, `Battlefunctions/`, DEV ONLY) - `Active` + `slots` (`TestEnemy`: prefab, maxHP, deck, behavior);
+  reset on Play; `Active` is cleared by DevOptionsScreen.Start and MainMenu.Start. `BattleSystem.IsTest` spawns them
+  (`ApplyTestEnemy`), gives the party the run's decks/artifacts at FULL HP, and `MapBattle` (= `RunMemory.InMapBattle &&
+  !IsTest`) replaces every InMapBattle check in BattleSystem, so a test saves nothing and gives no rewards. EndScreen in
+  a test: Retry = "다시 하기" (reload scene), map button = "개발자 옵션으로" (`devOptionsSceneName`).
 - `PanelToggle` (`UI/`) - on a Button: click opens/closes `panel` (`startOpen`, or the 전투 로그 열기 option while
   `useLogOption` is ticked (default), optional `label` swaps 로그/닫기). The battle log is hidden behind one.
 - Battle layout (SampleScene, set by hand in the Editor, Slay-the-Spire style): party on the LEFT, enemies on the RIGHT,
@@ -254,6 +288,8 @@ The developer is learning Unity and C# while building it, so this file also reco
   saved before it); closed after a win (reward/end screen) = back to the map; closed in the rest room = it opens again.
 
 ## Gotchas learned the hard way
+- Never name your own method like a Unity message (`Awake`, `Start`, `Update`, `OnEnable`, `OnDestroy`...) in a MonoBehaviour
+  OR ScriptableObject: Unity calls it itself and errors if it takes parameters ("Awake() can not take parameters").
 - A MonoBehaviour field whose "unset" meaning is `null` (like `Unit.deckOverride`) must be `[System.NonSerialized]`:
   when Unity reloads scripts in the Editor it can rebuild an unset List as an EMPTY list, even on prefabs. Also treat
   an empty list as "none" in code.
@@ -313,7 +349,8 @@ The developer is learning Unity and C# while building it, so this file also reco
   `description`, `icon`, `color`, `target` (`EffectTarget` Enemy/Ally/Self), `usesTurn`, and ONE moment:
   `Play(user, target, strength, played, battle)` (abstract coroutine). One script per kind, menu
   Create > Battle > Effect > ...; a kind's constructor only sets STARTING Inspector values.
-- Kinds: HealEffect, ShieldEffect, DamageUpEffect, DamageDownEffect (basic), PierceAttackEffect 관통 (ignores shields), DrainAttackEffect 흡혈 공격 (heals the HP damage dealt), AllEnemiesAttackEffect 전체 공격 (every living enemy, damagePercent 50; `NeedsLivingTarget` false so a fallen clicked target doesn't cancel it), RefillHandEffect [free]
+- Kinds: HealEffect, ShieldEffect, DamageUpEffect, DamageDownEffect (basic), PetalStageAttackEffect 꽃잎 칼날 (boss: attack for
+  strength x `PetalAbility.Stage` (1 + fallen petals; no 꽃잎 ability = 1)), PierceAttackEffect 관통 (ignores shields), DrainAttackEffect 흡혈 공격 (heals the HP damage dealt), AllEnemiesAttackEffect 전체 공격 (every living enemy, damagePercent 50; `NeedsLivingTarget` false so a fallen clicked target doesn't cancel it), RefillHandEffect [free]
   (all spent cards back except the played frame), TakeBackEffect [free] (player picks ONE spent card, not
   the played frame and not a RefillHand one; enemies get a random one), PartyCareEffect (Heal or Shield
   every living ally of the user by the strength), TauntEffect 도발 (does nothing the round it is played:
@@ -352,7 +389,6 @@ The developer is learning Unity and C# while building it, so this file also reco
 ## Ideas not built yet (ask me before starting any)
 - Card reveal before attacks play out (style not chosen: all at once, each before its attack, or all with order shown).
 - Show enemy intent. Make enemy behaviors understand effects (heal when hurt, shield the weakest).
-- Floating damage numbers.
 - Limits on how many effects per deck.
 - Keyboard shortcuts for the hand; fullscreen letterboxing.
 - Regenerate the Korean-commented scripts at the end of the project.

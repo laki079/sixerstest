@@ -94,6 +94,10 @@ public class MainMenu : MonoBehaviour
 
 	void Start()
 	{
+		// DEV ONLY: leaving a test battle through 메인 메뉴 ends test mode, so
+		// the next battle is a normal one (see TestBattleMemory).
+		TestBattleMemory.Active = false;
+
 		activeFont = UIBuilder.FontOrDefault(font);
 
 		RectTransform canvasRect = UIBuilder.FindCanvasRoot(this);

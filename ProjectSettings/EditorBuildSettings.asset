@@ -29,5 +29,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/asset sample/Scenes/DevOptionsScene.unity
     guid: f43d5b78506ef3a4383841379c6c5b3f
+  - enabled: 1
+    path: Assets/asset sample/Scenes/TestBattleScene.unity
+    guid: bbe22c95a2b2120488a776fe3c7cc7fb
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
