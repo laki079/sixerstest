@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0073284ec1a55064c8c40e6ea1d06fad, type: 3}
+  m_Name: "유혹"
+  m_EditorClassIdentifier: Assembly-CSharp::TauntEffect
+  cardName: "유혹"
+  description: "다음 라운드 동안 적은 가장 높은 공격 카드로 자신을 공격해야 하며, 그 라운드 시작에 숫자의 2배만큼 방어막을 얻습니다."
+  icon: {fileID: 21300000, guid: a586c04f0688378eb64de4600cf5e150, type: 3}
+  color: {r: 1, g: 0.5, b: 0.75, a: 1}
+  target: 2
+  usesTurn: 1
+  rarity: 0
+  characterSpecific: 1
+  shieldMultiplier: 2
+  forcesHighestAttack: 1

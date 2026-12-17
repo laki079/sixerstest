@@ -20,3 +20,4 @@ MonoBehaviour:
   usesTurn: 1
   rarity: 0
   boost: 1
+  characterSpecific: 1

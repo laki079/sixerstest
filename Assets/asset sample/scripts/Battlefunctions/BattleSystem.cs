@@ -118,6 +118,11 @@ public class BattleSystem : MonoBehaviour
     public Vector2 revealedCardSize = new Vector2(70f, 100f);
     public Vector2 revealedCardOffset = new Vector2(0f, 10f);
 
+    // The same small card above each PARTY member's panel once they have
+    // picked (with "→ target"), so the player sees the whole plan at a glance.
+    // Shown until the next round starts.
+    public bool showPartyPicks = true;
+
     // ---------- STATUS ICONS ----------
     // The small icons for the effects on each unit (강화, 약화, 표식, 도발).
     // Drag in pictures if you like (the effects' icons in Decks/Effects/icons
@@ -262,6 +267,14 @@ public class BattleSystem : MonoBehaviour
     private int pendingPartyTauntShield;
     private int pendingEnemyTauntShield;
 
+    // 유혹 (a Taunt asset with Forces Highest Attack): while that side's taunt
+    // is on, every unit of the OTHER team must play its highest card aimed at
+    // the other team (enemies only; the player always chooses freely).
+    private bool partyTauntForces;
+    private bool enemyTauntForces;
+    private bool pendingPartyTauntForces;
+    private bool pendingEnemyTauntForces;
+
     // MARKS (표식, see AddMark): each marked unit has a list with one number
     // per 표식 on it = the rounds that 표식 has left. Counted down at the end of
     // every round (TickMarks); a 표식 at 0 falls off.
@@ -279,6 +292,7 @@ public class BattleSystem : MonoBehaviour
     private Dictionary<Unit, BattleAction> earlyEnemyChoices = new Dictionary<Unit, BattleAction>();
     // The small card pictures on screen, so they can be removed.
     private List<GameObject> revealedCardViews = new List<GameObject>();
+    private List<GameObject> partyPickViews = new List<GameObject>();
 
     // The party members (by position) who have locked in a card THIS round, in
     // the order they did it. Undo takes the last one off the end.
@@ -419,12 +433,41 @@ public class BattleSystem : MonoBehaviour
             // ".Any(...)" is LINQ: true if at least one item matches.
             action.whiffed = group.Any(other =>
                 other != action && !IgnoresClash(action.actor, other.actor));
+
+            // Tell the player when a clash immunity was taken away (노인's 통찰).
+            foreach (BattleAction other in group)
+            {
+                if (other != action && ImmunityDenied(action.actor, other.actor))
+                    AddLog("(" + other.actor.unitName + "의 " + other.actor.ability.abilityName + ": "
+                        + action.actor.unitName + "의 카드는 충돌을 무시할 수 없습니다)");
+            }
         }
     }
 
+    // True if "other"'s ability takes away "unit"'s clash immunity AND the
+    // unit really had one against it (so there is something to deny).
+    bool ImmunityDenied(Unit unit, Unit other)
+    {
+        if (other.ability == null || !other.ability.DeniesClashImmunity(other, unit, this))
+            return false;
+
+        return HasClashImmunity(unit, other);
+    }
+
     // True if one of the unit's artifacts (or its ability) lets its card
-    // ignore a clash with "other"'s card.
+    // ignore a clash with "other"'s card, and "other" doesn't take that away.
     bool IgnoresClash(Unit unit, Unit other)
+    {
+        // 노인's 통찰 (or any ability like it): no immunity against his cards.
+        if (other.ability != null && other.ability.DeniesClashImmunity(other, unit, this))
+            return false;
+
+        return HasClashImmunity(unit, other);
+    }
+
+    // True if one of the unit's artifacts (or its ability) would let its card
+    // ignore a clash with "other"'s card.
+    bool HasClashImmunity(Unit unit, Unit other)
     {
         // They are enemies if exactly one of them is in the party.
         bool otherIsEnemy = playerParty.Contains(unit) != playerParty.Contains(other);
@@ -845,6 +888,7 @@ public class BattleSystem : MonoBehaviour
         state = BattleState.SELECTION;
         selectionIndex = 0;
         chosenThisRound.Clear(); // a new round: nothing to undo yet
+        RefreshPartyPicks();     // and no picks shown
 
         // A new round: tell every standing unit's ability (e.g. a form change).
         RoundNumber++;
@@ -914,6 +958,7 @@ public class BattleSystem : MonoBehaviour
         chosenThisRound.RemoveAt(chosenThisRound.Count - 1);
 
         playerParty[lastIndex].UndoChoice();
+        RefreshPartyPicks(); // its small card goes away
 
         // Drop whatever the current member had picked but not played yet.
         pendingCard = null;
@@ -1126,6 +1171,7 @@ public class BattleSystem : MonoBehaviour
         member.ChosenTarget = target;
         pendingCard = null;
         chosenThisRound.Add(selectionIndex); // remember it, so it can be undone
+        RefreshPartyPicks();                 // show the pick above their panel
 
         handDisplay.Clear(); // remove the card buttons
         ClearTargeting();    // turn the target highlights off
@@ -1336,12 +1382,49 @@ public class BattleSystem : MonoBehaviour
     }
 
     // Puts a small picture of "card" above the enemy's panel (see MiniCard).
-    // With "target" given (enemy intent), a "→ name" line goes under the card.
+    // With "target" given (enemy intent), a "→ name" line goes above the card.
     void ShowRevealedCard(Unit enemy, Card card, Unit target = null)
     {
-        BattleHUD hud = GetHUDFor(enemy);
-        if (hud == null)
+        GameObject view = CreateMiniCardOver(enemy, card, target);
+        if (view != null)
+            revealedCardViews.Add(view);
+    }
+
+    // Redraws the small cards above the party's panels: one for every member
+    // who has picked this round (chosenThisRound), with "→ target". Called
+    // whenever a pick is made or taken back, and at every round start.
+    void RefreshPartyPicks()
+    {
+        foreach (GameObject view in partyPickViews)
+        {
+            if (view != null)
+                Destroy(view);
+        }
+        partyPickViews.Clear();
+
+        if (!showPartyPicks || (state != BattleState.SELECTION && state != BattleState.RESOLVE))
             return;
+
+        foreach (int index in chosenThisRound)
+        {
+            Unit member = playerParty[index];
+            if (member.ChosenCard == null)
+                continue;
+
+            GameObject view = CreateMiniCardOver(member, member.ChosenCard, member.ChosenTarget);
+            if (view != null)
+                partyPickViews.Add(view);
+        }
+    }
+
+    // Builds one small card above "unit"'s panel, with an optional "→ target"
+    // strip on top (red = aimed at the other team, green = own team / self).
+    // Returns it (null if the unit has no panel).
+    GameObject CreateMiniCardOver(Unit unit, Card card, Unit target)
+    {
+        BattleHUD hud = GetHUDFor(unit);
+        if (hud == null)
+            return null;
 
         // The hand's look (attack color and caption), if there is a hand.
         Color attackColor = handDisplay != null ? handDisplay.attackCardColor : new Color(1f, 0.96f, 0.82f);
@@ -1366,14 +1449,15 @@ public class BattleSystem : MonoBehaviour
             UIBuilder.SetAnchors(strip.rectTransform, new Vector2(-0.3f, 1f), new Vector2(1.3f, 1f),
                 new Vector2(0f, 2f), new Vector2(0f, 30f));
 
-            Text label = UIBuilder.CreateText(strip.transform, "Label", "→ " + IntentTargetName(enemy, target),
+            Text label = UIBuilder.CreateText(strip.transform, "Label", "→ " + IntentTargetName(unit, target),
                 font, 20);
-            label.color = IsPartyMember(target) ? new Color(1f, 0.55f, 0.5f) : new Color(0.6f, 1f, 0.65f);
+            bool atOtherTeam = IsPartyMember(target) != IsPartyMember(unit);
+            label.color = atOtherTeam ? new Color(1f, 0.55f, 0.5f) : new Color(0.6f, 1f, 0.65f);
             label.raycastTarget = false;
             UIBuilder.Fill(label.rectTransform);
         }
 
-        revealedCardViews.Add(view);
+        return view;
     }
 
     // Removes every revealed card picture and forgets this round's early choices.
@@ -1392,7 +1476,7 @@ public class BattleSystem : MonoBehaviour
     // whole round, every card from the other team aimed at "unit"'s team goes
     // to "unit" instead, and "unit" gets a shield of "shield" when it starts.
     // (A second taunt on the same side this round replaces the first.)
-    public void SetTaunt(Unit unit, int shield)
+    public void SetTaunt(Unit unit, int shield, bool forcesHighest = false)
     {
         Unit old;
         if (IsPartyMember(unit))
@@ -1400,12 +1484,14 @@ public class BattleSystem : MonoBehaviour
             old = pendingPartyTaunter;
             pendingPartyTaunter = unit;
             pendingPartyTauntShield = shield;
+            pendingPartyTauntForces = forcesHighest;
         }
         else
         {
             old = pendingEnemyTaunter;
             pendingEnemyTaunter = unit;
             pendingEnemyTauntShield = shield;
+            pendingEnemyTauntForces = forcesHighest;
         }
 
         // Show the "도발 예정" icon now (and take it off a replaced taunter).
@@ -1428,6 +1514,10 @@ public class BattleSystem : MonoBehaviour
         Unit enemyNext = pendingEnemyTaunter;
         int partyShield = pendingPartyTauntShield;
         int enemyShield = pendingEnemyTauntShield;
+        partyTauntForces = pendingPartyTauntForces;
+        enemyTauntForces = pendingEnemyTauntForces;
+        pendingPartyTauntForces = false;
+        pendingEnemyTauntForces = false;
 
         // Clear the waiting ones FIRST, so the "도발 예정" icons go away
         // (even on a taunter who fell before the round began).
@@ -1484,6 +1574,25 @@ public class BattleSystem : MonoBehaviour
 
         // A 매혹 beats a 도발: a charmed unit's attacks are not sent to its charmer.
         return IsCharmedAgainst(actor, taunter) ? null : taunter;
+    }
+
+    // 유혹: if the taunter "actor" must face this round forces the highest card,
+    // the highest card in its hand aimed at the other team (null = not forced,
+    // or it holds no such card).
+    Card ForcedHighestCard(Unit actor)
+    {
+        Unit taunter = TaunterAgainst(actor);
+        if (taunter == null)
+            return null;
+
+        bool forces = IsPartyMember(taunter) ? partyTauntForces : enemyTauntForces;
+        if (!forces)
+            return null;
+
+        return actor.GetHand()
+            .Where(c => c.IsAttack || c.effect.target == EffectTarget.Enemy)
+            .OrderByDescending(c => c.number)
+            .FirstOrDefault(); // FirstOrDefault = the first one, or null if none
     }
 
     // For 매혹 (CharmAbility): "attacker" may not attack "charmer" during the
@@ -1610,7 +1719,15 @@ public class BattleSystem : MonoBehaviour
             .ToList();
 
         Card card;
-        if (enemy.enemyBehavior != null)
+
+        // 유혹: the party's taunter forces every enemy to play its HIGHEST card
+        // aimed at the party (the taunt then sends it to the taunter).
+        Card forced = ForcedHighestCard(enemy);
+        if (forced != null)
+        {
+            card = forced;
+        }
+        else if (enemy.enemyBehavior != null)
         {
             card = enemy.enemyBehavior.ChooseCard(enemy, AlivePartyMembers(), this, allyNumbers);
         }
@@ -1880,6 +1997,8 @@ public class BattleSystem : MonoBehaviour
         // waiting in pending...Taunter and start in BeginSelectionPhase.)
         partyTaunter = null;
         enemyTaunter = null;
+        partyTauntForces = false;
+        enemyTauntForces = false;
 
         // Every 표식 counts down a round. The HUDs are redrawn just below.
         TickMarks();
@@ -2127,6 +2246,28 @@ public class BattleSystem : MonoBehaviour
 
         yield return AfterDamage(target);
         yield return ShowFallIfDown(target);
+        yield return ReadingPause();
+    }
+
+    // A unit PAYS HP (e.g. 피의 대가): it loses "amount" HP straight away, NOT
+    // stopped by its shield, but never below 1 HP (paying can't knock it out).
+    // Does nothing at 1 HP. Like any HP loss it can set off OnDamaged abilities.
+    public IEnumerator LoseHP(Unit unit, int amount, string reason)
+    {
+        int lost = Mathf.Min(amount, unit.currentHP - 1);
+        if (lost <= 0)
+            yield break;
+
+        unit.currentHP -= lost;
+        Announce(reason + ": " + unit.unitName + "이(가) 체력을 " + lost + " 잃었습니다!",
+            "(" + reason + ": " + unit.unitName + "이(가) 체력을 " + lost + " 잃었습니다)");
+        RefreshHUD(unit);
+        ShowHitNumber(unit, lost, 0);
+
+        if (AnimationsOn)
+            yield return battleAnimator.PlayClash(new List<Unit> { unit });
+
+        yield return AfterDamage(unit);
         yield return ReadingPause();
     }
 
@@ -2456,6 +2597,7 @@ public class BattleSystem : MonoBehaviour
                 count = "",
                 tooltip = IsPartyMember(unit)
                     ? "<b>도발</b>\n이번 라운드 적의 공격은 모두 " + unit.unitName + "에게 향합니다."
+                        + (partyTauntForces ? "\n적은 가장 높은 공격 카드를 내야 합니다." : "")
                     : "<b>도발</b>\n이번 라운드 파티의 공격은 " + unit.unitName + "만 노릴 수 있습니다."
             });
         else if (IsTauntPending(unit))
@@ -2696,6 +2838,7 @@ public class BattleSystem : MonoBehaviour
         for (int i = chosenThisRound.Count - 1; i >= 0; i--)
             playerParty[chosenThisRound[i]].UndoChoice();
         chosenThisRound.Clear();
+        RefreshPartyPicks();
 
         // Tidy up the half-finished selection.
         pendingCard = null;
@@ -2755,8 +2898,10 @@ public class BattleSystem : MonoBehaviour
         if (devRefillButton != null)
             devRefillButton.gameObject.SetActive(false);
 
-        // Revealed enemy cards don't matter any more either, nor the timing card.
+        // Revealed enemy cards and party picks don't matter any more either, nor the timing card.
         ClearRevealedCards();
+        chosenThisRound.Clear();
+        RefreshPartyPicks(); // (nobody has a pick now, so this just clears them)
         HideTiming();
 
         if (playerWon)
@@ -2922,7 +3067,7 @@ public class BattleSystem : MonoBehaviour
             .Cast<ScriptableObject>();
 
         var effects = setup.effectRewards
-            .Where(e => e != null)
+            .Where(e => e != null && !e.characterSpecific) // character cards are never rewards
             .Distinct()
             .Cast<ScriptableObject>();
 

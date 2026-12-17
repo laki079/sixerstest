@@ -16,6 +16,7 @@ using UnityEngine;
 //   OnAnyAttackHit         runs after ANY unit's attack hits a unit
 //   BonusDamage            flat extra damage for any attack (anyone's)
 //   IgnoresClash           can the owner's card ignore a same-number clash?
+//   DeniesClashImmunity    does the owner's card take that away from another card?
 //   DamageDealtMultiplier  multiplies the damage the owner's attacks deal
 //   DamageTakenMultiplier  multiplies the damage the owner takes from attacks
 //   ShownName              a name shown instead of the owner's name on the HUD
@@ -83,6 +84,15 @@ public abstract class CharacterAbility : ScriptableObject
 	// HP lost earlier in the same round counts.
 	//   other = the unit that played the other card
 	public virtual bool IgnoresClash(Unit owner, Unit other, BattleSystem battle)
+	{
+		return false;
+	}
+
+	// Does the owner's card take away "other"'s clash immunity? If true, a card
+	// of "other" that would ignore a same-number clash with the owner's card
+	// (IgnoresClash, an artifact...) does NOT: both cards whiff as usual.
+	// (e.g. 노인's 통찰.)
+	public virtual bool DeniesClashImmunity(Unit owner, Unit other, BattleSystem battle)
 	{
 		return false;
 	}

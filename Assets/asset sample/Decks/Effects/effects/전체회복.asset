@@ -18,3 +18,4 @@ MonoBehaviour:
   usesTurn: 1
   kind: 0
   amount: 5
+  characterSpecific: 1

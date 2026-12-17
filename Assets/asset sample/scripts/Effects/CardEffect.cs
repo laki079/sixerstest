@@ -77,6 +77,11 @@ public abstract class CardEffect : ScriptableObject
 	// How rare it is as a reward (see RewardPool): rarer = offered less often.
 	public Rarity rarity = Rarity.Common;
 
+	// A character's own signature card (연타, 피의 대가, 유혹, 즉시 보충, 속임수...):
+	// it lives in that character's Deck Preset and is NEVER offered as a
+	// battle reward, even if it is put in the Reward Pool or a fight's rewards.
+	public bool characterSpecific = false;
+
 	// Must the target still be standing when the card plays? Most effects:
 	// yes (aimed at a fallen unit = it fails). An effect that hits everyone,
 	// like 전체 공격, says no, so it still works if its clicked target fell.

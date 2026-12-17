@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 6fd51930f3665249aa664202ceb474c1, type: 3}
-  m_Name: 노인 예지
+  m_Name: "(\uBBF8\uC0AC\uC6A9) \uC608\uC9C0"
   m_EditorClassIdentifier: Assembly-CSharp::ForesightAbility
   abilityName: 예지
   description: "매 라운드 시작에 무작위 적 하나가 낼 카드를 미리 보여줍니다."

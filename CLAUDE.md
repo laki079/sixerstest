@@ -96,7 +96,8 @@ The developer is learning Unity and C# while building it, so this file also reco
   all spent cards back except a card chosen THIS round (`chosenThisRound`; `ChosenCard` keeps last round's card).
   Each dev button needs its Inspector tick AND its `GameSettings.DevWinButton`/`DevSkipButton`/`DevRefillButton`
   (set in the developer options); they stack under the quit/menu buttons, skipping hidden ones.
-- `Unit` - stats, deck/hand (`BuildFrames`, `SetPlacedEffects`, `ChooseCard`), shield, `TakeDamage`, `Heal`.
+- `Unit` - stats (no levels: `unitLevel`/`levelText` were removed; any leftover "LevelText" objects in the scenes can be
+  deleted), deck/hand (`BuildFrames`, `SetPlacedEffects`, `ChooseCard`, `ResetHand`), shield, `TakeDamage`, `Heal`.
 - `Card` - number + `effect` (a `CardEffect` asset; null = attack), `frameIndex`, helpers `IsAttack`,
   `TargetsAllies`, `IsSelf`, `IsFree`, `EffectName`. To add an effect: write a new `CardEffect` kind (see Effects).
 - `DeckPreset` (ScriptableObject) - `cards` (empty frames) and `effectCards` (number + effect asset;
@@ -113,10 +114,12 @@ The developer is learning Unity and C# while building it, so this file also reco
   then reads `RunMemory.PartyPrefabs(partyData)` (picked party, else default). Retry/defeat = pick again.
 - Characters: six player prefabs in `playerenemy/Playercharacter/` (Jungian archetypes: 페르소나, 그림자,
   애니마, 트릭스터, 노인, 어머니). All art is placeholder and will be replaced by the developer's own.
-  Each has its own Deck Preset named after them in `Decks/Deckpreset/` (first-pass balance, tune freely):
-  페르소나 HP22 defender 7 8 9 + 2방어 + 6도발; 그림자 HP16 hitter 4 5 6 6 7 + 3약화; 애니마 HP16 buffer
-  1 2 4 5 + 3강화 + 6치료; 트릭스터 HP16 tricks 2 3 5 + 4약화 + 6서치 + 1속임수; 노인 HP14 slow/strong 2 7 8 9 +
-  5강화 + 1리필; 어머니 HP18 healer 1 2 3 + 4치료 + 5방어 + 6전체회복.
+  Each has its own Deck Preset named after them in `Decks/Deckpreset/주인공 덱 프리셋/` (tune freely; plain numbers = attacks):
+  페르소나 HP22 defender 1 3 4 5 + 2방어 + 6도발 + 3연타; 그림자 HP16 hitter 1 2 4 + 5약화 + 6도발 + 3피의 대가; 애니마 HP16
+  buffer 1 3 4 + 5강화 + 6치료 + 2유혹; 트릭스터 HP16 tricks 2 3 5 + 4약화 + 6서치 + 1속임수; 노인 HP14 slow/strong
+  2 7 8 9 + 5강화 + 1즉시 보충; 어머니 HP18 healer 1 2 3 + 4치료 + 5방어 + 6전체회복.
+  SIGNATURE CARDS (one per character, `CardEffect.characterSpecific` ticked = never offered as a reward): 페르소나 연타,
+  그림자 피의 대가, 애니마 유혹, 트릭스터 속임수, 노인 즉시 보충, 어머니 전체회복 (still listed in the Reward Pool, but skipped).
 - Special abilities (in progress, one character at a time): `CharacterAbility` (abstract ScriptableObject in
   `scripts/Abilities/`, menu Create > Battle > Ability > ...) set in `Unit.ability` on the prefab; always on,
   every battle, enemies may have one. Moments: `OnRoundStart`, `DamageDealtMultiplier(owner, battle)`,
@@ -148,7 +151,7 @@ The developer is learning Unity and C# while building it, so this file also reco
   ENEMY INTENT: with `GameSettings.ShowEnemyIntent` (dev option "적 의도 표시", key "dev_enemy_intent", default ON) `ChooseEnemyCardsEarly`
   SHOWS every living enemy's choice every round (it only changes what is shown), and `ShowRevealedCard(enemy, card,
   target)` adds a dark "→ 이름" strip ABOVE the mini card (red = a party member, green = an ally/self "자신"); log "X의 의도: ...".
-  (간파/예지 add nothing while it is on.) DevOptionsScreen: the toggle sits under 방어막 감소; the 유물 section moved to y -70, max 4 shown.
+  (간파/예지 add nothing while it is on.) PARTY PICKS: with `BattleSystem.showPartyPicks` (on) every member who has picked shows the same mini card + "→ 이름" strip over their HUD (`RefreshPartyPicks` from `chosenThisRound`, called on pick, Undo, 턴 넘기기, round start and `EndBattle`; built by the shared `CreateMiniCardOver`; strip red = aimed at the other team, green = own team/self). Shown until the next round starts. DevOptionsScreen: the toggle sits under 방어막 감소; the 유물 section moved to y -70, max 4 shown.
   Done: 페르소나 `HunterAbility` "사냥꾼": while she stands, EVERY attack by her team that hits an enemy leaves one
   표식 (new moment `OnAnyAttackHit(owner, attacker, target)`, asked of every standing unit's ability in `ApplyAttack`
   after the hit, so a 표식 helps from the NEXT attack). 표식 live in `BattleSystem.markStacks` (unit -> list of rounds
@@ -182,7 +185,11 @@ The developer is learning Unity and C# while building it, so this file also reco
   `OnRoundEnd(owner, battle)` (coroutine, end of `ResolveRound` before shields clear, then a win/loss check) and
   `AnyDamageMultiplier(owner, attacker, defender, battle)` (asked of EVERY unit in `ModifiedDamage`; log note = ability name).
   `AnimationsOn` is now public.
-  Done (untested): 노인 `ForesightAbility` "예지": every round start (`OnRoundStart`, party owner only, while standing)
+  노인 `DenyClashImmunityAbility` "통찰" (`Abilities/노인 통찰.asset`): new moment `DeniesClashImmunity(owner, other, battle)`;
+  `BattleSystem.IgnoresClash(unit, other)` returns false when OTHER's ability denies it, so a card that would ignore a clash
+  (불굴, 보라 petal, 충돌 무시 artifact = `HasClashImmunity`) still whiffs against any 노인 card of the same number (log via
+  `ImmunityDenied`). `affectsTeammates` off = enemies only. The old 예지 asset was renamed `Abilities/(미사용) 예지.asset` (kept, unused).
+  Was: 노인 `ForesightAbility` "예지": every round start (`OnRoundStart`, party owner only, while standing)
   `revealCount` (1) random living enemies not already pending (`BattleSystem.IsRevealPending`) are added with
   `RevealNextRound`; this works for the SAME round because `ChooseEnemyCardsEarly` runs right after `OnRoundStart`.
 - `EnemyBehavior` (ScriptableObject) - enemy personalities: card strategy (Random, Highest, LowWhenHurt,
@@ -215,7 +222,8 @@ The developer is learning Unity and C# while building it, so this file also reco
 - `TimingCard` (`Battlefunctions/`) - code-built card at the top-middle (under `BattleSystem.timingCardBelow`, the LogButton; empty =
   top of screen) showing the card NUMBER playing now during `ResolveRound` (`ShowTiming` after the actor-down check, pops on a new
   number; `HideTiming` after the loop and in `EndBattle`; hidden during selection). "Timing card" header: on/off, size, gap, color, caption "순서".
-- `HandDisplay`, `CardView`, `TargetArrow`, `PointerInput` - the fanned hand, hover/click/drag play,
+- `HandDisplay`, `CardView`, `TargetArrow`, `PointerInput` - the fanned hand (`HandDisplay.sortByNumber`, on: shown lowest number
+  first, a sorted COPY, the unit's hand list keeps deck order), hover/click/drag play,
   and the curved target arrow.
 - `BattleAnimator` - code-made animations: attack lunge, heal, shield, clash, death, revive. A whiff plays `PlayWhiff`: the clashing
   units rush `whiffRushFraction` (0.55) toward `BattleSystem.BattlefieldCenter` (midway between the two teams' middles), bump
@@ -371,6 +379,7 @@ The developer is learning Unity and C# while building it, so this file also reco
 
 ## Rewards
 - Every `Artifact` and `CardEffect` has `rarity` (`Rarity` Common/Uncommon/Rare = 일반/고급/희귀, enum in `RewardPool.cs`).
+  A `CardEffect` with `characterSpecific` ticked is skipped by `PickOffers` and the per-fight `effectRewards` (signature cards).
   `RewardPool` asset (`Assets/asset sample/RewardPool.asset`, set in `BattleSystem.rewardPool`) lists every
   winnable artifact and effect; after a won map battle `PickOffers` gives `offerCount` (3) distinct offers: roll a
   rarity by weight (60/30/10) among rarities still present, then a random item of it (owned artifacts excluded).
@@ -383,7 +392,10 @@ The developer is learning Unity and C# while building it, so this file also reco
   `description`, `icon`, `color`, `target` (`EffectTarget` Enemy/Ally/Self), `usesTurn`, and ONE moment:
   `Play(user, target, strength, played, battle)` (abstract coroutine). One script per kind, menu
   Create > Battle > Effect > ...; a kind's constructor only sets STARTING Inspector values.
-- Kinds: HealEffect, ShieldEffect, DamageUpEffect, DamageDownEffect (basic), PetalStageAttackEffect 꽃잎 칼날 (boss: attack for
+- Kinds: HealEffect, ShieldEffect, DamageUpEffect, DamageDownEffect (basic), DoubleAttackEffect 연타 (페르소나: `hits` (2) separate
+  attacks of the full strength, so 표식 from hit 1 helps hit 2), BloodPriceEffect 피의 대가 (그림자: `BattleSystem.LoseHP` strength x
+  `hpCostMultiplier` (2) past the shield, never below 1 HP, then attack strength x `damageMultiplier` (3)), FullRefillEffect 즉시 보충
+  (노인, Self, USES the turn: `ResetHand`, the whole deck incl. itself is back), PetalStageAttackEffect 꽃잎 칼날 (boss: attack for
   strength x `PetalAbility.Stage` (1 + fallen petals; no 꽃잎 ability = 1)), BoostCardEffect 속임수 (트릭스터, Ally incl. self, uses her turn: `BattleSystem.BoostNextCard`
   gives the target's card still to play this round +`boost` (1) on its NUMBER = strength +1 but later, swapping in a copy (`BoostedCopy`)
   and re-sorting the rest (`roundActions`/`roundIndex`, the play-out loop is a `for` now); already played or self = waits in
@@ -400,12 +412,15 @@ The developer is learning Unity and C# while building it, so this file also reco
   "X이(가) 이름 사용!" log line). FREE (party only, `usesTurn` off): `PlayEffectNow` runs it right away
   on the chosen target during selection, then the member still picks a card (undo blocked meanwhile;
   the free card can't be undone). Enemies always treat effects as their play.
+- 유혹 (애니마) is a second TauntEffect asset: `shieldMultiplier` 2 and `forcesHighestAttack` on (`SetTaunt(unit, shield, forcesHighest)`,
+  `pending...TauntForces` -> `partyTauntForces`/`enemyTauntForces`, cleared at round end). While it is on, `ChooseCardFor` makes every
+  enemy play `ForcedHighestCard` (its highest attack or Enemy-effect card; the taunt sends it to her). The player is never forced.
 - Taunt: `pendingPartyTaunter` / `pendingEnemyTaunter` (+ shield) wait one round, then become
   `partyTaunter` / `enemyTaunter` (active), applied in the play-out loop and in `ChooseTargetFor`,
   cleared at round end. `IsTaunting` / `IsTauntPending` give the 도발 status icon
   during the taunt round and a see-through "도발 예정" one from playing it until then. While an ENEMY taunts, `ShowTargetsFor`
   lights up only that enemy for party attacks/Enemy effects. Taunt messages name the side (`Announce` is public),
-  and each redirected card is logged ("도발: X의 공격이 Y에게 향합니다"). Public helpers for kinds: `ApplyHeal`, `ApplyShield`,
+  and each redirected card is logged ("도발: X의 공격이 Y에게 향합니다"). Public helpers for kinds: `ApplyHeal`, `ApplyShield`, `ApplyAttack`, `ApplyDirectDamage`, `LoseHP`,
   `ApplyDamageEffect(giver, target, isUp, rounds)`, `LivingAlliesOf`, `IsPartyMember`, `SetTaunt`,
   `AddLog`, `PickCard`. Unit helpers: `SpendCard`, `SpentCards`, `ReturnCard`, `ReturnSpentCards`.
 - Hand: caption = effect name (or `HandDisplay.attackCaption`), color = effect color. An effect icon

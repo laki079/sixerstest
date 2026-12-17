@@ -51,6 +51,10 @@ public class HandDisplay : MonoBehaviour
     // Raise it to make the cards bigger, lower it to make them smaller.
     public float handScale = 1.5f;
 
+    // On = the hand is always laid out from the lowest number to the highest,
+    // whatever order the deck lists them in. Off = deck order.
+    public bool sortByNumber = true;
+
     // The small text under the number, showing what is inside the frame.
     // A card with an effect shows the effect's name and Color (set on the
     // effect asset). An empty frame (an attack) uses these two:
@@ -235,7 +239,19 @@ public class HandDisplay : MonoBehaviour
     {
         Clear();
 
-        foreach (Card card in hand)
+        // Lay the cards out from the lowest number to the highest (the order
+        // they would resolve in). Only the SCREEN order changes: we sort a
+        // copy, so the unit's real hand list is left alone. Cards with the
+        // same number keep their deck order (frameIndex).
+        List<Card> shown = new List<Card>(hand);
+        if (sortByNumber)
+        {
+            shown.Sort((a, b) => a.number != b.number
+                ? a.number.CompareTo(b.number)
+                : a.frameIndex.CompareTo(b.frameIndex));
+        }
+
+        foreach (Card card in shown)
             views.Add(CreateCardView(card));
 
         orderDirty = true;

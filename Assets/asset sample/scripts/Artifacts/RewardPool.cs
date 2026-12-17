@@ -73,7 +73,8 @@ public class RewardPool : ScriptableObject
 
 		foreach (CardEffect effect in effects)
 		{
-			if (effect != null && !candidates.Exists(c => c.reward == effect))
+			// A character's own card (Character Specific) is never a reward.
+			if (effect != null && !effect.characterSpecific && !candidates.Exists(c => c.reward == effect))
 				candidates.Add(new Candidate { reward = effect, rarity = effect.rarity });
 		}
 

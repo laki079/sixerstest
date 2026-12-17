@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4660d7b096b844555090c2ee710a0100, type: 3}
+  m_Name: "연타"
+  m_EditorClassIdentifier: Assembly-CSharp::DoubleAttackEffect
+  cardName: "연타"
+  description: "같은 적을 두 번 공격합니다 (숫자만큼씩)."
+  icon: {fileID: 21300000, guid: 6a1bd5d635c078dbbe8f08ef905cce1f, type: 3}
+  color: {r: 1, g: 0.7, b: 0.45, a: 1}
+  target: 0
+  usesTurn: 1
+  rarity: 0
+  characterSpecific: 1
+  hits: 2
