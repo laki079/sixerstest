@@ -150,6 +150,10 @@ public class RestRoom : MonoBehaviour
 		}
 
 		RunMemory.SetPartyHP(newHP);
+
+		// The rest is used up the moment the party heals: if the game closes
+		// now, 이어하기 goes back to the map instead of healing a second time.
+		RunMemory.LeaveRest();
 		healResult = string.Format(healText, healPercent) + "\n" + string.Join("    ", results);
 	}
 

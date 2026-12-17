@@ -119,21 +119,41 @@ public class BattleSystem : MonoBehaviour
     public Vector2 revealedCardOffset = new Vector2(0f, 10f);
 
     // ---------- STATUS ICONS ----------
-    // The small icons over each unit's head for the effects on it (see
-    // StatusIconRow). Drag in pictures if you like (the effects' icons in
-    // Decks/Effects/icons fit); an empty one is a colored square with a letter.
-    // Size and offset are in pixels; the offset moves the row from the top of
-    // the unit's picture (y = up).
-    [Header("Status icons (over each unit)")]
+    // The small icons for the effects on each unit (강화, 약화, 표식, 도발).
+    // Drag in pictures if you like (the effects' icons in Decks/Effects/icons
+    // fit); an empty one is a colored square with a letter.
+    // Normally they sit right after the unit's NAME on its info panel (after
+    // any artifact icons; their size is the panel's Status Icon Size, see
+    // BattleHUD). Tick Status Icons Over Head to float them over the unit's
+    // picture instead (see StatusIconRow); then the size and offset below are
+    // used (in pixels; the offset moves the row from the top of the picture, y = up).
+    [Header("Status icons")]
     public Sprite damageUpIcon;
     public Sprite damageDownIcon;
     public Sprite markIcon;
     public Sprite tauntIcon;
+    public bool statusIconsOverHead = false;
     public float statusIconSize = 40f;
     public Vector2 statusIconOffset = new Vector2(0f, 10f);
 
     // Each unit's row of status icons, made the first time it is needed.
     private Dictionary<Unit, StatusIconRow> statusRows = new Dictionary<Unit, StatusIconRow>();
+
+    // ---------- TIMING CARD ----------
+    // A card at the top-middle of the screen that shows which card number is
+    // being played right now while a round plays out (see TimingCard). Drag
+    // the log button into Timing Card Below so it sits right under it (empty =
+    // at the top of the screen). Size and gap are in pixels.
+    [Header("Timing card")]
+    public bool showTimingCard = true;
+    public RectTransform timingCardBelow;
+    public Vector2 timingCardSize = new Vector2(80f, 105f);
+    public float timingCardGap = 12f;
+    public Color timingCardColor = new Color(1f, 0.93f, 0.75f);
+    public string timingCardCaption = "순서";
+
+    // The card itself, made the first time it is needed.
+    private TimingCard timingCard;
 
     // FLOATING NUMBERS: pop up over a unit when it is hurt, healed or shielded
     // (see FloatingNumber). Rise = how far they float up, Offset = moved from
@@ -1519,6 +1539,9 @@ public class BattleSystem : MonoBehaviour
             if (action.actor.IsDead())
                 continue;
 
+            // The timing card shows which number is playing now.
+            ShowTiming(action.card.number);
+
             // This card was cancelled by a same-number clash. Checked BEFORE the
             // target, so a clash is always announced, even when the card's
             // target has already fallen.
@@ -1616,6 +1639,9 @@ public class BattleSystem : MonoBehaviour
                 yield break;
             }
         }
+
+        // Every card has played: the timing card goes away until next round.
+        HideTiming();
 
         // The "round end" moment for every ability (e.g. 꽃잎 healing the boss
         // or hurting the party). It can knock units out, so check again.
@@ -2109,6 +2135,13 @@ public class BattleSystem : MonoBehaviour
                 hud.SetShownName("", "");
         }
 
+        // Next to the name on the panel (the normal way), or over the head.
+        if (!statusIconsOverHead && hud != null)
+        {
+            hud.SetStatuses(StatusesOf(unit));
+            return;
+        }
+
         StatusIconRow row = StatusRowFor(unit);
         if (row != null)
             row.Show(StatusesOf(unit));
@@ -2212,6 +2245,33 @@ public class BattleSystem : MonoBehaviour
             });
 
         return list;
+    }
+
+    // Shows "number" on the timing card (made the first time). Does nothing
+    // when Show Timing Card is off or there is no Canvas.
+    void ShowTiming(int number)
+    {
+        if (!showTimingCard)
+            return;
+
+        if (timingCard == null)
+        {
+            RectTransform canvasRoot = UIBuilder.FindCanvasRoot(this);
+            if (canvasRoot == null)
+                return;
+
+            timingCard = TimingCard.Create(canvasRoot, timingCardBelow,
+                UIBuilder.FontOrDefault(dialogueText != null ? dialogueText.font : null),
+                timingCardSize, timingCardGap, timingCardColor, timingCardCaption);
+        }
+
+        timingCard.Show(number);
+    }
+
+    void HideTiming()
+    {
+        if (timingCard != null)
+            timingCard.Hide();
     }
 
     // Every shield on both sides loses "percent" % of itself (rounded so the
@@ -2380,8 +2440,9 @@ public class BattleSystem : MonoBehaviour
         if (devRefillButton != null)
             devRefillButton.gameObject.SetActive(false);
 
-        // Revealed enemy cards don't matter any more either.
+        // Revealed enemy cards don't matter any more either, nor the timing card.
         ClearRevealedCards();
+        HideTiming();
 
         if (playerWon)
         {
@@ -2399,6 +2460,15 @@ public class BattleSystem : MonoBehaviour
                     {
                         member.currentHP = 1;
                         RefreshHUD(member);
+
+                        // Get them back up on screen too (the panel loses its
+                        // grey, the picture stands up again). StartCoroutine
+                        // doesn't wait, so this plays while the win message shows.
+                        BattleHUD hud = GetHUDFor(member);
+                        if (battleAnimator != null)
+                            StartCoroutine(battleAnimator.PlayRevive(member, hud));
+                        else if (hud != null)
+                            hud.SetDefeated(false);
                     }
                 }
 

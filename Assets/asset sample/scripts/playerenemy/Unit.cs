@@ -13,7 +13,6 @@ public class Unit : MonoBehaviour
     // ---------- BASIC STATS ----------
     // "public" fields appear in the Inspector, so you can set them per prefab.
     public string unitName;
-    public int unitLevel;
 
     public int maxHP;
     public int currentHP;
@@ -362,6 +361,10 @@ public class Unit : MonoBehaviour
         {
             // Never let HP go below zero, so the bar and text look right.
             currentHP = 0;
+
+            // A knocked-out unit loses any shield left (shields last between
+            // rounds, so a revived unit would otherwise come back with it).
+            Shield = 0;
             return true; // dead
         }
         return false;

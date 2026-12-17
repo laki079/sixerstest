@@ -3,6 +3,10 @@ using UnityEngine;
 using UnityEngine.UI;
 
 // WHAT THIS FILE IS
+// (Only used when BattleSystem's Status Icons Over Head is ticked. Normally
+// the status icons sit next to the unit's name instead, see
+// BattleHUD.SetStatuses. The Status class and VisibleBounds below are used
+// either way.)
 // A row of small icons floating above ONE unit's head, one icon per effect
 // that is on it right now (강화, 약화, 표식, 도발...). A number in the corner
 // shows how many rounds are left, where that matters. Hovering an icon shows
@@ -95,7 +99,7 @@ public class StatusIconRow : MonoBehaviour
 			icons.Add(icon.gameObject);
 
 			if (!string.IsNullOrEmpty(s.count))
-				AddCount(icon.transform, s.count);
+				AddCount(icon.transform, s.count, font, iconSize);
 		}
 
 		// Put the row in place right away (not only next frame).
@@ -103,8 +107,9 @@ public class StatusIconRow : MonoBehaviour
 	}
 
 	// The small number in the icon's bottom-right corner, with a dark outline
-	// so it can be read on any picture.
-	void AddCount(Transform icon, string count)
+	// so it can be read on any picture. Public and static so BattleHUD can
+	// use it for the icons next to the name too.
+	public static void AddCount(Transform icon, string count, Font font, float iconSize)
 	{
 		Text text = UIBuilder.CreateText(icon, "Count", count, font, Mathf.RoundToInt(iconSize * 0.45f));
 		text.alignment = TextAnchor.LowerRight;

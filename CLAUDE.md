@@ -46,7 +46,8 @@ The developer is learning Unity and C# while building it, so this file also reco
   enemy's attacks deal x0.5, each for `number` rounds (the round it is played counts). Both on one unit =
   x0.75. Damage rounds half up. Replaying keeps the longer duration (no adding). Multipliers live on
   `BattleSystem`. EVERY effect (also 리필, 도발...) is played at its number's speed and clashes on it.
-- Shields soak up damage before HP, stack with each other, and STAY from round to round until damage uses them up (they
+- Shields soak up damage before HP, stack with each other, and STAY from round to round until damage uses them up or the
+  unit is knocked out (`Unit.TakeDamage` clears it, so a revived unit has none) (they
   don't carry between battles), but at every round end each shield loses `GameSettings.ShieldDecayPercent` (default 50, kept
   = rounded down; set in the developer options, key "dev_shield_decay"; 100 = the old "all expire" rule) via `DecayAllShields`.
 - Same number: if two or more cards (either team, even teammates) share a number, ALL of them whiff
@@ -66,7 +67,8 @@ The developer is learning Unity and C# while building it, so this file also reco
   `Rest` (the party talks in a visual-novel box, then heals; see RestRoom) and `Empty` (placeholder, nothing happens yet; lore rooms, shops, treasure will come). A battle node with
   no next nodes is the boss: winning it clears the run. Defeat or Retry = ALL progress lost, back to the
   main menu (like stopping and pressing Play); 시작 there begins a new run. `RunMemory` holds the run.
-- Party HP carries over between map battles (saved by party position on a WIN, put back when the next
+- Party HP carries over between map battles (saved by party position on a WIN (knocked-out members get up on screen via
+  `BattleAnimator.PlayRevive`), put back when the next
   map battle starts). A member knocked out in a won battle comes back with 1 HP. Battles NOT started
   from the map always start at full HP.
 - Stages (older, fallback when a battle is NOT started from the map, e.g. Play in SampleScene to test):
@@ -172,8 +174,11 @@ The developer is learning Unity and C# while building it, so this file also reco
   `RevealNextRound`; this works for the SAME round because `RevealMarkedEnemies` runs right after `OnRoundStart`.
 - `EnemyBehavior` (ScriptableObject) - enemy personalities: card strategy (Random, Highest, LowWhenHurt,
   MatchPartyCard) and target strategy (Random, LowestHP), plus a `canSeePartyCards` switch.
-- `BattleHUD` - per-unit panel (name or ability `ShownName`, level, HP, shield text, highlight colors, target
+- `BattleHUD` - per-unit panel (name or ability `ShownName`, HP, shield text, highlight colors, target
   picking). It no longer shows 강화/약화/표식/도발 tags in the name line.
+- Status icons now sit after each unit's NAME on its HUD (after the artifact icons): `BattleHUD.SetStatuses` (`statusIconSize`
+  28, rebuilt only when changed, hidden while defeated; `PlaceNameIcons` lines up artifacts then statuses). `BattleSystem.statusIconsOverHead`
+  (off) brings back the old over-the-head row:
 - `StatusIconRow` (`Battlefunctions/`) - code-built row of status icons over each unit's HEAD (follows the unit's
   enabled SpriteRenderers each `LateUpdate`, world -> screen -> Canvas; hidden while knocked out). One per unit,
   made by `BattleSystem.StatusRowFor`; `RefreshDamageEffectHUD` -> `StatusesOf(unit)` lists 강화/약화 (rounds in
@@ -186,6 +191,9 @@ The developer is learning Unity and C# while building it, so this file also reco
   helpers `ShowHitNumber` ("-N", or "막음" when fully shielded), `ShowHealNumber` ("+N" HP really gained),
   `ShowShieldNumber` ("방어막 +N"). Called at the moment of impact in ApplyAttack, ApplyDirectDamage, ApplyHeal,
   ApplyShield, ReviveUnit, the taunt shield and StartShieldArtifact. A new HP/shield change should call one too.
+- `TimingCard` (`Battlefunctions/`) - code-built card at the top-middle (under `BattleSystem.timingCardBelow`, the LogButton; empty =
+  top of screen) showing the card NUMBER playing now during `ResolveRound` (`ShowTiming` after the actor-down check, pops on a new
+  number; `HideTiming` after the loop and in `EndBattle`; hidden during selection). "Timing card" header: on/off, size, gap, color, caption "순서".
 - `HandDisplay`, `CardView`, `TargetArrow`, `PointerInput` - the fanned hand, hover/click/drag play,
   and the curved target arrow.
 - `BattleAnimator` - code-made animations: attack lunge, heal, shield, clash, death, revive.
@@ -283,9 +291,11 @@ The developer is learning Unity and C# while building it, so this file also reco
   `EndRun` (defeat or boss beaten: deletes the save, saves nothing more until `Reset`), `ToSaveData`/`Restore`.
 - `SaveSystem` (static, `Map/`) - ONE save file, `Application.persistentDataPath/run_save.json` (JSON via
   `JsonUtility`; `HasSave`, `Save`, `Load`, `Delete`; `Version` 1). `RunSaveData` holds asset NAMES; `SaveLookup`
-  finds them again in PartyData (roster + memberPrefabs), the RewardPool and the map's Enemy Setup rewards, so
+  finds them again in PartyData (roster + memberPrefabs, with their Deck Preset effects), the RewardPool, the map's Enemy
+  Setup rewards and the effects in those setups' enemy decks (entry Deck Preset + prefab's own), so
   renaming an asset breaks old saves for it. Closed mid-battle = 이어하기 restarts that battle from its start (HP as
-  saved before it); closed after a win (reward/end screen) = back to the map; closed in the rest room = it opens again.
+  saved before it); closed after a win (reward/end screen) = back to the map; closed in the rest room = it opens again,
+  but only BEFORE the heal (`RestRoom.Heal` calls `LeaveRest` at once, so no double heal).
 
 ## Gotchas learned the hard way
 - Never name your own method like a Unity message (`Awake`, `Start`, `Update`, `OnEnable`, `OnDestroy`...) in a MonoBehaviour
