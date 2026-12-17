@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 // =====================================================================
@@ -102,4 +103,25 @@ public abstract class CardEffect : ScriptableObject
 	//   battle   = the battle, for animations, the log and so on
 	// "abstract" = every kind MUST write its own Play (there is no default).
 	public abstract IEnumerator Play(Unit user, Unit target, int strength, Card played, BattleSystem battle);
+
+	// ---------- HOW ENEMIES USE IT ----------
+	// Enemies ask these two questions when they choose (see EnemyBehavior and
+	// BattleSystem.ChooseTargetFor). A kind can answer them itself ("override");
+	// the answers below are the defaults.
+
+	// Is playing this effect worth it right now? (A Heal is not, when nobody on
+	// the user's side is hurt.) Enemies skip cards that aren't, unless every
+	// card they hold is useless. "virtual" = a kind MAY write its own.
+	public virtual bool IsUsefulFor(Unit user, BattleSystem battle)
+	{
+		return true;
+	}
+
+	// Who an enemy should aim this effect at, out of "candidates" (the units it
+	// is allowed to pick). null = no preference: the enemy's own Target
+	// Strategy picks (see EnemyBehavior).
+	public virtual Unit BestTargetFor(Unit user, List<Unit> candidates, BattleSystem battle)
+	{
+		return null;
+	}
 }

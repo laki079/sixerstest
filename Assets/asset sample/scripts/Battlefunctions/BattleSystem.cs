@@ -132,6 +132,7 @@ public class BattleSystem : MonoBehaviour
     public Sprite damageDownIcon;
     public Sprite markIcon;
     public Sprite tauntIcon;
+    public Sprite charmIcon;
     public bool statusIconsOverHead = false;
     public float statusIconSize = 40f;
     public Vector2 statusIconOffset = new Vector2(0f, 10f);
@@ -168,6 +169,9 @@ public class BattleSystem : MonoBehaviour
     public Color healNumberColor = new Color(0.4f, 1f, 0.45f);
     public Color shieldNumberColor = new Color(0.45f, 0.75f, 1f);
     public Color blockedNumberColor = new Color(0.8f, 0.85f, 0.9f);
+    // The word that pops up over each unit when their cards clash (whiff).
+    public string whiffFloatingText = "충돌!";
+    public Color whiffTextColor = new Color(1f, 0.9f, 0.35f);
 
     // A "게임 종료" button in the top-right corner that closes the game (see
     // GameQuit). The run is saved, so the menu's 이어하기 starts this battle
@@ -183,6 +187,15 @@ public class BattleSystem : MonoBehaviour
     public bool showMenuButton = true;
     public string menuText = "메인 메뉴";
     public string menuSceneName = "MainMenu";
+
+    // The corner buttons (게임 종료, 메인 메뉴 and the [개발] buttons) are kept
+    // in one group that is only shown while this object is open. Drag the
+    // battle log PANEL here (BattleLogpanel), so the buttons appear with the
+    // log (the 로그 button) and stay out of the way otherwise. Empty = always shown.
+    public GameObject showCornerButtonsWith;
+
+    // The group itself (made the first time a corner button is built).
+    private RectTransform cornerButtons;
 
     // ---------- DEVELOPER ONLY (remove before release) ----------
     // A "[개발] 즉시 승리" button in the top-right corner that wins the battle
@@ -281,6 +294,19 @@ public class BattleSystem : MonoBehaviour
         public Card card;       // the card itself (its number = how fast it is, and its effect)
         public bool whiffed;    // true if cancelled by a same-number clash
     }
+
+    // The round's cards in play order while it plays out (null otherwise),
+    // and the position of the one playing now. Used by BoostNextCard.
+    private List<BattleAction> roundActions;
+    private int roundIndex;
+
+    // 속임수 boosts waiting for a unit's card NEXT round (unit -> how much).
+    private Dictionary<Unit, int> pendingCardBoosts = new Dictionary<Unit, int>();
+
+    // 매혹 (CharmAbility): enemy -> the unit it may not attack, and the round
+    // in which it may not (the round AFTER it was charmed). See Charm.
+    private Dictionary<Unit, Unit> charmedBy = new Dictionary<Unit, Unit>();
+    private Dictionary<Unit, int> charmRound = new Dictionary<Unit, int>();
 
     // ---------- SMALL HELPERS ----------
 
@@ -506,6 +532,42 @@ public class BattleSystem : MonoBehaviour
         Time.timeScale = 1f;
     }
 
+    // The group that holds every corner button: an empty object filling the
+    // Canvas (it has no picture, so it never blocks clicks). Made once.
+    Transform CornerButtonsRoot()
+    {
+        if (cornerButtons == null)
+        {
+            RectTransform canvasRoot = UIBuilder.FindCanvasRoot(this);
+            GameObject go = new GameObject("Corner Buttons", typeof(RectTransform));
+            go.transform.SetParent(canvasRoot, false);
+            cornerButtons = (RectTransform)go.transform;
+            UIBuilder.Fill(cornerButtons);
+            UpdateCornerButtons();
+        }
+        return cornerButtons;
+    }
+
+    // Update runs every frame: the corner buttons show only while the log is open.
+    void Update()
+    {
+        UpdateCornerButtons();
+    }
+
+    void UpdateCornerButtons()
+    {
+        if (cornerButtons == null || showCornerButtonsWith == null)
+            return;
+
+        bool show = showCornerButtonsWith.activeInHierarchy;
+        if (cornerButtons.gameObject.activeSelf != show)
+        {
+            cornerButtons.gameObject.SetActive(show);
+            if (show)
+                cornerButtons.SetAsLastSibling(); // drawn over the log panel
+        }
+    }
+
     // Builds the "게임 종료" corner button, if Show Quit Button is ticked.
     // Also builds the "메인 메뉴" button under it, if Show Menu Button is ticked.
     void CreateQuitButton()
@@ -517,7 +579,7 @@ public class BattleSystem : MonoBehaviour
 
         if (showQuitButton)
         {
-            UIBuilder.CreateCornerButton(UIBuilder.FindCanvasRoot(this), "QuitButton", quitText,
+            UIBuilder.CreateCornerButton(CornerButtonsRoot(), "QuitButton", quitText,
                 dialogueText.font, 24, quitButtonSize,
                 new Color(0.7f, 0.75f, 0.85f), new Color(0.12f, 0.1f, 0.1f), GameQuit.Quit);
             top -= quitButtonSize.y + 10f;
@@ -525,7 +587,7 @@ public class BattleSystem : MonoBehaviour
 
         if (showMenuButton && !string.IsNullOrEmpty(menuSceneName))
         {
-            Button menu = UIBuilder.CreateCornerButton(UIBuilder.FindCanvasRoot(this), "MenuButton", menuText,
+            Button menu = UIBuilder.CreateCornerButton(CornerButtonsRoot(), "MenuButton", menuText,
                 dialogueText.font, 24, quitButtonSize,
                 new Color(0.7f, 0.75f, 0.85f), new Color(0.12f, 0.1f, 0.1f), GoToMainMenu);
             ((RectTransform)menu.transform).anchoredPosition = new Vector2(-30f, top);
@@ -797,8 +859,9 @@ public class BattleSystem : MonoBehaviour
         // Taunts played last round start now, BEFORE any enemy picks a target.
         StartPendingTaunts();
 
-        // Enemies marked last round (e.g. by 간파) choose now and show their card.
-        RevealMarkedEnemies();
+        // Every enemy chooses its card and target now, before the party (shown
+        // with 적 의도 표시 on, or for enemies marked by 간파 / 예지).
+        ChooseEnemyCardsEarly();
 
         PromptNextPartyMemberSelection();
     }
@@ -1010,12 +1073,17 @@ public class BattleSystem : MonoBehaviour
             if (taunter != null)
                 dialogueText.text = member.unitName + ", 적의 도발! " + taunter.unitName + "만 노릴 수 있습니다:";
 
+            // 매혹 (if an enemy has it): enemies this member may not attack this
+            // round are left out, unless no other enemy is standing.
+            bool anyAllowed = AliveEnemies().Exists(e => !IsCharmedAgainst(member, e));
+
             for (int i = 0; i < enemyParty.Count; i++)
             {
                 Unit enemy = enemyParty[i];
+                bool charmed = anyAllowed && IsCharmedAgainst(member, enemy);
 
                 // Only living enemies can be attacked (only the taunter, if any).
-                if (!enemy.IsDead() && (taunter == null || enemy == taunter))
+                if (!enemy.IsDead() && !charmed && (taunter == null || enemy == taunter))
                     enemyHUDs[i].SetTargetable(true, () => OnTargetChosen(member, enemy));
             }
         }
@@ -1224,35 +1292,52 @@ public class BattleSystem : MonoBehaviour
         return revealNextRound.Contains(enemy);
     }
 
-    // Runs at the start of each round: every enemy marked last round picks its
-    // card and target now (it can't see the party's cards, they aren't chosen
-    // yet), and the card is shown above its panel. ResolveRound uses these
-    // choices instead of asking the enemy again.
-    void RevealMarkedEnemies()
+    // Runs at the start of each round: EVERY standing enemy picks its card and
+    // target now, before the party chooses (so it can't see the party's
+    // cards; a Clasher may peek at their hands instead). ResolveRound uses
+    // these choices instead of asking the enemy again.
+    // Which choices the player gets to SEE: all of them with 적 의도 표시 on
+    // (with the target), else only enemies marked by 간파 / 예지 (card only).
+    void ChooseEnemyCardsEarly()
     {
         ClearRevealedCards();
 
-        foreach (Unit enemy in revealNextRound)
-        {
-            if (enemy.IsDead())
-                continue;
+        bool showIntent = GameSettings.ShowEnemyIntent;
 
-            Card card = ChooseCardFor(enemy, null);
+        foreach (Unit enemy in AliveEnemies())
+        {
+            Card card = ChooseCardFor(enemy);
             Unit target = ChooseTargetFor(enemy, card);
             earlyEnemyChoices[enemy] = new BattleAction { actor = enemy, target = target, card = card };
 
-            ShowRevealedCard(enemy, card);
+            if (!showIntent && !revealNextRound.Contains(enemy))
+                continue; // chosen, but kept secret
+
+            ShowRevealedCard(enemy, card, showIntent ? target : null);
 
             string cardText = card.IsAttack ? card.number + "번 공격" : card.number + "번 " + card.EffectName;
-            AddLog("(" + enemy.unitName + "의 카드가 드러났습니다: " + cardText + ")");
+            if (showIntent)
+                AddLog("(" + enemy.unitName + "의 의도: " + cardText + " → " + IntentTargetName(enemy, target) + ")");
+            else
+                AddLog("(" + enemy.unitName + "의 카드가 드러났습니다: " + cardText + ")");
         }
 
         // Only for one round: hit them again to keep seeing their cards.
         revealNextRound.Clear();
     }
 
+    // Who an enemy's intent is aimed at, for the player: the target's name,
+    // or "자신" when it targets itself.
+    string IntentTargetName(Unit enemy, Unit target)
+    {
+        if (target == null)
+            return "?";
+        return target == enemy ? "자신" : target.unitName;
+    }
+
     // Puts a small picture of "card" above the enemy's panel (see MiniCard).
-    void ShowRevealedCard(Unit enemy, Card card)
+    // With "target" given (enemy intent), a "→ name" line goes under the card.
+    void ShowRevealedCard(Unit enemy, Card card, Unit target = null)
     {
         BattleHUD hud = GetHUDFor(enemy);
         if (hud == null)
@@ -1271,6 +1356,22 @@ public class BattleSystem : MonoBehaviour
         rt.anchorMax = new Vector2(1f, 1f);
         rt.pivot = new Vector2(1f, 0f);
         rt.anchoredPosition = revealedCardOffset;
+
+        // The target, in a dark strip just ABOVE the card (below it is the
+        // panel's name line), so the player sees who will be hit (or healed).
+        if (target != null)
+        {
+            Image strip = UIBuilder.CreateImage(view.transform, "Intent Target", new Color(0f, 0f, 0f, 0.75f));
+            strip.raycastTarget = false;
+            UIBuilder.SetAnchors(strip.rectTransform, new Vector2(-0.3f, 1f), new Vector2(1.3f, 1f),
+                new Vector2(0f, 2f), new Vector2(0f, 30f));
+
+            Text label = UIBuilder.CreateText(strip.transform, "Label", "→ " + IntentTargetName(enemy, target),
+                font, 20);
+            label.color = IsPartyMember(target) ? new Color(1f, 0.55f, 0.5f) : new Color(0.6f, 1f, 0.65f);
+            label.raycastTarget = false;
+            UIBuilder.Fill(label.rectTransform);
+        }
 
         revealedCardViews.Add(view);
     }
@@ -1378,7 +1479,57 @@ public class BattleSystem : MonoBehaviour
     Unit TaunterAgainst(Unit actor)
     {
         Unit taunter = IsPartyMember(actor) ? enemyTaunter : partyTaunter;
-        return (taunter != null && !taunter.IsDead()) ? taunter : null;
+        if (taunter == null || taunter.IsDead())
+            return null;
+
+        // A 매혹 beats a 도발: a charmed unit's attacks are not sent to its charmer.
+        return IsCharmedAgainst(actor, taunter) ? null : taunter;
+    }
+
+    // For 매혹 (CharmAbility): "attacker" may not attack "charmer" during the
+    // NEXT round. Logged once per charm; the 매혹 icon shows on the attacker.
+    public void Charm(Unit attacker, Unit charmer, string abilityName)
+    {
+        int round = RoundNumber + 1;
+
+        Unit oldCharmer;
+        int oldRound;
+        bool already = charmedBy.TryGetValue(attacker, out oldCharmer) && oldCharmer == charmer
+            && charmRound.TryGetValue(attacker, out oldRound) && oldRound == round;
+
+        charmedBy[attacker] = charmer;
+        charmRound[attacker] = round;
+
+        if (!already)
+            AddLog("(" + charmer.unitName + "의 " + abilityName + ": " + attacker.unitName + "은(는) 다음 라운드에 "
+                + charmer.unitName + "을(를) 공격할 수 없습니다)");
+
+        RefreshDamageEffectHUD(attacker);
+    }
+
+    // True if "attacker" is charmed by "target" THIS round (may not attack it).
+    public bool IsCharmedAgainst(Unit attacker, Unit target)
+    {
+        Unit charmer;
+        int round;
+        return charmedBy.TryGetValue(attacker, out charmer) && charmer == target
+            && charmRound.TryGetValue(attacker, out round) && round == RoundNumber;
+    }
+
+    // The unit "unit" is charmed by this round or next (for the status icon),
+    // or null. "active" = this round (else it starts next round).
+    Unit CharmerOf(Unit unit, out bool active)
+    {
+        active = false;
+        Unit charmer;
+        int round;
+        if (!charmedBy.TryGetValue(unit, out charmer) || !charmRound.TryGetValue(unit, out round))
+            return null;
+        if (round < RoundNumber || charmer == null || charmer.IsDead())
+            return null;
+
+        active = (round == RoundNumber);
+        return charmer;
     }
 
     // For effects: shows "choices" in the hand and waits until the player
@@ -1421,26 +1572,59 @@ public class BattleSystem : MonoBehaviour
             ? AliveEnemies()
             : AlivePartyMembers();
 
+        // 매혹: leave out anyone this enemy may not attack this round (unless
+        // nobody else is left to attack).
+        if (!card.TargetsAllies)
+        {
+            List<Unit> allowed = candidates.FindAll(u => !IsCharmedAgainst(enemy, u));
+            if (allowed.Count > 0)
+                candidates = allowed;
+        }
+
+        // An effect may know its best target (Heal: the most hurt ally,
+        // Shield: the weakest...). null = no preference.
+        if (card.effect != null)
+        {
+            Unit best = card.effect.BestTargetFor(enemy, candidates, this);
+            if (best != null)
+                return best;
+        }
+
         if (enemy.enemyBehavior != null)
             return enemy.enemyBehavior.ChooseTarget(enemy, candidates);
 
         return candidates[Random.Range(0, candidates.Count)];
     }
 
-    // How an enemy picks which card to play, and then plays it.
-    // partyCards is the list of card NUMBERS the party chose this round. The
-    // behavior only gets to use it if its "Can See Party Cards" switch is on.
-    Card ChooseCardFor(Unit enemy, List<int> partyCards)
+    // How an enemy picks which card to play, and then spends it. With a
+    // behavior, its personality decides; without one, a random USEFUL card
+    // (see EnemyBehavior.UsefulCards: no Heal when nobody is hurt...).
+    Card ChooseCardFor(Unit enemy)
     {
+        // The numbers its teammates already picked this round (they choose
+        // one after another at the start of the round), so it can stay off
+        // them and not cancel a teammate's card (see Avoid Ally Clash).
+        List<int> allyNumbers = earlyEnemyChoices.Values
+            .Where(a => a.actor != enemy)
+            .Select(a => a.card.number)
+            .ToList();
+
+        Card card;
         if (enemy.enemyBehavior != null)
         {
-            Card card = enemy.enemyBehavior.ChooseCard(enemy, partyCards);
-
-            // ChooseCard spends the card from the hand. It returns false if the
-            // card wasn't in the hand, and then we fall back to a random one below.
-            if (enemy.ChooseCard(card))
-                return card;
+            card = enemy.enemyBehavior.ChooseCard(enemy, AlivePartyMembers(), this, allyNumbers);
         }
+        else
+        {
+            // No behavior: a random useful card, off its teammates' numbers.
+            List<Card> choices = EnemyBehavior.AvoidNumbers(EnemyBehavior.UsefulCards(enemy, this), allyNumbers);
+            card = choices[Random.Range(0, choices.Count)];
+        }
+
+        // ChooseCard spends the card from the hand. It returns false if the
+        // card wasn't in the hand, and then we fall back to a random one.
+        if (enemy.ChooseCard(card))
+            return card;
 
         return enemy.ChooseRandomCard();
     }
@@ -1474,14 +1658,9 @@ public class BattleSystem : MonoBehaviour
             });
         }
 
-        // The NUMBERS of the cards the party chose this round. Enemies are only
-        // allowed to look at this if their behavior has "Can See Party Cards" on.
-        List<int> partyCards = playerParty
-            .Where(u => !u.IsDead() && u.ChosenCard != null && !partySkips)
-            .Select(u => u.ChosenCard.number)
-            .ToList();
-
-        // B) Each living enemy picks its card first, then a target that fits it
+        // B) Each living enemy's card and target. They were chosen at the start
+        // of the round (ChooseEnemyCardsEarly); one that wasn't standing then
+        // (revived since) picks now: its card first, then a target that fits it
         // (an enemy Attack goes at the party, an enemy Heal goes to its own side).
         // It uses its personality (Enemy Behavior) if it has one, or random if not.
         foreach (Unit enemy in enemyParty)
@@ -1489,7 +1668,7 @@ public class BattleSystem : MonoBehaviour
             if (enemy.IsDead())
                 continue;
 
-            // A revealed enemy already chose at the start of the round.
+            // Chosen at the start of the round.
             // (TryGetValue = "is it in the dictionary? if so, give it to me".)
             BattleAction early;
             if (earlyEnemyChoices.TryGetValue(enemy, out early))
@@ -1498,7 +1677,7 @@ public class BattleSystem : MonoBehaviour
                 continue;
             }
 
-            Card card = ChooseCardFor(enemy, partyCards);
+            Card card = ChooseCardFor(enemy);
             Unit target = ChooseTargetFor(enemy, card);
 
             actions.Add(new BattleAction
@@ -1509,10 +1688,28 @@ public class BattleSystem : MonoBehaviour
             });
         }
 
+        // Boosts waiting from last round (속임수 on a card that had already
+        // played, see BoostNextCard) go onto this round's cards now.
+        foreach (BattleAction action in actions)
+        {
+            int waiting;
+            if (pendingCardBoosts.TryGetValue(action.actor, out waiting))
+            {
+                pendingCardBoosts.Remove(action.actor);
+                AddLog("(" + action.actor.unitName + "의 카드 숫자가 " + action.card.number + " → " +
+                    (action.card.number + waiting) + "(으)로 올랐습니다)");
+                action.card = BoostedCopy(action.card, waiting);
+            }
+        }
+
         // C) SORT by card number, lowest first. Lower number = faster.
         // (The WHIFF RULE is checked later, in D, just before each number's
         // cards play. See MarkClashes.)
         List<BattleAction> orderedActions = actions.OrderBy(a => a.card.number).ToList();
+
+        // Remembered while the round plays, so BoostNextCard can change a card
+        // that hasn't played yet (and put the rest back in order).
+        roundActions = orderedActions;
 
         // The card number whose clashes were checked last (see D).
         int clashCheckedNumber = int.MinValue;
@@ -1522,8 +1719,12 @@ public class BattleSystem : MonoBehaviour
         HashSet<BattleAction> loggedWhiffGroups = new HashSet<BattleAction>();
 
         // D) PLAY OUT the attacks one at a time, fastest first.
-        foreach (BattleAction action in orderedActions)
+        // (A "for" loop with a position, instead of foreach, because 속임수 may
+        // re-sort the cards AFTER the current one while the round plays.)
+        for (roundIndex = 0; roundIndex < orderedActions.Count; roundIndex++)
         {
+            BattleAction action = orderedActions[roundIndex];
+
             // The first card of a new number: decide its clashes NOW, not at
             // the start of the round, so things that changed earlier this
             // round count (e.g. 그림자 dropping to 불굴 HP before his card).
@@ -1574,7 +1775,9 @@ public class BattleSystem : MonoBehaviour
                     foreach (var a in collidingGroup)
                         loggedWhiffGroups.Add(a);
 
-                    // Animate the clash: every unit involved shakes and flashes.
+                    // Animate the clash: every unit involved rushes to the
+                    // middle of the battlefield, they bump ("충돌!" pops up
+                    // over each), and they are knocked back home.
                     if (AnimationsOn)
                     {
                         List<Unit> clashingUnits = collidingGroup
@@ -1582,7 +1785,11 @@ public class BattleSystem : MonoBehaviour
                             .Select(x => x.actor)
                             .ToList();
 
-                        yield return battleAnimator.PlayClash(clashingUnits);
+                        yield return battleAnimator.PlayWhiff(clashingUnits, BattlefieldCenter(), () =>
+                        {
+                            foreach (Unit unit in clashingUnits)
+                                ShowFloatingNumber(unit, whiffFloatingText, whiffTextColor);
+                        });
                     }
 
                     yield return new WaitForSeconds(1.5f);
@@ -1641,6 +1848,7 @@ public class BattleSystem : MonoBehaviour
         }
 
         // Every card has played: the timing card goes away until next round.
+        roundActions = null;
         HideTiming();
 
         // The "round end" moment for every ability (e.g. 꽃잎 healing the boss
@@ -2221,6 +2429,23 @@ public class BattleSystem : MonoBehaviour
             });
         }
 
+        // 매혹: this unit may not attack its charmer this round (solid icon),
+        // or from next round (see-through icon).
+        bool charmActive;
+        Unit charmer = CharmerOf(unit, out charmActive);
+        if (charmer != null)
+            list.Add(new StatusIconRow.Status
+            {
+                key = charmActive ? "charm" : "charmNext",
+                icon = charmIcon,
+                color = new Color(1f, 0.45f, 0.75f, charmActive ? 1f : 0.5f),
+                letter = "매",
+                count = "",
+                tooltip = charmActive
+                    ? "<b>매혹</b>\n이번 라운드 " + charmer.unitName + "을(를) 공격할 수 없습니다."
+                    : "<b>매혹 예정</b>\n다음 라운드에 " + charmer.unitName + "을(를) 공격할 수 없습니다."
+            });
+
         if (IsTaunting(unit))
             list.Add(new StatusIconRow.Status
             {
@@ -2245,6 +2470,96 @@ public class BattleSystem : MonoBehaviour
             });
 
         return list;
+    }
+
+    // For the 속임수 effect (BoostCardEffect): "target"'s next card that hasn't
+    // played yet gets +"amount" on its number (stronger, but later). If its
+    // card this round is still waiting, that card changes now and the cards
+    // still to play are put back in order; otherwise (already played, or it
+    // is the user's own card) the boost waits for its card next round.
+    public IEnumerator BoostNextCard(Unit user, Unit target, int amount)
+    {
+        // Find the target's card among the ones still to play this round.
+        int found = -1;
+        if (roundActions != null && target != user)
+        {
+            for (int i = roundIndex + 1; i < roundActions.Count; i++)
+            {
+                if (roundActions[i].actor == target && !roundActions[i].whiffed)
+                {
+                    found = i;
+                    break;
+                }
+            }
+        }
+
+        if (found >= 0)
+        {
+            BattleAction action = roundActions[found];
+            int before = action.card.number;
+            action.card = BoostedCopy(action.card, amount);
+
+            // Put the cards still to play back in order by number. (OrderBy
+            // keeps cards with the same number in their old order.)
+            List<BattleAction> rest = roundActions.Skip(roundIndex + 1).OrderBy(a => a.card.number).ToList();
+            roundActions.RemoveRange(roundIndex + 1, rest.Count);
+            roundActions.AddRange(rest);
+
+            Announce(user.unitName + "의 속임수! " + target.unitName + "의 카드가 " + before + " → " +
+                action.card.number + "(으)로 바뀌었습니다!",
+                "(" + user.unitName + "의 속임수: " + target.unitName + "의 이번 라운드 카드 " + before + " → " +
+                action.card.number + ")");
+        }
+        else
+        {
+            int waiting;
+            pendingCardBoosts.TryGetValue(target, out waiting);
+            pendingCardBoosts[target] = waiting + amount;
+
+            Announce(user.unitName + "의 속임수! " + target.unitName + "의 다음 라운드 카드 숫자가 " +
+                amount + " 오릅니다!",
+                "(" + user.unitName + "의 속임수: " + target.unitName + "의 다음 라운드 카드 +" + amount + ")");
+        }
+
+        ShowFloatingNumber(target, "숫자 +" + amount, new Color(0.75f, 0.6f, 1f));
+
+        BattleHUD hud = GetHUDFor(target);
+        if (AnimationsOn)
+            yield return battleAnimator.PlayDamageEffect(target, GetHUDFor(user), hud, true, null);
+
+        yield return ReadingPause();
+    }
+
+    // A copy of "card" with its number raised by "amount" (same effect and
+    // frame, so the deck itself never changes).
+    Card BoostedCopy(Card card, int amount)
+    {
+        Card copy = new Card(card.number + amount, card.effect);
+        copy.frameIndex = card.frameIndex;
+        return copy;
+    }
+
+    // The middle of the battlefield, in the world: halfway between the middle
+    // of the party and the middle of the enemies (standing ones; if a side
+    // has nobody standing, every unit counts). Used by the whiff animation.
+    Vector3 BattlefieldCenter()
+    {
+        List<Unit> party = AlivePartyMembers().Count > 0 ? AlivePartyMembers() : playerParty;
+        List<Unit> enemies = AliveEnemies().Count > 0 ? AliveEnemies() : enemyParty;
+
+        if (party.Count == 0 || enemies.Count == 0)
+            return Vector3.zero;
+
+        return (MiddleOf(party) + MiddleOf(enemies)) / 2f;
+    }
+
+    // The average position of some units.
+    Vector3 MiddleOf(List<Unit> units)
+    {
+        Vector3 sum = Vector3.zero;
+        foreach (Unit unit in units)
+            sum += unit.transform.position;
+        return sum / units.Count;
     }
 
     // Shows "number" on the timing card (made the first time). Does nothing
@@ -2312,7 +2627,7 @@ public class BattleSystem : MonoBehaviour
 
         if (showDevWinButton && GameSettings.DevWinButton)
         {
-            devWinButton = UIBuilder.CreateCornerButton(UIBuilder.FindCanvasRoot(this), "DevWinButton",
+            devWinButton = UIBuilder.CreateCornerButton(CornerButtonsRoot(), "DevWinButton",
                 "[개발] 즉시 승리", dialogueText.font, 24, new Vector2(240f, 60f),
                 new Color(1f, 0.45f, 0.45f), Color.black, DevWin);
             ((RectTransform)devWinButton.transform).anchoredPosition = new Vector2(-30f, top);
@@ -2321,7 +2636,7 @@ public class BattleSystem : MonoBehaviour
 
         if (showDevSkipButton && GameSettings.DevSkipButton)
         {
-            devSkipButton = UIBuilder.CreateCornerButton(UIBuilder.FindCanvasRoot(this), "DevSkipButton",
+            devSkipButton = UIBuilder.CreateCornerButton(CornerButtonsRoot(), "DevSkipButton",
                 "[개발] 턴 넘기기", dialogueText.font, 24, new Vector2(240f, 60f),
                 new Color(1f, 0.8f, 0.4f), Color.black, DevSkipRound);
             ((RectTransform)devSkipButton.transform).anchoredPosition = new Vector2(-30f, top);
@@ -2330,7 +2645,7 @@ public class BattleSystem : MonoBehaviour
 
         if (showDevRefillButton && GameSettings.DevRefillButton)
         {
-            devRefillButton = UIBuilder.CreateCornerButton(UIBuilder.FindCanvasRoot(this), "DevRefillButton",
+            devRefillButton = UIBuilder.CreateCornerButton(CornerButtonsRoot(), "DevRefillButton",
                 "[개발] 패 채우기", dialogueText.font, 24, new Vector2(240f, 60f),
                 new Color(0.6f, 0.85f, 1f), Color.black, DevRefillHands);
             ((RectTransform)devRefillButton.transform).anchoredPosition = new Vector2(-30f, top);

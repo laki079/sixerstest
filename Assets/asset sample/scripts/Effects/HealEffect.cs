@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 // WHAT THIS FILE IS
@@ -19,5 +20,28 @@ public class HealEffect : CardEffect
 	public override IEnumerator Play(Unit user, Unit target, int strength, Card played, BattleSystem battle)
 	{
 		yield return battle.ApplyHeal(user, target, strength);
+	}
+
+	// Enemies: only worth it when someone on the user's side is hurt...
+	public override bool IsUsefulFor(Unit user, BattleSystem battle)
+	{
+		foreach (Unit ally in battle.LivingAlliesOf(user))
+		{
+			if (ally.currentHP < ally.maxHP)
+				return true;
+		}
+		return false;
+	}
+
+	// ...and then it goes to the one missing the most HP.
+	public override Unit BestTargetFor(Unit user, List<Unit> candidates, BattleSystem battle)
+	{
+		Unit best = null;
+		foreach (Unit ally in candidates)
+		{
+			if (best == null || ally.maxHP - ally.currentHP > best.maxHP - best.currentHP)
+				best = ally;
+		}
+		return best;
 	}
 }

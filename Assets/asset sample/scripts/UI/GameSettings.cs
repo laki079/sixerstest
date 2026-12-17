@@ -39,6 +39,7 @@ public static class GameSettings
 	const string DevSkipKey = "dev_skip_button";
 	const string DevRefillKey = "dev_refill_button";
 	const string ShieldDecayKey = "dev_shield_decay";
+	const string EnemyIntentKey = "dev_enemy_intent";
 
 	// Every key above, for ResetToDefaults.
 	static readonly string[] allKeys =
@@ -221,6 +222,15 @@ public static class GameSettings
 	{
 		get { return Mathf.Clamp(PlayerPrefs.GetInt(ShieldDecayKey, 50), 0, 100); }
 		set { PlayerPrefs.SetInt(ShieldDecayKey, Mathf.Clamp(value, 0, 100)); Store(); }
+	}
+
+	// Set in the developer options: show every enemy's card and target at the
+	// start of each round. (Enemies always choose at the start of the round,
+	// before the party; this only decides if the player sees it.) Default on.
+	public static bool ShowEnemyIntent
+	{
+		get { return PlayerPrefs.GetInt(EnemyIntentKey, 1) == 1; }
+		set { PlayerPrefs.SetInt(EnemyIntentKey, value ? 1 : 0); Store(); }
 	}
 
 	// Position in SpeedChoices. Default: x1. BattleSystem uses BattleSpeed.

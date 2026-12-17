@@ -471,6 +471,11 @@ public class DevOptionsScreen : MonoBehaviour
 
 		// Balance: how much of every shield is lost at each round end.
 		AddShieldDecayRow(root, x, y);
+		y -= rowHeight + 4f;
+
+		// Show every enemy's card and target at the start of each round.
+		AddToggle(root, "적 의도 표시", GameSettings.ShowEnemyIntent, x, y,
+			() => GameSettings.ShowEnemyIntent = !GameSettings.ShowEnemyIntent);
 	}
 
 	// "방어막 감소   <  50%  >": 10% per click, 0% (never shrink) to 100%
@@ -668,7 +673,7 @@ public class DevOptionsScreen : MonoBehaviour
 	void BuildArtifactSection(RectTransform root)
 	{
 		float x = -680f;
-		float y = -20f;
+		float y = -70f; // under the battle settings (적 의도 is the last one)
 
 		List<GameObject> party = RunMemory.HasChosenParty ? RunMemory.PartyPrefabs(partyData) : null;
 		if (party == null || party.Count == 0)
@@ -717,7 +722,7 @@ public class DevOptionsScreen : MonoBehaviour
 			return;
 		}
 
-		const int maxShown = 5; // so the list never runs into the bottom buttons
+		const int maxShown = 4; // so the list never runs into the bottom buttons
 		for (int i = 0; i < held.Count && i < maxShown; i++)
 		{
 			Artifact artifact = held[i];

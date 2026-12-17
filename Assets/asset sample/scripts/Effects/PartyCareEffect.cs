@@ -37,4 +37,19 @@ public class PartyCareEffect : CardEffect
 				yield return battle.ApplyShield(user, ally, strength);
 		}
 	}
+
+	// Enemies: the heal version is only worth it when someone on the user's
+	// side is hurt. (The shield version always helps.)
+	public override bool IsUsefulFor(Unit user, BattleSystem battle)
+	{
+		if (kind == Kind.Shield)
+			return true;
+
+		foreach (Unit ally in battle.LivingAlliesOf(user))
+		{
+			if (ally.currentHP < ally.maxHP)
+				return true;
+		}
+		return false;
+	}
 }

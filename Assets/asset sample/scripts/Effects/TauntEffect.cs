@@ -34,4 +34,10 @@ public class TauntEffect : CardEffect
 
 		yield return new WaitForSeconds(1.5f); // a moment to read it
 	}
+
+	// Enemies: not worth it when the user's taunt for next round is already set.
+	public override bool IsUsefulFor(Unit user, BattleSystem battle)
+	{
+		return !battle.IsTauntPending(user);
+	}
 }

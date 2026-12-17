@@ -57,7 +57,8 @@ The developer is learning Unity and C# while building it, so this file also reco
   act. An action aimed at a unit already down fizzles.
 - Party members pick CARD FIRST, then a target (click or drag): enemies for an attack or an Enemy
   effect, living allies (including self) for an Ally effect, only their own panel for a Self effect.
-  Enemies choose after the party has committed: card first, then a target.
+  Enemies choose FIRST, at the start of every round (`BattleSystem.ChooseEnemyCardsEarly`, after taunts start): card first, then
+  a target. They never see the party's chosen cards (a Clasher with Can See Party Cards peeks at the party's HANDS instead).
 - Effects are PLACED for good, never chosen freely. The party's Deck Presets give the starting
   effects; more come from battle rewards (and later shops/treasure nodes), placed at once into a frame
   of any member (an effect already there is destroyed). There is no loadout screen and no unequipping.
@@ -81,7 +82,9 @@ The developer is learning Unity and C# while building it, so this file also reco
   selection flow, `ResolveRound`, Apply* methods (all use `AnimateOrApply` + `ReadingPause`),
   `DecayAllShields`, `EndBattle`. `showQuitButton` makes a "게임 종료" top-right corner button (`CreateQuitButton`,
   `GameQuit.Quit`) and `showMenuButton` a "메인 메뉴" one under it (`GoToMainMenu` loads `menuSceneName`; the run
-  stays saved, so 이어하기 restarts the battle; after a defeat or boss win it resets the run first); the dev buttons
+  stays saved, so 이어하기 restarts the battle; after a defeat or boss win it resets the run first); ALL corner buttons live in
+  one code-made group (`CornerButtonsRoot`, "Corner Buttons") shown only while `showCornerButtonsWith` (drag BattleLogpanel) is
+  open, checked in `Update` (empty = always shown), so they don't cover the enemies; the dev buttons
   stack under them via `DevButtonsTop`). Small helpers: `AddLog` (public), `Announce` (main box + log),
   `AllUnits`, `RefreshHUD`. DEV ONLY (remove before release): `showDevWinButton` makes a
   "[개발] 즉시 승리" corner button (`CreateDevWinButton`/`DevWin`), usable only in SELECTION; it knocks
@@ -112,7 +115,7 @@ The developer is learning Unity and C# while building it, so this file also reco
   애니마, 트릭스터, 노인, 어머니). All art is placeholder and will be replaced by the developer's own.
   Each has its own Deck Preset named after them in `Decks/Deckpreset/` (first-pass balance, tune freely):
   페르소나 HP22 defender 7 8 9 + 2방어 + 6도발; 그림자 HP16 hitter 4 5 6 6 7 + 3약화; 애니마 HP16 buffer
-  1 2 4 5 + 3강화 + 6치료; 트릭스터 HP16 tricks 1 2 3 5 + 4약화 + 6서치; 노인 HP14 slow/strong 2 7 8 9 +
+  1 2 4 5 + 3강화 + 6치료; 트릭스터 HP16 tricks 2 3 5 + 4약화 + 6서치 + 1속임수; 노인 HP14 slow/strong 2 7 8 9 +
   5강화 + 1리필; 어머니 HP18 healer 1 2 3 + 4치료 + 5방어 + 6전체회복.
 - Special abilities (in progress, one character at a time): `CharacterAbility` (abstract ScriptableObject in
   `scripts/Abilities/`, menu Create > Battle > Ability > ...) set in `Unit.ability` on the prefab; always on,
@@ -131,11 +134,21 @@ The developer is learning Unity and C# while building it, so this file also reco
   form deals x3 damage (takes x1); numbers live in the asset's Forms list. Her HUD name becomes the form name in the form's color (blue 애니마 / red 애니무스). Form pictures: a prefab CHILD
   named exactly like a form is switched on in that form and off in the others (애니마 prefab has children
   "애니마" and "애니무스"; 애니무스 starts inactive so round 1 / the party select show 애니마).
-  Done: 트릭스터 `RevealCardAbility` "간파": an enemy hit by her attack card (moment `OnAttackHit`, called in
+  트릭스터 `CharmAbility` "매혹" (`Abilities/트릭스터 매혹.asset`): an enemy whose attack hits her (`OnAnyAttackHit`) is charmed via
+  `BattleSystem.Charm(attacker, charmer, name)` for the NEXT round (`charmedBy`/`charmRound`; `IsCharmedAgainst`): `ChooseTargetFor`
+  leaves her out (unless she is the only one standing), `TaunterAgainst` ignores a taunt by her (매혹 beats 도발), 전체 공격 skips her,
+  and party targeting (`ShowTargetsFor`) does the same if an enemy ever has it. Status icon 매혹 (see-through "매혹 예정" until it
+  starts; `charmIcon`). She also has the 1 속임수 card (`BoostCardEffect`, see Effects). The old 간파 asset was renamed
+  `Abilities/(미사용) 간파.asset` (kept, unused; `RevealCardAbility` still works for anyone who gets it).
+  Was: 트릭스터 `RevealCardAbility` "간파": an enemy hit by her attack card (moment `OnAttackHit`, called in
   `ApplyAttack`; whiffed cards never hit) is marked via `BattleSystem.RevealNextRound`. At the start of the
-  NEXT round only, `RevealMarkedEnemies` makes it pick card AND target early (it can't see party cards), stores
-  it in `earlyEnemyChoices` (used by `ResolveRound`), logs it and shows a `MiniCard` (static, `Card/`) above the
+  NEXT round only, its early choice (every enemy chooses at round start in `ChooseEnemyCardsEarly`, stored
+  in `earlyEnemyChoices`, used by `ResolveRound`) is logged and shown as a `MiniCard` (static, `Card/`) above the
   enemy's HUD (`revealedCardSize`/`revealedCardOffset`). Cleared next round start and in `EndBattle`.
+  ENEMY INTENT: with `GameSettings.ShowEnemyIntent` (dev option "적 의도 표시", key "dev_enemy_intent", default ON) `ChooseEnemyCardsEarly`
+  SHOWS every living enemy's choice every round (it only changes what is shown), and `ShowRevealedCard(enemy, card,
+  target)` adds a dark "→ 이름" strip ABOVE the mini card (red = a party member, green = an ally/self "자신"); log "X의 의도: ...".
+  (간파/예지 add nothing while it is on.) DevOptionsScreen: the toggle sits under 방어막 감소; the 유물 section moved to y -70, max 4 shown.
   Done: 페르소나 `HunterAbility` "사냥꾼": while she stands, EVERY attack by her team that hits an enemy leaves one
   표식 (new moment `OnAnyAttackHit(owner, attacker, target)`, asked of every standing unit's ability in `ApplyAttack`
   after the hit, so a 표식 helps from the NEXT attack). 표식 live in `BattleSystem.markStacks` (unit -> list of rounds
@@ -171,9 +184,17 @@ The developer is learning Unity and C# while building it, so this file also reco
   `AnimationsOn` is now public.
   Done (untested): 노인 `ForesightAbility` "예지": every round start (`OnRoundStart`, party owner only, while standing)
   `revealCount` (1) random living enemies not already pending (`BattleSystem.IsRevealPending`) are added with
-  `RevealNextRound`; this works for the SAME round because `RevealMarkedEnemies` runs right after `OnRoundStart`.
+  `RevealNextRound`; this works for the SAME round because `ChooseEnemyCardsEarly` runs right after `OnRoundStart`.
 - `EnemyBehavior` (ScriptableObject) - enemy personalities: card strategy (Random, Highest, LowWhenHurt,
-  MatchPartyCard) and target strategy (Random, LowestHP), plus a `canSeePartyCards` switch.
+  MatchPartyCard) and target strategy (Random, LowestHP), plus a `canSeePartyCards` switch and `avoidAllyClash` (default ON: skip numbers teammates already picked this round via
+  `AvoidNumbers`, unless every card clashes; OFF is for future behaviors that clash on purpose; enemies with no behavior avoid
+  too; `BattleSystem.ChooseCardFor` builds the list from `earlyEnemyChoices`). `ChooseCard(self, party, battle, allyNumbers)`
+  picks among `UsefulCards` (static; also used for enemies with no behavior: attacks + effects whose `IsUsefulFor` is true, or the
+  whole hand if none). MatchPartyCard (Clasher, needs `canSeePartyCards`; the Clasher asset has it ON) plays the number held by
+  the most living party members' hands (ties: highest). Effects teach enemies through two `CardEffect` virtuals: `IsUsefulFor(user,
+  battle)` (Heal/PartyCare-heal: someone hurt; 강화/약화: someone without it; 도발: no taunt pending; 리필/되찾기: a card spent)
+  and `BestTargetFor(user, candidates, battle)` (null = the behavior's Target Strategy; Heal: most HP missing; Shield: least
+  HP+shield; 강화: random ally without it; 약화: the foe with most HP without it), asked first in `ChooseTargetFor` (taunt still wins).
 - `BattleHUD` - per-unit panel (name or ability `ShownName`, HP, shield text, highlight colors, target
   picking). It no longer shows 강화/약화/표식/도발 tags in the name line.
 - Status icons now sit after each unit's NAME on its HUD (after the artifact icons): `BattleHUD.SetStatuses` (`statusIconSize`
@@ -196,7 +217,10 @@ The developer is learning Unity and C# while building it, so this file also reco
   number; `HideTiming` after the loop and in `EndBattle`; hidden during selection). "Timing card" header: on/off, size, gap, color, caption "순서".
 - `HandDisplay`, `CardView`, `TargetArrow`, `PointerInput` - the fanned hand, hover/click/drag play,
   and the curved target arrow.
-- `BattleAnimator` - code-made animations: attack lunge, heal, shield, clash, death, revive.
+- `BattleAnimator` - code-made animations: attack lunge, heal, shield, clash, death, revive. A whiff plays `PlayWhiff`: the clashing
+  units rush `whiffRushFraction` (0.55) toward `BattleSystem.BattlefieldCenter` (midway between the two teams' middles), bump
+  (white flash + shake + "충돌!" floating text, `whiffFloatingText`/`whiffTextColor`), then are knocked back. `PlayClash` (shake
+  + flash only) is still used for `ApplyDirectDamage`.
 - `EndScreen` - victory/defeat panel with Retry (resets the run, loads `menuSceneName` "MainMenu"; "" = old
   `restartSceneName`), a "지도로" button after a won map battle, an optional
   "다음 전투" (next stage) button shown after a win when another stage is left, and an optional
@@ -360,12 +384,15 @@ The developer is learning Unity and C# while building it, so this file also reco
   `Play(user, target, strength, played, battle)` (abstract coroutine). One script per kind, menu
   Create > Battle > Effect > ...; a kind's constructor only sets STARTING Inspector values.
 - Kinds: HealEffect, ShieldEffect, DamageUpEffect, DamageDownEffect (basic), PetalStageAttackEffect 꽃잎 칼날 (boss: attack for
-  strength x `PetalAbility.Stage` (1 + fallen petals; no 꽃잎 ability = 1)), PierceAttackEffect 관통 (ignores shields), DrainAttackEffect 흡혈 공격 (heals the HP damage dealt), AllEnemiesAttackEffect 전체 공격 (every living enemy, damagePercent 50; `NeedsLivingTarget` false so a fallen clicked target doesn't cancel it), RefillHandEffect [free]
+  strength x `PetalAbility.Stage` (1 + fallen petals; no 꽃잎 ability = 1)), BoostCardEffect 속임수 (트릭스터, Ally incl. self, uses her turn: `BattleSystem.BoostNextCard`
+  gives the target's card still to play this round +`boost` (1) on its NUMBER = strength +1 but later, swapping in a copy (`BoostedCopy`)
+  and re-sorting the rest (`roundActions`/`roundIndex`, the play-out loop is a `for` now); already played or self = waits in
+  `pendingCardBoosts` for that unit's card next round, applied before sorting), PierceAttackEffect 관통 (ignores shields), DrainAttackEffect 흡혈 공격 (heals the HP damage dealt), AllEnemiesAttackEffect 전체 공격 (every living enemy, damagePercent 50; `NeedsLivingTarget` false so a fallen clicked target doesn't cancel it), RefillHandEffect [free]
   (all spent cards back except the played frame), TakeBackEffect [free] (player picks ONE spent card, not
   the played frame and not a RefillHand one; enemies get a random one), PartyCareEffect (Heal or Shield
   every living ally of the user by the strength), TauntEffect 도발 (does nothing the round it is played:
   `SetTaunt(user, strength)` schedules it; at the start of the NEXT round `StartPendingTaunts` (in
-  `BeginSelectionPhase`, before `RevealMarkedEnemies`) gives shield = strength and a "도발" HUD tag, and for
+  `BeginSelectionPhase`, before `ChooseEnemyCardsEarly`) gives shield = strength and a "도발" HUD tag, and for
   that WHOLE round every card from the other team aimed at that side goes to the taunter, whatever its speed).
   (The last four were "...Card"; renamed with their .meta files kept, so assets stay linked.)
 - Every card: number = speed, strength (via `BattleSystem.CardStrength`, artifacts) and clash, for ALL
@@ -398,7 +425,6 @@ The developer is learning Unity and C# while building it, so this file also reco
 
 ## Ideas not built yet (ask me before starting any)
 - Card reveal before attacks play out (style not chosen: all at once, each before its attack, or all with order shown).
-- Show enemy intent. Make enemy behaviors understand effects (heal when hurt, shield the weakest).
 - Limits on how many effects per deck.
 - Keyboard shortcuts for the hand; fullscreen letterboxing.
 - Regenerate the Korean-commented scripts at the end of the project.

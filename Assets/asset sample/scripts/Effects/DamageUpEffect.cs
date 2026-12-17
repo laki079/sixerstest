@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 // WHAT THIS FILE IS
@@ -18,5 +19,23 @@ public class DamageUpEffect : CardEffect
 	public override IEnumerator Play(Unit user, Unit target, int strength, Card played, BattleSystem battle)
 	{
 		yield return battle.ApplyDamageEffect(user, target, true, strength);
+	}
+
+	// Enemies: only worth it while some ally doesn't have 강화 yet...
+	public override bool IsUsefulFor(Unit user, BattleSystem battle)
+	{
+		return WithoutDamageUp(battle.LivingAlliesOf(user)).Count > 0;
+	}
+
+	// ...and then it goes to one of them (by chance).
+	public override Unit BestTargetFor(Unit user, List<Unit> candidates, BattleSystem battle)
+	{
+		List<Unit> choices = WithoutDamageUp(candidates);
+		return choices.Count > 0 ? choices[Random.Range(0, choices.Count)] : null;
+	}
+
+	static List<Unit> WithoutDamageUp(List<Unit> units)
+	{
+		return units.FindAll(u => u.DamageUpRounds <= 0);
 	}
 }
