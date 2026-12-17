@@ -3,6 +3,10 @@ using UnityEngine;
 using UnityEngine.UI;
 
 // WHAT THIS FILE IS
+// (Only used when BattleSystem's Status Icons Over Head is ticked. Normally
+// the status icons sit next to the unit's name instead, see
+// BattleHUD.SetStatuses. The Status class and VisibleBounds below are used
+// either way.)
 // A row of small icons floating above ONE unit's head, one icon per effect
 // that is on it right now (강화, 약화, 표식, 도발...). A number in the corner
 // shows how many rounds are left, where that matters. Hovering an icon shows
@@ -95,7 +99,7 @@ public class StatusIconRow : MonoBehaviour
 			icons.Add(icon.gameObject);
 
 			if (!string.IsNullOrEmpty(s.count))
-				AddCount(icon.transform, s.count);
+				AddCount(icon.transform, s.count, font, iconSize);
 		}
 
 		// Put the row in place right away (not only next frame).
@@ -103,8 +107,9 @@ public class StatusIconRow : MonoBehaviour
 	}
 
 	// The small number in the icon's bottom-right corner, with a dark outline
-	// so it can be read on any picture.
-	void AddCount(Transform icon, string count)
+	// so it can be read on any picture. Public and static so BattleHUD can
+	// use it for the icons next to the name too.
+	public static void AddCount(Transform icon, string count, Font font, float iconSize)
 	{
 		Text text = UIBuilder.CreateText(icon, "Count", count, font, Mathf.RoundToInt(iconSize * 0.45f));
 		text.alignment = TextAnchor.LowerRight;
@@ -156,8 +161,20 @@ public class StatusIconRow : MonoBehaviour
 	// are switched on, so 애니마's current form counts), or the unit's position.
 	Vector3 HeadPosition()
 	{
+		Bounds bounds;
+		if (!VisibleBounds(unit, out bounds))
+			return unit.transform.position;
+
+		return new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
+	}
+
+	// The box around the unit's visible pictures (also used by FloatingNumber).
+	// Returns false if the unit shows no picture at all.
+	// "out" means the method fills in that variable for the caller.
+	public static bool VisibleBounds(Unit unit, out Bounds bounds)
+	{
 		bool found = false;
-		Bounds bounds = new Bounds();
+		bounds = new Bounds();
 
 		foreach (SpriteRenderer sprite in unit.GetComponentsInChildren<SpriteRenderer>())
 		{
@@ -175,9 +192,6 @@ public class StatusIconRow : MonoBehaviour
 			}
 		}
 
-		if (!found)
-			return unit.transform.position;
-
-		return new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
+		return found;
 	}
 }

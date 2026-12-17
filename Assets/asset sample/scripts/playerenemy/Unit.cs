@@ -13,7 +13,6 @@ public class Unit : MonoBehaviour
     // ---------- BASIC STATS ----------
     // "public" fields appear in the Inspector, so you can set them per prefab.
     public string unitName;
-    public int unitLevel;
 
     public int maxHP;
     public int currentHP;
@@ -294,7 +293,7 @@ public class Unit : MonoBehaviour
 
     // ---------- SHIELD ----------
     // Damage this unit will soak up before losing any HP. Shield cards add to it,
-    // and BattleSystem clears it at the end of every round.
+    // and BattleSystem shrinks it at the end of every round (DecayAllShields).
     // ("{ get; private set; }" = anyone can read it, only this script changes it.)
     public int Shield { get; private set; }
 
@@ -308,6 +307,12 @@ public class Unit : MonoBehaviour
     public void ClearShield()
     {
         Shield = 0;
+    }
+
+    // Sets the shield to exactly "amount" (never below 0).
+    public void SetShield(int amount)
+    {
+        Shield = Mathf.Max(0, amount);
     }
 
     // ---------- DAMAGE UP / DOWN ----------
@@ -356,6 +361,10 @@ public class Unit : MonoBehaviour
         {
             // Never let HP go below zero, so the bar and text look right.
             currentHP = 0;
+
+            // A knocked-out unit loses any shield left (shields last between
+            // rounds, so a revived unit would otherwise come back with it).
+            Shield = 0;
             return true; // dead
         }
         return false;

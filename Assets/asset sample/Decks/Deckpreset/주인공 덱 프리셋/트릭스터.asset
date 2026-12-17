@@ -12,9 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 089aa2be01f2dbf48a1fc6585c3f66f1, type: 3}
   m_Name: 트릭스터
   m_EditorClassIdentifier: Assembly-CSharp::DeckPreset
-  cards: 01000000020000000300000005000000i
+  cards: 020000000300000005000000
   effectCards:
   - number: 4
     effect: {fileID: 11400000, guid: 928cb5cc56fa1d04fabca651408f8f30, type: 2}
   - number: 6
     effect: {fileID: 11400000, guid: 917e5cfc76469df48893a50ecf63afc8, type: 2}
+  - number: 1
+    effect: {fileID: 11400000, guid: fee8e1fe33c5c437c31c6b503b6b8708, type: 2}

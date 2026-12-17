@@ -15,4 +15,4 @@ MonoBehaviour:
   cardStrategy: 3
   targetStrategy: 0
   lowHPThreshold: 0.5
-  canSeePartyCards: 0
+  canSeePartyCards: 1

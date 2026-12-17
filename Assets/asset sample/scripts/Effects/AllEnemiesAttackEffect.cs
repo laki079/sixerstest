@@ -42,7 +42,8 @@ public class AllEnemiesAttackEffect : CardEffect
 			// already be down: then skip.
 			if (user.IsDead())
 				yield break;
-			if (enemy.IsDead())
+			// 매혹: someone the user may not attack this round is skipped.
+			if (enemy.IsDead() || battle.IsCharmedAgainst(user, enemy))
 				continue;
 
 			yield return battle.ApplyAttack(user, enemy, each);

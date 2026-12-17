@@ -46,6 +46,13 @@ public class EndScreen : MonoBehaviour
     // Restart Scene instead, like before.
     public string menuSceneName = "MainMenu";
 
+    // DEV ONLY: after a TEST battle (see TestBattleMemory) the Retry button
+    // becomes "다시 하기" (the same test again) and the map button becomes
+    // "개발자 옵션으로" (back to this scene).
+    public string devOptionsSceneName = "DevOptionsScene";
+    public string testRetryText = "다시 하기";
+    public string testBackText = "개발자 옵션으로";
+
     // What the title says. Change these in the Inspector.
     public string victoryText = "승리!";
     public string defeatText = "패배...";
@@ -89,6 +96,17 @@ public class EndScreen : MonoBehaviour
                 titleText.text = playerWon ? victoryText : defeatText;
         }
 
+        // DEV ONLY: a test battle shows only 다시 하기 and 개발자 옵션으로.
+        if (TestBattleMemory.Active)
+        {
+            if (nextButton != null)
+                nextButton.gameObject.SetActive(false);
+
+            SetButton(retryButton, testRetryText);
+            SetButton(mapButton, testBackText);
+            return;
+        }
+
         // Was this battle started from the map?
         bool fromMap = RunMemory.InMapBattle;
 
@@ -99,6 +117,20 @@ public class EndScreen : MonoBehaviour
         // The map button only shows after a map battle is won (and it wasn't the boss).
         if (mapButton != null)
             mapButton.gameObject.SetActive(fromMap && playerWon && !allCleared);
+    }
+
+    // Shows a button and changes the words on it (its child Text).
+    void SetButton(Button button, string label)
+    {
+        if (button == null)
+            return;
+
+        button.gameObject.SetActive(true);
+
+        // GetComponentInChildren finds the first Text inside the button.
+        Text text = button.GetComponentInChildren<Text>();
+        if (text != null)
+            text.text = label;
     }
 
     // Hides the panel.
@@ -118,6 +150,13 @@ public class EndScreen : MonoBehaviour
     // Goes back to the map after winning a map battle.
     void BackToMap()
     {
+        // DEV ONLY: after a test battle this button goes to the developer options.
+        if (TestBattleMemory.Active)
+        {
+            SceneManager.LoadScene(devOptionsSceneName);
+            return;
+        }
+
         RunMemory.FinishBattle();
         SceneManager.LoadScene(mapSceneName);
     }
@@ -127,6 +166,14 @@ public class EndScreen : MonoBehaviour
     // forgotten, and the main menu opens (or the Restart Scene, if no menu).
     void Restart()
     {
+        // DEV ONLY: after a test battle this button plays the same test again
+        // (the run is NOT touched).
+        if (TestBattleMemory.Active)
+        {
+            ReloadBattle();
+            return;
+        }
+
         RunMemory.Reset();
         StageMemory.Reset();
         SceneManager.LoadScene(string.IsNullOrEmpty(menuSceneName) ? restartSceneName : menuSceneName);

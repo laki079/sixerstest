@@ -52,4 +52,10 @@ public class TakeBackEffect : CardEffect
 		user.ReturnCard(picked);
 		battle.AddLog(user.unitName + "이(가) 카드를 되찾았습니다.");
 	}
+
+	// Enemies: only worth it when a card it could take back has been spent.
+	public override bool IsUsefulFor(Unit user, BattleSystem battle)
+	{
+		return user.SpentCards().Exists(c => !(c.effect is RefillHandEffect));
+	}
 }

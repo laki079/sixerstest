@@ -182,8 +182,27 @@ public class SaveLookup
 					continue;
 				foreach (Artifact a in node.enemySetup.rewards) AddArtifact(a);
 				foreach (CardEffect e in node.enemySetup.effectRewards) AddEffect(e);
+
+				// The enemies' own deck effects too (the developer options can put
+				// them into a party member's edited deck, e.g. 꽃잎 칼날): the
+				// setup's Deck Preset override, else the enemy prefab's own deck.
+				foreach (EnemySetupEntry entry in node.enemySetup.enemies)
+				{
+					AddDeckEffects(entry.deckPreset);
+					Unit enemy = entry.prefab != null ? entry.prefab.GetComponent<Unit>() : null;
+					if (enemy != null)
+						AddDeckEffects(enemy.deckPreset);
+				}
 			}
 		}
+	}
+
+	void AddDeckEffects(DeckPreset deck)
+	{
+		if (deck == null)
+			return;
+		foreach (Card card in deck.effectCards)
+			AddEffect(card.effect);
 	}
 
 	void AddCharacter(GameObject p)

@@ -27,4 +27,10 @@ public class RefillHandEffect : CardEffect
 		battle.AddLog(user.unitName + "의 카드 " + returned + "장이 손으로 돌아왔습니다.");
 		yield break;
 	}
+
+	// Enemies: only worth it when a card has been spent (to get back).
+	public override bool IsUsefulFor(Unit user, BattleSystem battle)
+	{
+		return user.SpentCards().Count > 0;
+	}
 }

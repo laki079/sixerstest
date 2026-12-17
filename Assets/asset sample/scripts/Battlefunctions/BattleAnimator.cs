@@ -14,7 +14,8 @@ using UnityEngine.UI;
 //           bar drops right then), the target shakes and flashes red while the
 //           attacker steps back. The attacker's HUD glows gold and the
 //           target's HUD glows red until it's over.
-//   Clash   Every unit whose attack was cancelled shakes and flashes white.
+//   Clash   Units whose cards were cancelled rush to the middle, bump (flash
+//           white, shake, "충돌!") and are knocked back (PlayWhiff).
 //   Shield  Like a heal: both panels light up, the shield appears next to the
 //           HP, and the unit flashes blue. An attack a shield fully blocks makes
 //           the target flash blue instead of red.
@@ -50,6 +51,13 @@ public class BattleAnimator : MonoBehaviour
 
     [Header("Clash (cancelled attacks)")]
     public Color clashFlashColor = Color.white;
+    // The whiff: every unit whose card was cancelled rushes toward the middle
+    // of the battlefield, they bump, and everyone is knocked back home.
+    // Rush Fraction = how far toward the middle (0 = stays, 1 = all the way).
+    public float whiffRushFraction = 0.55f;
+    public float whiffRushTime = 0.22f;  // seconds to get there
+    public float whiffHoldTime = 0.12f;  // the short freeze at the bump
+    public float whiffReturnTime = 0.3f; // seconds to be knocked back home
 
     [Header("Heal")]
     public float healWindUp = 0.2f;  // short pause before the heal lands
@@ -240,6 +248,57 @@ public class BattleAnimator : MonoBehaviour
         }
 
         // Wait until every one of them has finished.
+        foreach (Coroutine c in running)
+            yield return c;
+    }
+
+    // The whiff (cards cancelled by a same-number clash): every unit in the
+    // list rushes toward "center" at the same time, they bump (flash white,
+    // shake, and onImpact runs, e.g. a "충돌!" pop-up), then they are knocked
+    // back to where they started.
+    //   units    = the units whose cards were cancelled
+    //   center   = the middle of the battlefield, in the world
+    //   onImpact = optional: run once at the moment of the bump
+    public IEnumerator PlayWhiff(List<Unit> units, Vector3 center, System.Action onImpact)
+    {
+        // Each unit's start and the point it rushes to (its own depth "z" is
+        // kept, so it never moves in front of or behind other things).
+        List<Vector3> starts = new List<Vector3>();
+        List<Vector3> targets = new List<Vector3>();
+        foreach (Unit unit in units)
+        {
+            Vector3 start = unit.transform.position;
+            Vector3 middle = new Vector3(center.x, center.y, start.z);
+            starts.Add(start);
+            targets.Add(Vector3.Lerp(start, middle, whiffRushFraction));
+        }
+
+        // 1) Everyone rushes in together. (StartCoroutine runs them side by
+        //    side; then we wait for each one.)
+        List<Coroutine> running = new List<Coroutine>();
+        for (int i = 0; i < units.Count; i++)
+            running.Add(StartCoroutine(MoveTo(units[i].transform, starts[i], targets[i], whiffRushTime)));
+        foreach (Coroutine c in running)
+            yield return c;
+
+        // 2) The bump: flash white and shake, all at once.
+        if (onImpact != null)
+            onImpact();
+
+        running.Clear();
+        foreach (Unit unit in units)
+        {
+            running.Add(StartCoroutine(Shake(unit.transform, GetWidth(unit) * shakeFraction, shakeTime)));
+            running.Add(StartCoroutine(Flash(unit, clashFlashColor, flashTime)));
+        }
+        yield return new WaitForSeconds(whiffHoldTime);
+        foreach (Coroutine c in running)
+            yield return c;
+
+        // 3) Knocked back home.
+        running.Clear();
+        for (int i = 0; i < units.Count; i++)
+            running.Add(StartCoroutine(MoveTo(units[i].transform, targets[i], starts[i], whiffReturnTime)));
         foreach (Coroutine c in running)
             yield return c;
     }

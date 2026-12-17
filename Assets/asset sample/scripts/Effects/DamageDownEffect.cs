@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 // WHAT THIS FILE IS
@@ -18,5 +19,29 @@ public class DamageDownEffect : CardEffect
 	public override IEnumerator Play(Unit user, Unit target, int strength, Card played, BattleSystem battle)
 	{
 		yield return battle.ApplyDamageEffect(user, target, false, strength);
+	}
+
+	// Enemies: only worth it while some foe doesn't have 약화 yet...
+	public override bool IsUsefulFor(Unit user, BattleSystem battle)
+	{
+		return WithoutDamageDown(battle.LivingEnemiesOf(user)).Count > 0;
+	}
+
+	// ...and then it goes to the strongest of them (the most HP), so the
+	// biggest threat hits softer.
+	public override Unit BestTargetFor(Unit user, List<Unit> candidates, BattleSystem battle)
+	{
+		Unit best = null;
+		foreach (Unit foe in WithoutDamageDown(candidates))
+		{
+			if (best == null || foe.currentHP > best.currentHP)
+				best = foe;
+		}
+		return best;
+	}
+
+	static List<Unit> WithoutDamageDown(List<Unit> units)
+	{
+		return units.FindAll(u => u.DamageDownRounds <= 0);
 	}
 }

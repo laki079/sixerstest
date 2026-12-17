@@ -22,8 +22,14 @@ using UnityEngine;
 //              Plays random cards while healthy, but once its HP drops to the
 //              threshold it only plays its weakest (fastest) card.
 //   Clasher    Card Strategy: Match Party Card   AND   Can See Party Cards = ON
-//              Peeks at the party's cards and tries to play the same number, so
-//              both attacks cancel. It goes for the strongest party card it can match.
+//              Peeks at the party's HANDS (enemies choose before the party) and
+//              plays the number the most party members could play, hoping to
+//              cancel one. Ties: the highest number.
+//
+// EFFECTS: every enemy (with or without a behavior) only plays effect cards
+// that are useful right now (CardEffect.IsUsefulFor: no Heal when nobody is
+// hurt...) and aims them well (CardEffect.BestTargetFor: Heal the most hurt
+// ally, Shield the weakest...). The strategies below pick among those.
 //
 // You can also mix them, for example a Bully + Berserker that hunts the
 // weakest party member with big hits.
@@ -43,7 +49,7 @@ public enum CardStrategy
     Random,          // any card left in its hand, chosen by chance
     Highest,         // "Berserker": always the highest card in its hand
     LowWhenHurt,     // "Coward": the lowest card once its HP is low, otherwise random
-    MatchPartyCard   // "Clasher": copies a party card to cancel it (needs Can See Party Cards)
+    MatchPartyCard   // "Clasher": guesses a party number to cancel it (needs Can See Party Cards)
                      // To add a new card personality later, add a name here and a matching
                      // "case" in ChooseCard below.
 }
@@ -64,10 +70,16 @@ public class EnemyBehavior : ScriptableObject
     public float lowHPThreshold = 0.5f;
 
     // THE PEEKING SWITCH
-    // Off  = the enemy plays fair and cannot see what the party picked this round.
-    // On   = the enemy is allowed to look at the party's chosen cards.
+    // Off  = the enemy plays fair and cannot see the party's hands.
+    // On   = the enemy is allowed to look at the cards in the party's hands.
     // "Match Party Card" (the Clasher) only works when this is ON.
     public bool canSeePartyCards = false;
+
+    // TEAMWORK: On (the normal) = this enemy avoids numbers its teammates have
+    // already picked this round, so their cards don't cancel each other out
+    // (unless every card it could play clashes). Off = it doesn't care, for
+    // special behaviors that clash on purpose.
+    public bool avoidAllyClash = true;
 
     // Picks who this enemy attacks.
     //   self       = the enemy that is choosing
@@ -97,16 +109,21 @@ public class EnemyBehavior : ScriptableObject
 
     // Picks which card this enemy plays, and returns that card.
     // (The caller is the one that actually spends the card from the hand.)
-    // Behaviors look at a card's NUMBER only, so a Heal card in the hand is
-    // treated like an attack card with the same number.
-    //   self       = the enemy that is choosing
-    //   partyCards = the NUMBERS of the cards the party chose this round
-    public Card ChooseCard(Unit self, List<int> partyCards)
+    // Enemies choose at the START of the round, before the party.
+    // Only USEFUL cards are considered (see UsefulCards); the strategy then
+    // picks among them by NUMBER.
+    //   self   = the enemy that is choosing
+    //   party  = the living party members (the Clasher peeks at their hands)
+    //   battle = the battle (the effects use it to tell if they are useful)
+    //   allyNumbers = the numbers its teammates already picked this round
+    public Card ChooseCard(Unit self, List<Unit> party, BattleSystem battle, List<int> allyNumbers)
     {
-        List<Card> hand = self.GetHand();
+        List<Card> hand = UsefulCards(self, battle);
+        if (avoidAllyClash)
+            hand = AvoidNumbers(hand, allyNumbers);
 
-        // Apply the peeking switch: if it's off, the party's cards stay hidden (null).
-        List<int> visiblePartyCards = canSeePartyCards ? partyCards : null;
+        // Apply the peeking switch: if it's off, the party's hands stay hidden (null).
+        List<int> visiblePartyCards = canSeePartyCards ? NumbersInHands(party) : null;
 
         switch (cardStrategy)
         {
@@ -127,22 +144,31 @@ public class EnemyBehavior : ScriptableObject
                     return RandomCard(hand);
                 }
 
-            // CLASHER: copy a party card so both attacks cancel out.
+            // CLASHER: guess a number the party is likely to play, so the cards
+            // cancel out. It plays the number that the MOST party members still
+            // hold (ties: the highest, the most dangerous to let through).
             case CardStrategy.MatchPartyCard:
                 {
-                    // It can't match what it can't see, so with peeking off it plays randomly.
+                    // It can't guess from what it can't see, so with peeking off it plays randomly.
                     if (visiblePartyCards == null)
                         return RandomCard(hand);
 
-                    // Which of its cards match a number the party played?
-                    List<Card> matches = hand.Where(c => visiblePartyCards.Contains(c.number)).ToList();
+                    Card best = null;
+                    int bestCount = 0;
+                    foreach (Card card in hand)
+                    {
+                        // How many party members hold this number? (Count with a
+                        // condition = "how many of the list match this".)
+                        int count = visiblePartyCards.Count(n => n == card.number);
+                        if (count > bestCount || (count == bestCount && count > 0 && card.number > best.number))
+                        {
+                            best = card;
+                            bestCount = count;
+                        }
+                    }
 
-                    // No match in its hand? Nothing to copy, so play randomly.
-                    if (matches.Count == 0)
-                        return RandomCard(hand);
-
-                    // Cancel the most dangerous card it can: the highest matching one.
-                    return HighestCard(matches);
+                    // No number in common? Nothing to guess, so play randomly.
+                    return best != null ? best : RandomCard(hand);
                 }
 
             case CardStrategy.Random:
@@ -152,6 +178,45 @@ public class EnemyBehavior : ScriptableObject
     }
 
     // ---------- small helpers used above ----------
+
+    // The cards in the enemy's hand that are worth playing now: attacks always,
+    // effects only when their IsUsefulFor says so (no Heal when nobody is
+    // hurt, no 강화 when every ally already has it...). If NONE are useful,
+    // the whole hand (it has to play something). Static, so enemies with no
+    // behavior use it too (see BattleSystem.ChooseCardFor).
+    public static List<Card> UsefulCards(Unit self, BattleSystem battle)
+    {
+        List<Card> hand = self.GetHand();
+        List<Card> useful = hand.Where(c => c.IsAttack || c.effect.IsUsefulFor(self, battle)).ToList();
+        return useful.Count > 0 ? useful : hand;
+    }
+
+    // The cards whose number is NOT in "numbers" (so a teammate's card isn't
+    // cancelled). If every card's number is taken, all of them (it has to
+    // play something). Static, so enemies with no behavior use it too.
+    public static List<Card> AvoidNumbers(List<Card> cards, List<int> numbers)
+    {
+        if (numbers == null || numbers.Count == 0)
+            return cards;
+
+        List<Card> free = cards.Where(c => !numbers.Contains(c.number)).ToList();
+        return free.Count > 0 ? free : cards;
+    }
+
+    // Every card NUMBER in the party's hands, one entry per member per number
+    // (a member holding two 3s counts once), so counting a number = how many
+    // members could play it.
+    static List<int> NumbersInHands(List<Unit> party)
+    {
+        List<int> numbers = new List<int>();
+        foreach (Unit member in party)
+        {
+            if (member == null || member.IsDead())
+                continue;
+            numbers.AddRange(member.GetHand().Select(c => c.number).Distinct());
+        }
+        return numbers;
+    }
 
     // One random card from the list.
     Card RandomCard(List<Card> cards)

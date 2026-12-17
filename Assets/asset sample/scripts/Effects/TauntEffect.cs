@@ -7,7 +7,8 @@ using UnityEngine;
 // to the strength and a "도발" tag, and for that WHOLE round every card from
 // the OTHER team aimed at the user's team (attacks and 약화) goes to the user
 // instead, no matter how fast it is. Enemies already pick the user as they
-// choose. It ends at the end of that round (the shield too, like any shield).
+// choose. The taunt ends at the end of that round (the shield stays, like any
+// shield, until damage uses it up).
 // (The file keeps its old "Card" name so existing assets keep working.)
 [CreateAssetMenu(fileName = "NewTaunt", menuName = "Battle/Effect/Taunt")]
 public class TauntEffect : CardEffect
@@ -32,5 +33,11 @@ public class TauntEffect : CardEffect
 				"(적 " + user.unitName + "이(가) 도발했습니다: 다음 라운드 파티의 공격은 " + user.unitName + "만 노릴 수 있습니다)");
 
 		yield return new WaitForSeconds(1.5f); // a moment to read it
+	}
+
+	// Enemies: not worth it when the user's taunt for next round is already set.
+	public override bool IsUsefulFor(Unit user, BattleSystem battle)
+	{
+		return !battle.IsTauntPending(user);
 	}
 }

@@ -13,13 +13,13 @@ MonoBehaviour:
   m_Name: Healer
   m_EditorClassIdentifier: Assembly-CSharp::DeckPreset
   cards: 
-  specialCards:
+  effectCards:
   - number: 1
-    effect: {fileID: 11400000, guid: 65769e365697bb847b573e05267d9966, type: 2}
+    effect: {fileID: 11400000, guid: ec65b72d9ae2d6f43b91214c45e43eee, type: 2}
   - number: 2
-    effect: {fileID: 11400000, guid: 65769e365697bb847b573e05267d9966, type: 2}
+    effect: {fileID: 11400000, guid: ec65b72d9ae2d6f43b91214c45e43eee, type: 2}
   - number: 3
-    effect: {fileID: 11400000, guid: 65769e365697bb847b573e05267d9966, type: 2}
+    effect: {fileID: 11400000, guid: ec65b72d9ae2d6f43b91214c45e43eee, type: 2}
   - number: 4
     effect: {fileID: 11400000, guid: 65769e365697bb847b573e05267d9966, type: 2}
   - number: 5

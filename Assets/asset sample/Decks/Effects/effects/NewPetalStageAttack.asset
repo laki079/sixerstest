@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 721cdbce5323e696a66e0236987cc396, type: 3}
+  m_Name: NewPetalStageAttack
+  m_EditorClassIdentifier: Assembly-CSharp::PetalStageAttackEffect
+  cardName: "\uAF43\uC78E \uCE7C\uB0A0"
+  description: "\uC22B\uC790 x \uAF43\uC78E \uB2E8\uACC4\uB9CC\uD07C \uD53C\uD574\uB97C \uC90D\uB2C8\uB2E4."
+  icon: {fileID: 0}
+  color: {r: 0.9, g: 0.5, b: 0.85, a: 1}
+  target: 0
+  usesTurn: 1
+  rarity: 0
